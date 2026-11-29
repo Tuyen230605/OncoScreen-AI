@@ -7,6 +7,7 @@ from functools import partial
 from time import monotonic
 
 from ai_core.api import AgentError, get_agent, list_services
+from ai_core.llm import available_models, use_model_override
 from ai_core.schemas import (
     Answer,
     CancerType,
@@ -92,14 +93,51 @@ def record_run(
     )
 
 
+def list_available_models() -> tuple[str, list[dict[str, str]]]:
+    return available_models(force_mock=settings.use_mock_agent)
+
+
+def resolve_model_choice(model_id: str | None) -> dict[str, str]:
+    default_id, models = list_available_models()
+    by_id = {m["id"]: m for m in models}
+    if not model_id:
+        return by_id[default_id]
+    if model_id not in by_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Model '{model_id}' không khả dụng trên hệ thống")
+    return by_id[model_id]
+
+
 def navigator_questionnaire() -> Questionnaire:
     return _agent().navigator_questionnaire()
 
 
-async def navigate(
-    message: str | None, answers: list[Answer], intake: IntakeProfile, history: list[ChatTurn]
+def _navigate_with_model(
+    message: str | None,
+    answers: list[Answer],
+    intake: IntakeProfile,
+    history: list[ChatTurn],
+    choice: dict[str, str],
 ) -> NavigatorReply:
-    return await _call(_agent().navigate, message=message, answers=answers, intake=intake, history=history)
+    if choice["provider"] == "mock":
+        return get_agent(force_mock=True).navigate(message=message, answers=answers, intake=intake, history=history)
+    with use_model_override(choice["provider"], choice["model"]):
+        return get_agent(force_mock=False).navigate(message=message, answers=answers, intake=intake, history=history)
+
+
+async def navigate(
+    message: str | None,
+    answers: list[Answer],
+    intake: IntakeProfile,
+    history: list[ChatTurn],
+    *,
+    model_id: str | None = None,
+) -> tuple[NavigatorReply, dict[str, str]]:
+    choice = resolve_model_choice(model_id)
+    if model_id is None:
+        reply = await _call(_agent().navigate, message=message, answers=answers, intake=intake, history=history)
+        return reply, choice
+    reply = await _call(_navigate_with_model, message, answers, intake, history, choice)
+    return reply, choice
 
 
 async def build_brief(record: PatientRecord) -> ClinicalBrief:

@@ -32,7 +32,7 @@ Người dân trò chuyện với Navigator mà không cần tài khoản. Khi t
 
 \subsection{Đặt lịch và ưu tiên}
 
-Lịch đặt từ phiên có dấu hiệu cảnh báo tự nhận mức \code{urgent} và đứng đầu hàng chờ bác sĩ. Nếu dấu hiệu cảnh báo xuất hiện \emph{sau} khi đã đặt lịch, các lịch đang mở của phiên đó được nâng lên \code{urgent}, ghi mốc \code{appointment.escalated} và nhật ký kiểm toán. Các quy tắc khác: dịch vụ phải có trong danh mục, ngày mong muốn không ở quá khứ, tối đa 3 lịch đang mở.
+Lịch đặt từ phiên có dấu hiệu cảnh báo tự nhận mức \code{urgent} và đứng đầu hàng chờ bác sĩ. Nếu dấu hiệu cảnh báo xuất hiện \emph{sau} khi đã đặt lịch, các lịch đang mở của phiên đó được nâng lên \code{urgent}, ghi mốc \code{appointment.escalated} và nhật ký kiểm toán. Các quy tắc khác: dịch vụ phải có trong danh mục, ngày mong muốn không ở quá khứ và không quá 180 ngày kể từ hiện tại, tối đa 3 lịch đang mở.
 
 \subsection{Lần khám và human-in-the-loop}
 
@@ -59,7 +59,7 @@ Mật khẩu băm bằng bcrypt; xác thực bằng JWT; phân quyền theo vai 
 
 \section{Frontend}
 
-Frontend là một ứng dụng Next.js khoảng 10.400 dòng TypeScript ở chế độ strict, gồm ba khu vực:
+Frontend là một ứng dụng Next.js khoảng 10.900 dòng TypeScript ở chế độ strict, gồm ba khu vực:
 \begin{itemize}
   \item \textbf{Trang công khai} (\code{/}): Navigator dạng chat kèm bảng hỏi nhanh; bảng gợi ý tầm soát có nguồn; nút hành động theo \code{next\_action}.
   \item \textbf{Cổng bệnh nhân} (\code{/patient/*}): tổng quan, trợ lý tầm soát, đặt lịch, hồ sơ, hồ sơ xuyên suốt, kết quả lần khám, nhắc lịch, nội dung giáo dục.

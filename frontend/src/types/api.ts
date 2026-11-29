@@ -199,6 +199,18 @@ export interface ConsultMessage {
   role: "user" | "assistant";
   content: string;
   at: string;
+  model?: string | null;
+  latency_ms?: number | null;
+}
+export interface ModelOption {
+  id: string;
+  provider: string;
+  model: string;
+  label: string;
+}
+export interface AvailableModelsOut {
+  default_id: string;
+  models: ModelOption[];
 }
 export interface ConsultationOut {
   id: string;
@@ -216,6 +228,7 @@ export interface ConsultationCreated {
 export interface NavigatorMessageIn {
   message?: string; // ≤ 2000 ký tự
   answers?: Answer[]; // bảng hỏi nhanh
+  model_id?: string; // chọn model thử nghiệm trong danh sách cho phép
 }
 export interface ServiceOut {
   code: string;

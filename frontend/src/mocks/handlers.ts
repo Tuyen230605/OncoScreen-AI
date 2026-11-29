@@ -13,6 +13,7 @@ import type {
   AppointmentIn,
   AppointmentOut,
   AppointmentStatus,
+  AvailableModelsOut,
   CancerType,
   ConfirmAppointmentIn,
   ConsultationCreated,
@@ -704,6 +705,15 @@ export const health = () => respond(() => ({ status: "ok", agent: "mock" as cons
 
 // ================================================================ 1. Navigator
 export const getNavigatorQuestionnaire = () => respond<Questionnaire>(() => NAVIGATOR_QUESTIONNAIRE, 150);
+
+export const listNavigatorModels = () =>
+  respond<AvailableModelsOut>(
+    () => ({
+      default_id: "mock:mock",
+      models: [{ id: "mock:mock", provider: "mock", model: "mock", label: "MockAgent (Không gọi LLM)" }],
+    }),
+    50,
+  );
 
 export const createConsultation = () =>
   respond<ConsultationCreated>(() => {

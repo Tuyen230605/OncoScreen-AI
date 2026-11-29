@@ -96,7 +96,7 @@ export const SERVICES: ServiceOut[] = [
 
 // ---------------------------------------------------------------- bảng hỏi nhanh (questionnaire.json)
 export const NAVIGATOR_QUESTIONNAIRE: Questionnaire = {
-  version: "0.2",
+  version: "0.3",
   questions: [
     { id: "age", text: "Bạn bao nhiêu tuổi?", type: "number", options: null, required: true, depends_on: null },
     {
@@ -199,6 +199,30 @@ export const NAVIGATOR_QUESTIONNAIRE: Questionnaire = {
     {
       id: "symptom_persistent_pain",
       text: "Bạn có cơn đau kéo dài trên 3 tuần không giải thích được không?",
+      type: "boolean",
+      options: null,
+      required: true,
+      depends_on: null,
+    },
+    {
+      id: "symptom_bowel_change",
+      text: "Bạn có bị thay đổi thói quen đại tiện kéo dài (táo bón xen kẽ tiêu chảy, đi ngoài bất thường trên 2–3 tuần) không?",
+      type: "boolean",
+      options: null,
+      required: true,
+      depends_on: null,
+    },
+    {
+      id: "symptom_jaundice",
+      text: "Bạn có bị vàng da hoặc vàng mắt không?",
+      type: "boolean",
+      options: null,
+      required: true,
+      depends_on: null,
+    },
+    {
+      id: "symptom_persistent_change",
+      text: "Bạn có bị nuốt nghẹn, khàn tiếng hay ho kéo dài trên 3 tuần, hoặc nốt ruồi thay đổi kích thước, màu sắc bất thường không?",
       type: "boolean",
       options: null,
       required: true,

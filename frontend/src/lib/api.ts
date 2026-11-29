@@ -16,6 +16,7 @@ import type {
   AppointmentIn,
   AppointmentOut,
   AppointmentStatus,
+  AvailableModelsOut,
   CancerType,
   ConfirmAppointmentIn,
   ConsultationCreated,
@@ -135,6 +136,8 @@ export const api = {
   // ---------- 1. Navigator (công khai)
   getNavigatorQuestionnaire: () =>
     USE_MOCK ? mock.getNavigatorQuestionnaire() : request<Questionnaire>("/navigator/questionnaire", { auth: false }),
+  listNavigatorModels: () =>
+    USE_MOCK ? mock.listNavigatorModels() : request<AvailableModelsOut>("/navigator/models", { auth: false }),
   createConsultation: () =>
     USE_MOCK
       ? mock.createConsultation()

@@ -1,6 +1,14 @@
 "use client";
 import { FormEvent, KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import type { Answer, ConsultationOut, NavigatorMessageIn, Questionnaire, ServiceOut, UserOut } from "@/types/api";
+import type {
+  Answer,
+  ConsultationOut,
+  ModelOption,
+  NavigatorMessageIn,
+  Questionnaire,
+  ServiceOut,
+  UserOut,
+} from "@/types/api";
 import { api } from "@/lib/api";
 import { getUser, onSessionExpired } from "@/lib/auth";
 import { clearConsult, getStoredConsult, saveConsult, type StoredConsult } from "@/lib/consult";
@@ -51,6 +59,8 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const [unrestored, setUnrestored] = useState<StoredConsult | null>(null);
   const [restoreError, setRestoreError] = useState("");
   const [services, setServices] = useState<ServiceOut[]>([]);
+  const [models, setModels] = useState<ModelOption[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>("");
   const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -96,6 +106,13 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
     const owner = u?.role === "patient" ? u.id : null;
     const stored = getStoredConsult(owner);
     api.listServices().then(setServices).catch(() => setServices([]));
+    api
+      .listNavigatorModels()
+      .then((res) => {
+        setModels(res.models);
+        setSelectedModel((prev) => (prev && res.models.some((m) => m.id === prev) ? prev : res.default_id));
+      })
+      .catch(() => setModels([]));
     if (stored) restore(stored, owner);
     else setInitializing(false);
   }, [restore]);
@@ -176,13 +193,16 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
       return;
     }
     setInput("");
-    const ok = await send({ message: value }, value);
+    const ok = await send({ message: value, ...(selectedModel ? { model_id: selectedModel } : {}) }, value);
     if (!ok) setInput(value);
     inputRef.current?.focus();
   }
 
   async function sendAnswers(answers: Answer[]) {
-    const ok = await send({ answers }, `Đã trả lời bảng hỏi nhanh (${answers.length} câu).`);
+    const ok = await send(
+      { answers, ...(selectedModel ? { model_id: selectedModel } : {}) },
+      `Đã trả lời bảng hỏi nhanh (${answers.length} câu).`,
+    );
     if (ok) {
       setShowForm(false);
       resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -294,7 +314,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
                 m.role === "user" ? (
                   <UserBubble key={i} content={m.content} initial={initial} />
                 ) : (
-                  <AssistantBubble key={i} content={m.content}>
+                  <AssistantBubble key={i} content={m.content} model={m.model} latencyMs={m.latency_ms}>
                     {i === lastAssistantIndex && reply && (
                       <>
                         {reply.insufficient_evidence && (
@@ -356,6 +376,26 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
                 <InlineError message={error} />
               </div>
             )}
+            {models.length > 1 && (
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label htmlFor={`navigator-model-${mode}`} className="font-medium text-slate-600">
+                  Mô hình trả lời
+                </label>
+                <select
+                  id={`navigator-model-${mode}`}
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                  disabled={sending || initializing}
+                  className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60"
+                >
+                  {models.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <form onSubmit={onSubmit} className="flex items-end gap-2">
               <label htmlFor={`navigator-input-${mode}`} className="sr-only">
                 Nhập câu hỏi cho trợ lý
@@ -404,7 +444,24 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   );
 }
 
-function AssistantBubble({ content, children }: { content: string; children?: ReactNode }) {
+function formatLatency(ms?: number | null): string | null {
+  if (ms == null || !Number.isFinite(ms)) return null;
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+}
+
+function AssistantBubble({
+  content,
+  model,
+  latencyMs,
+  children,
+}: {
+  content: string;
+  model?: string | null;
+  latencyMs?: number | null;
+  children?: ReactNode;
+}) {
+  const latencyText = formatLatency(latencyMs);
   return (
     <li className="flex items-start gap-2.5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
@@ -415,6 +472,11 @@ function AssistantBubble({ content, children }: { content: string; children?: Re
         <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-4 py-2.5 text-sm leading-relaxed text-slate-800">
           {content}
         </div>
+        {(model || latencyText) && (
+          <p className="px-1 text-[11px] text-slate-500">
+            {[model, latencyText].filter(Boolean).join(" · ")}
+          </p>
+        )}
         {children}
       </div>
     </li>

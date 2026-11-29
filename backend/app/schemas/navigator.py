@@ -16,6 +16,7 @@ NUMBER_QUESTION_IDS = ("age", "pack_years")
 class NavigatorMessageIn(BaseModel):
     message: str | None = Field(default=None, max_length=2000)
     answers: list[Answer] = Field(default_factory=list, max_length=40)
+    model_id: str | None = Field(default=None, max_length=120)
 
     @field_validator("answers")
     @classmethod
@@ -42,6 +43,20 @@ class ConsultMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     at: datetime
+    model: str | None = None
+    latency_ms: float | None = None
+
+
+class ModelOptionOut(BaseModel):
+    id: str
+    provider: str
+    model: str
+    label: str
+
+
+class AvailableModelsOut(BaseModel):
+    default_id: str
+    models: list[ModelOptionOut]
 
 
 class ConsultationOut(BaseModel):

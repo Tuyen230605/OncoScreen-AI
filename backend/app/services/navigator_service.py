@@ -92,9 +92,14 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Phiên tư vấn đã quá dài; vui lòng bắt đầu phiên mới")
     history = [ChatTurn(role=m["role"], content=m["content"][:4000]) for m in messages[-8:]]
     started = monotonic()
-    reply = await agent_service.navigate(
-        body.message, body.answers, IntakeProfile.model_validate(c.intake or {}), history
+    reply, chosen_model = await agent_service.navigate(
+        body.message,
+        body.answers,
+        IntakeProfile.model_validate(c.intake or {}),
+        history,
+        model_id=body.model_id,
     )
+    elapsed_ms = round((monotonic() - started) * 1000, 1)
     agent_service.record_run(
         db,
         "navigator",
@@ -111,7 +116,13 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
     user_text = (body.message or "").strip() or f"(Đã trả lời bảng hỏi nhanh: {len(body.answers)} câu)"
     messages += [
         {"role": "user", "content": user_text, "at": now},
-        {"role": "assistant", "content": reply.reply, "at": now},
+        {
+            "role": "assistant",
+            "content": reply.reply,
+            "at": now,
+            "model": chosen_model["label"],
+            "latency_ms": elapsed_ms,
+        },
     ]
     public_reply: NavigatorReply = reply.model_copy(update={"trace_events": []})
     c.messages = messages

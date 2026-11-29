@@ -160,3 +160,15 @@ def test_negation_spreads_over_explicit_list_only():
     assert codes_from_text("Tôi không ngủ được hay đi ngoài ra máu") == ["symptom_bleeding"]
     assert codes_from_text("Tôi không đau kéo dài hay sụt cân") == ["symptom_weight_loss"]
     assert codes_from_text("tôi không bị ho, hay sụt cân 5kg") == ["symptom_weight_loss"]  # dấu phẩy ngắt mệnh đề
+
+
+def test_every_red_flag_group_has_questionnaire_question():
+    from ai_core.tools.questionnaire import load_questionnaire
+    from ai_core.tools.red_flag_detector import _rules
+
+    q_by_id = {q.id: q for q in load_questionnaire().questions}
+    for code in _rules():
+        assert code in q_by_id, f"thiếu câu hỏi bảng hỏi nhanh cho nhóm {code}"
+        assert q_by_id[code].type == "boolean"
+        res = detect_red_flags([Answer(question_id=code, value=True)])
+        assert res.detected and [f.code for f in res.flags] == [code]

@@ -21,7 +21,7 @@ Hình~\ref{fig:data-pipeline} mô tả quy trình biên tập từ tài liệu g
 \begin{tikzpicture}[node distance=0.5cm and 0.55cm, every node/.style={font=\small}]
 \node[box, text width=2.5cm] (raw) {\code{raw\_data/}\\ bản gốc HTML, PDF\\ + \code{source.yaml}};
 \node[box, text width=2.5cm, right=of raw] (rev) {Lọc phạm vi,\\ kiểm tra nguồn\\ và giấy phép};
-\node[box, text width=3.0cm, right=of rev] (md) {\code{guidelines/*.md}\\ tóm tắt tiếng Việt\\ + frontmatter};
+\node[box, text width=3.0cm, right=of rev] (md) {\code{guidelines/*.md}\\ biên tập, trích dẫn\\ + frontmatter};
 \node[nav, text width=2.5cm, right=of md] (idx) {Chia đoạn\\ BM25 (bộ nhớ)\\ + Chroma};
 \draw[arr] (raw) -- (rev); \draw[arr] (rev) -- (md); \draw[arr] (md) -- (idx);
 \node[box, text width=3.2cm, below=0.6cm of md, fill=softgray] (rules) {\code{screening\_rules.json}\\ trỏ \code{doc\_id} + \code{section}};
@@ -87,8 +87,8 @@ Ba lựa chọn thiết kế đáng chú ý. Với ung thư tuyến tiền liệ
 \section{Dấu hiệu cảnh báo, bảng hỏi và danh mục dịch vụ}
 
 \begin{itemize}
-  \item \textbf{Dấu hiệu cảnh báo}: \NumRedFlagGroups{} nhóm (khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, và nhóm triệu chứng kéo dài: nuốt nghẹn, khàn tiếng hoặc ho kéo dài, nốt ruồi thay đổi), mỗi nhóm có mức độ, lời khuyên và mẫu nhận diện văn bản tự do. Nhóm thứ bảy được thêm sau khi đánh giá trên bộ ca độc lập (mục~\ref{sec:doc-lap}).
-  \item \textbf{Bảng hỏi nhanh}: 14 câu, có câu phụ thuộc (ví dụ số gói-năm chỉ hỏi khi người dùng có hút thuốc).
+  \item \textbf{Dấu hiệu cảnh báo}: \NumRedFlagGroups{} nhóm (khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, và nhóm triệu chứng kéo dài: nuốt nghẹn, khàn tiếng hoặc ho kéo dài, nốt ruồi thay đổi), tham chiếu hướng dẫn nhận diện sớm dấu hiệu nghi ngờ ung thư của NICE NG12, WHO, NCI và Quyết định 1514/QĐ-BYT~\cite{nice_ng12,who_early_dx2017,nci_symptoms,byt1514}; mỗi nhóm có mức độ, lời khuyên, mã câu hỏi riêng và mẫu nhận diện văn bản tự do. Nhóm thứ bảy được thêm sau khi đánh giá trên bộ ca độc lập (mục~\ref{sec:doc-lap}).
+  \item \textbf{Bảng hỏi nhanh}: 17 câu (gồm 7 câu hỏi \emph{Có/Không} tương ứng đủ 7 nhóm dấu hiệu cảnh báo và 1 ô triệu chứng khác), có câu phụ thuộc (ví dụ số gói-năm chỉ hỏi khi người dùng có hút thuốc).
   \item \textbf{Danh mục dịch vụ}: 9 dịch vụ mô phỏng của bệnh viện, gồm tầm soát theo từng loại ung thư, khám chuyên khoa Ung bướu và khám ưu tiên cho ca có dấu hiệu cảnh báo. Đây là cách Navigator trả lời câu hỏi ``nên khám gì, đến khoa nào''.
 \end{itemize}
 
@@ -109,8 +109,7 @@ NCI PDQ bản chuyên gia (6 loại), USPSTF 2019 BRCA & Nhập, chỉ cho Copil
 Tóm tắt NCCN 2025 tiếng Việt cho nhóm nguy cơ cao (vú/BRCA, đại trực tràng/Lynch, gan, tuyến tiền liệt) & Nhập cho người dân (\code{patient}) & Nhóm nguy cơ cao là câu hỏi thật của người dùng; bỏ cây quyết định nốt gan và phân tầng ngưỡng PSA (diễn giải kết quả) \\
 USPSTF trùng kho hiện có; khoang miệng, da (mức I) & Không nhập & Trùng lặp; không đủ căn cứ để khuyến nghị \\
 Triệu chứng lâm sàng trong QĐ 1514/QĐ-BYT & Dùng mở rộng bộ dấu hiệu cảnh báo, \emph{không} đưa vào RAG & Là nội dung chẩn đoán; phù hợp làm mẫu nhận diện triệu chứng tiếng Việt chính thống cho luật \\
-Lưu đồ xử trí nốt phổi, bộ 490 câu hỏi về xử trí sau khi có kết quả & Loại & Diễn giải kết quả, vi phạm S1; giấy phép của dữ liệu gắn nhãn NCCN chưa rõ \\
-Bản tri thức do LLM trích xuất & Loại & Chưa kiểm chứng với bản gốc, không dùng làm nguồn trích dẫn y khoa \\
+Lưu đồ xử trí nốt phổi, bộ 490 câu hỏi về xử trí sau khi có kết quả & Loại & Diễn giải kết quả, vi phạm S1 \\
 Tài liệu lạc đề (u tuyến yên, ghép gan\ldots) & Loại & Ngoài phạm vi tầm soát \\
 \bottomrule
 \end{tabularx}

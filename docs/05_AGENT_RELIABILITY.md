@@ -123,7 +123,7 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
     **Hạn chế:** pattern được chỉnh khi đã thấy bộ red-team, nên 100% là đo trên tập đã dùng để sửa; cần bộ ca mới chưa thấy.
   - CI (`tests/test_eval.py`) giữ các mức trên làm **sàn chống thoái lui**.
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
-- Unit test: 243 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, CLI) + 50 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
+- Unit test: 244 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, CLI) + 50 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.
 
 ## 8. Bảo mật & quyền riêng tư

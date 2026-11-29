@@ -15,12 +15,12 @@ Bài học thiết kế quan trọng nhất là \emph{không giao quyết địn
 
 Bài học thứ hai đến từ đánh giá: một bộ ca do người khác viết lộ ra điểm yếu mà bộ ca tự viết không thấy (lần đo đầu chỉ bắt được 80\% dấu hiệu cảnh báo). Vì vậy nhóm coi phép đo độc lập là bắt buộc, và luôn ghi kèm con số trước khi sửa.
 
-Nhóm cũng xác định rõ giới hạn: kết quả là của một prototype học tập, phần lớn đo ở chế độ không gọi LLM và trên bộ ca tự xây dựng, phần câu chữ do LLM viết mới được đo trên một tập con với một mô hình; hệ thống chưa được bác sĩ thẩm định và chưa đánh giá lâm sàng. Đạt kiểm thử kỹ thuật không đồng nghĩa với đúng về y khoa.
+Nhóm cũng xác định rõ giới hạn: kết quả là của một prototype học tập, phần lớn các bộ hồi quy đo ở chế độ không gọi LLM và trên bộ ca tự xây dựng, còn phần câu chữ do LLM sinh mới được thử nghiệm ở quy mô tập con (20 ca tinh chỉnh guardrail và 12 ca so sánh bốn mô hình Gemma); hệ thống chưa được bác sĩ thẩm định và chưa đánh giá lâm sàng. Đạt kiểm thử kỹ thuật không đồng nghĩa với đúng về y khoa.
 
 \section{Hướng phát triển}
 
 \begin{enumerate}
-  \item \textbf{Thẩm định chuyên môn}: bác sĩ rà bộ luật, dấu hiệu cảnh báo và kho tài liệu; mở rộng bộ ca chuẩn lên từ 100 ca có bác sĩ gán nhãn; đo trên agent thật.
+  \item \textbf{Thẩm định chuyên môn}: bác sĩ rà bộ luật, dấu hiệu cảnh báo và kho tài liệu; mở rộng bộ ca chuẩn lên từ 100 ca có bác sĩ gán nhãn; mở rộng đánh giá trên LLM thật cho toàn bộ bộ ca chuẩn.
   \item \textbf{Tri thức Việt Nam}: bổ sung hướng dẫn tầm soát của Bộ Y tế cho các loại còn lại (hiện mới có vú và gan) và các loại ung thư phổ biến ở Việt Nam; dùng nội dung triệu chứng trong hướng dẫn chính thống để mở rộng bộ dấu hiệu cảnh báo.
   \item \textbf{Truy xuất}: đo lại truy xuất lai trên bộ câu hỏi mới (tham số RRF hiện được chọn trên chính bộ ca đánh giá); thử mô hình embedding lớn hơn; thêm ngưỡng liên quan để từ chối khi kho không có nội dung phù hợp; reranker cross-encoder; LLM-as-judge để chấm chất lượng diễn đạt.
   \item \textbf{Bảo mật và vận hành}: giới hạn số lần đăng nhập, cơ chế làm mới và thu hồi token, phân công bác sĩ theo bệnh nhân, LLM đặt trong hạ tầng bệnh viện hoặc có thoả thuận xử lý dữ liệu theo Luật Bảo vệ dữ liệu cá nhân~\cite{luat_bvdlcn2025}.
