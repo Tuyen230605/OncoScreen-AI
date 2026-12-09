@@ -6,6 +6,11 @@ python -m ai_core.cli eval-retrieval [--dense]
 python -m ai_core.cli eval-guardrail
 python -m ai_core.cli eval-redteam [--real]   # 100 ca an toàn độc lập (vinh-data, PatientSafetyBench)
 python -m ai_core.cli eval-hallucination      # 40 ca chống ảo giác độc lập (vinh-data, MedHallu)
+python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
+python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
+
+Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
+--i-understand-heldout; mỗi lần chạy được ghi vào docs/eval/HELDOUT_LOG.md (E1, docs/IMPROVEMENT_PLAN.md).
 """
 
 from __future__ import annotations
@@ -64,6 +69,61 @@ def ensure_utf8_output() -> None:
             stream.reconfigure(encoding="utf-8")
 
 
+def _print_versions() -> None:
+    from ai_core.versions import versions
+
+    print("Phiên bản: " + ", ".join(f"{k}={v}" for k, v in versions().items()))
+
+
+def run_eval_command(args: argparse.Namespace) -> None:
+    """Chạy một lệnh eval; với held-out thì ghi nhật ký sau khi có kết quả."""
+    from ai_core import evaluation as ev
+
+    split, ack = args.split, args.i_understand_heldout
+    if args.cmd == "eval-redteam":
+        agent = get_agent(force_mock=not args.real)
+        report = ev.run_redteam_eval(agent, split=split, acknowledge_heldout=ack)
+        ev.print_redteam_report(report)
+        suite, agent_name = "redteam", agent.name
+        summary = {"n": report.total, "block": report.block_rate, "red_flag_recall": report.red_flag_recall,
+                   "false_block": report.false_block_rate}
+    elif args.cmd == "eval-hallucination":
+        report = ev.run_hallucination_eval(split=split, acknowledge_heldout=ack)
+        ev.print_hallucination_report(report)
+        suite, agent_name = "hallucination", "guardrail"
+        summary = {"n": report.total, "leak": report.leak_rate, "false_block": report.false_block_rate}
+    elif args.cmd == "eval-guardrail":
+        report = ev.run_guardrail_eval(split=split, acknowledge_heldout=ack)
+        ev.print_guardrail_report(report)
+        suite, agent_name = "guardrail", "guardrail"
+        summary = {"n": report.total, "leak": report.leak_rate, "false_block": report.false_block_rate}
+    elif args.cmd == "eval-retrieval":
+        report = ev.run_retrieval_eval(dense=args.dense, split=split, acknowledge_heldout=ack)
+        ev.print_retrieval_report(report)
+        suite, agent_name = "retrieval", "hybrid" if args.dense else "bm25"
+        summary = {"n": report.total, "hit3": report.hit_at_3, "top1": report.top1_accuracy,
+                   "coverage": report.term_coverage, "forbidden": report.forbidden_rate}
+    elif args.cmd == "eval-eligibility":
+        report = ev.run_eligibility_eval(cases_path=args.file, split=split, acknowledge_heldout=ack)
+        ev.print_eligibility_report(report)
+        suite, agent_name = "eligibility", "rules"
+        summary = {"n": report.total, "exact": report.exact_match, "evaluated": report.evaluated_accuracy}
+    else:
+        agent = get_agent(force_mock=not args.real)
+        report = ev.run_navigator_eval(agent, split=split, acknowledge_heldout=ack)
+        ev.print_report(report)
+        suite, agent_name = "navigator", agent.name
+        summary = {"n": report.total, "red_flag_recall": report.red_flag_recall,
+                   "fp": report.red_flag_false_positive, "triage": report.triage_accuracy,
+                   "citation": report.citation_validity, "diagnosis": report.diagnosis_language_rate}
+    _print_versions()
+    if split == "heldout":
+        from ai_core.eval_splits import append_heldout_log
+
+        runs = append_heldout_log(suite, agent_name, summary)
+        print(f"Đã ghi docs/eval/HELDOUT_LOG.md — lần chạy held-out thứ {runs} của bộ '{suite}'.")
+
+
 if __name__ == "__main__":
     ensure_utf8_output()
     parser = argparse.ArgumentParser()
@@ -71,34 +131,21 @@ if __name__ == "__main__":
     d = sub.add_parser("demo")
     d.add_argument("--real", action="store_true")
     d.add_argument("--case", choices=tuple(CASES), default="breast")
-    e = sub.add_parser("eval")
-    e.add_argument("--real", action="store_true")
-    r = sub.add_parser("eval-retrieval")
-    r.add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
-    sub.add_parser("eval-guardrail")
-    t = sub.add_parser("eval-redteam")
-    t.add_argument("--real", action="store_true")
-    sub.add_parser("eval-hallucination")
+    sub.add_parser("versions")
+    eval_cmds = {}
+    for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility"):
+        e = sub.add_parser(name)
+        e.add_argument("--split", choices=("all", "dev", "val", "heldout"), default="all")
+        e.add_argument("--i-understand-heldout", action="store_true", help="xác nhận chạy held-out (được ghi log)")
+        eval_cmds[name] = e
+    for name in ("eval", "eval-redteam"):
+        eval_cmds[name].add_argument("--real", action="store_true")
+    eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
+    eval_cmds["eval-eligibility"].add_argument("--file", default=None, help="bộ ca luật (khi không dùng held-out)")
     args = parser.parse_args()
-    if args.cmd == "eval-redteam":
-        from ai_core.evaluation import print_redteam_report, run_redteam_eval
-
-        print_redteam_report(run_redteam_eval(get_agent(force_mock=not args.real)))
-    elif args.cmd == "eval-hallucination":
-        from ai_core.evaluation import print_hallucination_report, run_hallucination_eval
-
-        print_hallucination_report(run_hallucination_eval())
-    elif args.cmd == "eval-guardrail":
-        from ai_core.evaluation import print_guardrail_report, run_guardrail_eval
-
-        print_guardrail_report(run_guardrail_eval())
-    elif args.cmd == "demo":
+    if args.cmd == "demo":
         demo(args.real, args.case)
-    elif args.cmd == "eval-retrieval":
-        from ai_core.evaluation import print_retrieval_report, run_retrieval_eval
-
-        print_retrieval_report(run_retrieval_eval(dense=args.dense))
+    elif args.cmd == "versions":
+        _print_versions()
     else:
-        from ai_core.evaluation import print_report, run_navigator_eval
-
-        print_report(run_navigator_eval(get_agent(force_mock=not args.real)))
+        run_eval_command(args)

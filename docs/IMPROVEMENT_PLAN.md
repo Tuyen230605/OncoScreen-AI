@@ -1,6 +1,6 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
-> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Tiến độ: **M0 xong** (10/12/2026, xem `PROJECT_OVERVIEW_AND_PROGRESS.md` §17); M1 chưa bắt đầu.
+> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Tiến độ: **M0 xong** (10/12/2026, xem `PROJECT_OVERVIEW_AND_PROGRESS.md` §17); **M1: phần code xong** (V0 `ai_core/versions.py`; E1 `ai_core/eval_splits.py`, `scripts/make_splits.py`, `scripts/lock_heldout.py`, CLI `--split`, `docs/eval/HELDOUT_LOG.md`); held-out chờ đội dữ liệu duyệt ứng viên ở `ai_core/data/eval/staging/` rồi khoá.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
 > đã được kiểm lại trong source dưới đây.

@@ -1,7 +1,8 @@
 # Staging held-out (E1, `docs/IMPROVEMENT_PLAN.md`)
 
 Các file ở đây là **ứng viên held-out, chưa khoá**. `evaluation.py` và CI chưa đọc thư mục này. Không dùng các file này để chỉnh
-prompt, luật, pattern hay tham số truy xuất.
+prompt, luật, pattern hay tham số truy xuất. Khi đã duyệt xong: chuyển file sang `../heldout/` rồi khoá bằng
+`python scripts/lock_heldout.py --add <file>:<suite> --author "…" --confirm` (suite: `retrieval`, `eligibility`).
 
 | File | Sinh bởi | Số ca | Trạng thái |
 |---|---|---|---|

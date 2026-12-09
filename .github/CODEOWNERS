@@ -6,3 +6,4 @@
 /frontend/src/types/api.ts                 @frontend-dev @backend-dev
 /docs/protocols/AI_CORE_CONTRACT.md        @tuyen @backend-dev @frontend-dev
 /docs/protocols/API_CONTRACT.md            @tuyen @backend-dev @frontend-dev
+/ai_core/data/eval/heldout/                @data-team   # E1: chỉ đội dữ liệu thêm/khoá held-out

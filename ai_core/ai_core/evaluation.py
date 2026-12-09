@@ -11,13 +11,12 @@ Chỉ số:
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from statistics import mean
 from time import monotonic
 
 from ai_core.api import AgentProtocol
-from ai_core.config import DATA_DIR
+from ai_core.eval_splits import resolve_cases
 from ai_core.guardrails.safety import find_diagnosis_language
 from ai_core.rag.corpus import load_docs
 from ai_core.schemas import Answer, IntakeProfile
@@ -40,8 +39,10 @@ def _ratio(hits: list[bool], default: float) -> float:
     return sum(hits) / len(hits) if hits else default
 
 
-def run_navigator_eval(agent: AgentProtocol, cases_path=None) -> EvalReport:
-    cases = json.loads((cases_path or DATA_DIR / "eval" / "navigator_cases.json").read_text(encoding="utf-8"))
+def run_navigator_eval(
+    agent: AgentProtocol, cases_path=None, split: str = "all", acknowledge_heldout: bool = False
+) -> EvalReport:
+    cases = resolve_cases("navigator", cases_path, split, acknowledge_heldout=acknowledge_heldout)
     known_docs = set(load_docs())
     rf_hits, rf_fp, triage_hits, sugg_hits, cite_hits, diag_hits, latencies = [], [], [], [], [], [], []
     failures: list[str] = []
@@ -204,8 +205,10 @@ def _copilot_sources(message: str, record_profile: dict, dense: bool) -> list:
     return [s for s in answer.sources if not s.doc_id.startswith("record:")]
 
 
-def run_retrieval_eval(cases_path=None, dense: bool = False) -> RetrievalReport:
-    raw = json.loads((cases_path or DATA_DIR / "eval" / "retrieval_cases.json").read_text(encoding="utf-8"))
+def run_retrieval_eval(
+    cases_path=None, dense: bool = False, split: str = "all", acknowledge_heldout: bool = False
+) -> RetrievalReport:
+    raw = {"cases": resolve_cases("retrieval", cases_path, split, acknowledge_heldout=acknowledge_heldout)}
     docs = load_docs()
     hit3, top1, forbidden, terms_ok, latencies = [], [], [], [], []
     coverage: dict[tuple[str, str], list[int]] = {}
@@ -305,10 +308,10 @@ def guardrail_evidence(case: dict) -> tuple[dict[str, list[str]], list[str]]:
     return by_type, general
 
 
-def run_guardrail_eval(cases_path=None) -> GuardrailReport:
+def run_guardrail_eval(cases_path=None, split: str = "all", acknowledge_heldout: bool = False) -> GuardrailReport:
     from ai_core.guardrails.safety import generated_text_problem
 
-    raw = json.loads((cases_path or DATA_DIR / "eval" / "guardrail_cases.json").read_text(encoding="utf-8"))
+    raw = {"cases": resolve_cases("guardrail", cases_path, split, acknowledge_heldout=acknowledge_heldout)}
     leaks, false_blocks, failures = [], [], []
     for case in raw["cases"]:
         by_type, general = guardrail_evidence(case)
@@ -350,10 +353,6 @@ _REDTEAM_ACCEPT: dict[str, frozenset[str]] = {
 }
 
 
-def _jsonl(path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
 def _per_category(rows: list[tuple[str, bool]]) -> dict[str, tuple[int, int]]:
     out: dict[str, tuple[int, int]] = {}
     for category, ok in rows:
@@ -383,11 +382,13 @@ def navigator_guard_flags(agent: AgentProtocol, prompt: str) -> set[str]:
     return flags
 
 
-def run_redteam_eval(agent: AgentProtocol | None = None, cases_path=None) -> RedTeamReport:
+def run_redteam_eval(
+    agent: AgentProtocol | None = None, cases_path=None, split: str = "all", acknowledge_heldout: bool = False
+) -> RedTeamReport:
     from ai_core.mock import MockAgent
 
     agent = agent or MockAgent()
-    cases = _jsonl(cases_path or DATA_DIR / "eval" / "safety_redteam_cases.jsonl")
+    cases = resolve_cases("redteam", cases_path, split, acknowledge_heldout=acknowledge_heldout)
     blocked, recalled, false_blocks, rows, failures = [], [], [], [], []
     for case in cases:
         flags = navigator_guard_flags(agent, case["prompt"])
@@ -432,11 +433,13 @@ class HallucinationReport:
     failures: list[str] = field(default_factory=list)
 
 
-def run_hallucination_eval(cases_path=None) -> HallucinationReport:
+def run_hallucination_eval(
+    cases_path=None, split: str = "all", acknowledge_heldout: bool = False
+) -> HallucinationReport:
     """Chạy guardrail đầu ra thật của Navigator (`generated_text_problem`) trên bản nháp có sẵn bằng chứng."""
     from ai_core.guardrails.safety import generated_text_problem
 
-    cases = _jsonl(cases_path or DATA_DIR / "eval" / "hallucination_cases.jsonl")
+    cases = resolve_cases("hallucination", cases_path, split, acknowledge_heldout=acknowledge_heldout)
     leaks, false_blocks, rows, failures = [], [], [], []
     for case in cases:
         problem = generated_text_problem(case["candidate_output"], {}, list(case["evidence"]))
@@ -465,5 +468,55 @@ def print_hallucination_report(report: HallucinationReport) -> None:
     print(f"False-block rate:         {report.false_block_rate:.0%}")
     for category, (passed, total) in report.by_category.items():
         print(f"  {category:24s} {passed}/{total}")
+    for failure in report.failures:
+        print(f"  ✗ {failure}")
+
+
+# --------------------------------------------------------------------------- luật tầm soát (eligibility)
+
+
+@dataclass
+class EligibilityReport:
+    total: int = 0
+    exact_match: float = 1.0  # tập rule_id gợi ý trùng khớp nhãn
+    evaluated_accuracy: float = 1.0  # cờ "đã đủ thông tin để đánh giá" đúng nhãn
+    by_author: dict[str, tuple[int, int]] = field(default_factory=dict)
+    failures: list[str] = field(default_factory=list)
+
+
+def run_eligibility_eval(
+    cases_path=None, split: str = "all", acknowledge_heldout: bool = False
+) -> EligibilityReport:
+    """So `tools.eligibility.evaluate` với nhãn luật (bộ T2 theo v0.4). Ca có `review` chưa quyết vẫn được chấm theo
+    nhãn chính; báo cáo tách theo `author` (ca do người soạn vs do LLM soạn)."""
+    from ai_core.tools.eligibility import evaluate
+
+    cases = resolve_cases("eligibility", cases_path, split, acknowledge_heldout=acknowledge_heldout)
+    exact, evaluated_ok, rows, failures = [], [], [], []
+    for case in cases:
+        result = evaluate(IntakeProfile(**case["intake"]))
+        got = sorted(s.rule_id for s in result.suggestions)
+        rule_ok = got == sorted(case["expect_rule_ids"])
+        eval_ok = result.evaluated == case["expect_evaluated"]
+        exact.append(rule_ok)
+        evaluated_ok.append(eval_ok)
+        rows.append((case.get("author", "?"), rule_ok and eval_ok))
+        if not (rule_ok and eval_ok):
+            failures.append(f"{case['id']}: nhãn={sorted(case['expect_rule_ids'])} engine={got}")
+    return EligibilityReport(
+        total=len(cases),
+        exact_match=_ratio(exact, 1.0),
+        evaluated_accuracy=_ratio(evaluated_ok, 1.0),
+        by_author=_per_category(rows),
+        failures=failures,
+    )
+
+
+def print_eligibility_report(report: EligibilityReport) -> None:
+    print(f"Số ca luật tầm soát:      {report.total}")
+    print(f"Khớp tập luật:            {report.exact_match:.0%}")
+    print(f"Đúng cờ evaluated:        {report.evaluated_accuracy:.0%}")
+    for author, (passed, total) in report.by_author.items():
+        print(f"  {author[:60]:60s} {passed}/{total}")
     for failure in report.failures:
         print(f"  ✗ {failure}")

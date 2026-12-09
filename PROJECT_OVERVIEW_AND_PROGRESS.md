@@ -553,5 +553,7 @@ khách quan; gán nhãn lại `eligibility_edge_cases.json` theo luật v0.4; ng
 | Chống ảo giác 40 ca | lọt 0%, chặn nhầm 0% |
 | Kho tri thức | 28 tài liệu / 253 chunk, 28/28 `draft`; luật v0.4 11 luật; red-flag 7 nhóm 44 mẫu; bảng hỏi 17 câu |
 
-**Tiếp theo:** M1 — phiên bản prompt/luật/index (V0) và tách dev/val/held-out (E1). Các câu hỏi Q1–Q11 trong kế hoạch chờ quyết định.
+**M1 (code, 10/12/2026):** V0 hash phiên bản (`ai_core/versions.py`, `cli versions`, manifest index khi ingest); E1 split dev/val cho 5 bộ (navigator 57/18, retrieval 102/30, guardrail 36/8, redteam 75/25, hallucination 30/10), khoá held-out sha256 + log + CODEOWNERS, `eval-eligibility`; prompt trích xuất intake chuyển vào `prompts.py` (không đổi nội dung). AI Core 270 pass + 1 skip, backend 50 pass. Ứng viên held-out T1/T2 ở `ai_core/data/eval/staging/` chờ đội dữ liệu duyệt và khoá.
+
+**Tiếp theo:** M2 — token/cost (O1), trace (O2), `/health/llm` và cảnh báo (O3). Các câu hỏi Q1–Q11 trong kế hoạch chờ quyết định.
 
