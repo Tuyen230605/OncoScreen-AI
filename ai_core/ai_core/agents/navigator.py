@@ -31,7 +31,7 @@ from ai_core.guardrails.safety import (
     unsafe_output,
 )
 from ai_core.observability import new_trace_id, traced
-from ai_core.prompts import NAVIGATOR_PROMPT, NAVIGATOR_SYSTEM_PROMPT
+from ai_core.prompts import INTAKE_EXTRACT_SYSTEM_PROMPT, NAVIGATOR_PROMPT, NAVIGATOR_SYSTEM_PROMPT
 from ai_core.rag.retriever import (
     doc_meta,
     excluded_by_age,
@@ -620,9 +620,7 @@ class NavigatorAgent:
             model = get_chat_model().with_structured_output(_ExtractedIntake)
             raw = model.invoke(
                 [
-                    SystemMessage(
-                        content="Trích xuất thông tin người dùng nói RÕ về bản thân. Không suy đoán; thiếu thì để null."
-                    ),
+                    SystemMessage(content=INTAKE_EXTRACT_SYSTEM_PROMPT),
                     HumanMessage(content=message),
                 ]
             )
