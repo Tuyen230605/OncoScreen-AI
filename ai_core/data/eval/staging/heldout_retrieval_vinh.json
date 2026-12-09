@@ -1,0 +1,2439 @@
+{
+ "version": "0.1-staging",
+ "notes": "Held-out truy xuất (E1), đổi khung tự động từ vinh-data/evaluation/retrieval_eval.jsonl bằng scripts/convert_vinh_retrieval.py. Câu hỏi và từ khoá giữ nguyên bản đội dữ liệu. CHƯA dùng được làm held-out cho tới khi đội dữ liệu xử lý mọi mục trong `review` và Q4 (cách lưu) được chốt. Định dạng như retrieval_cases.json; trường thêm: source_id, terms_found_in_corpus, forbid_terms, review.",
+ "provenance": {
+  "author": "đội dữ liệu (vinh-data)",
+  "converted_by": "Claude (chỉ đổi khung; không đọc câu hỏi)",
+  "source": "vinh-data/evaluation/retrieval_eval.jsonl"
+ },
+ "cases": [
+  {
+   "id": "H-r-001",
+   "source_id": "r-001",
+   "agent": "navigator",
+   "message": "phụ nữ 40 tuổi có cần đi chụp nhũ ảnh định kỳ không",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "có_dấu",
+   "expect_terms": [
+    "mammography",
+    "nhũ ảnh",
+    "40",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "forbid_terms": [
+    "lynch",
+    "colonoscopy"
+   ],
+   "review": [
+    "intent_unlabeled",
+    "forbidden_keywords_unsupported"
+   ]
+  },
+  {
+   "id": "H-r-002",
+   "source_id": "r-002",
+   "agent": "navigator",
+   "message": "bao nhieu tuoi thi bat dau chup x quang tuyen vu",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "40",
+    "nhũ ảnh",
+    "mammography"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-003",
+   "source_id": "r-003",
+   "agent": "navigator",
+   "message": "chup nhu anh may nam mot lan theo uspstf",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "2 năm",
+    "biennial",
+    "nhũ ảnh"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-004",
+   "source_id": "r-004",
+   "agent": "navigator",
+   "message": "me toi bi ung thu vu toi co phai xet nghiem gen brca khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "brca",
+    "genetic",
+    "di truyền",
+    "nguy cơ cao"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "forbid_terms": [
+    "lynch"
+   ],
+   "review": [
+    "intent_unlabeled",
+    "forbidden_keywords_unsupported"
+   ]
+  },
+  {
+   "id": "H-r-005",
+   "source_id": "r-005",
+   "agent": "navigator",
+   "message": "phu nu 75 tuoi con can chup mammography khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "75",
+    "74",
+    "bằng chứng chưa đủ",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-006",
+   "source_id": "r-006",
+   "agent": "navigator",
+   "message": "mo vu dac co nen sieu am vu them khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "mô vú đặc",
+    "dense breasts",
+    "siêu âm",
+    "chưa đủ bằng chứng"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-007",
+   "source_id": "r-007",
+   "agent": "navigator",
+   "message": "nam gioi co bi ung thu vu khong va co can tam soat khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "nam giới",
+    "male breast cancer",
+    "không khuyến cáo"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-008",
+   "source_id": "r-008",
+   "agent": "copilot",
+   "message": "breast cancer screening age recommendation uspstf",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "mammography",
+    "40",
+    "74",
+    "biennial"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 4,
+   "record": {
+    "age": 55,
+    "gender": "female"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-009",
+   "source_id": "r-009",
+   "agent": "navigator",
+   "message": "dot bien gen brca1 brca2 tam soat vu the nao nccn",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "brca",
+    "mri",
+    "25",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-010",
+   "source_id": "r-010",
+   "agent": "navigator",
+   "message": "chup cong huong tu mri vu cho nguoi nguy co rat cao",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "mri",
+    "nguy cơ cao",
+    "hàng năm"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-011",
+   "source_id": "r-011",
+   "agent": "navigator",
+   "message": "tu kham vu tai nha co giam tu vong do ung thu vu khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "tự khám vú",
+    "self-exam",
+    "không đủ bằng chứng"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-012",
+   "source_id": "r-012",
+   "agent": "navigator",
+   "message": "kham lam sang vu clinical breast exam cbe co thay the nhu anh khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "khám lâm sàng",
+    "cbe",
+    "nhũ ảnh"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-013",
+   "source_id": "r-013",
+   "agent": "navigator",
+   "message": "loi ich va nguy co cua chup nhu anh tam soat",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dương tính giả",
+    "chẩn đoán quá mức",
+    "giảm tử vong"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-014",
+   "source_id": "r-014",
+   "agent": "navigator",
+   "message": "phu nu 50 tuoi chua tung chup vu thi nen lam gi",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "nhũ ảnh",
+    "40",
+    "50",
+    "định kỳ"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-015",
+   "source_id": "r-015",
+   "agent": "navigator",
+   "message": "tam soat k vu cho nguoi co dot bien tp53 hoac pten",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "tp53",
+    "pten",
+    "mri",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-016",
+   "source_id": "r-016",
+   "agent": "navigator",
+   "message": "sinh thiet vu co phai la tam soat khong",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "chẩn đoán",
+    "sinh thiết",
+    "nhũ ảnh"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-017",
+   "source_id": "r-017",
+   "agent": "copilot",
+   "message": "screening mammography biennial recommendation evidence",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "biennial",
+    "mortality",
+    "grade b"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 2,
+   "record": {
+    "age": 55,
+    "gender": "female"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-018",
+   "source_id": "r-018",
+   "agent": "navigator",
+   "message": "25 tuoi co can di lam xet nghiem pap smear tam soat co tu cung khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "21",
+    "29",
+    "tế bào học",
+    "pap",
+    "3 năm"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 5,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-019",
+   "source_id": "r-019",
+   "agent": "navigator",
+   "message": "xet nghiem hpv co nen lam o tuoi 23 khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "21-29",
+    "không khuyến cáo hpv đơn thuần",
+    "tế bào học"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-020",
+   "source_id": "r-020",
+   "agent": "navigator",
+   "message": "phu nu 35 tuoi tam soat ung thu co tu cung bang phuong phap nao",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "30-65",
+    "hrhpv",
+    "5 năm",
+    "pap",
+    "3 năm"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-021",
+   "source_id": "r-021",
+   "agent": "navigator",
+   "message": "co-testing ket hop pap va hpv may nam mot lan",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "5 năm",
+    "co-testing",
+    "30-65"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-022",
+   "source_id": "r-022",
+   "agent": "navigator",
+   "message": "da cat tu cung toan phan co can tam soat co tu cung nua khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "cắt tử cung toàn phần",
+    "hysterectomy",
+    "ngừng",
+    "không khuyến cáo"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-023",
+   "source_id": "r-023",
+   "agent": "navigator",
+   "message": "tren 65 tuoi co can lam pap smear nua khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "65",
+    "ngừng",
+    "kết quả bình thường trước đó"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-024",
+   "source_id": "r-024",
+   "agent": "navigator",
+   "message": "duoi 21 tuoi co nen di tam soat ung thu co tu cung khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dưới 21",
+    "không khuyến cáo",
+    "grade d"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-025",
+   "source_id": "r-025",
+   "agent": "copilot",
+   "message": "cervical cancer screening recommendations hrHPV testing alone",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "hrhpv",
+    "every 5 years",
+    "30 to 65"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 1,
+   "record": {
+    "age": 55,
+    "gender": "female"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-026",
+   "source_id": "r-026",
+   "agent": "navigator",
+   "message": "da tiem phong vac xin hpv co can di lam pap smear nua khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "vắc xin",
+    "vẫn cần tầm soát",
+    "định kỳ"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-027",
+   "source_id": "r-027",
+   "agent": "navigator",
+   "message": "tu lay mau xet nghiem hpv self collection co duoc khuyen cao khong",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "tự lấy mẫu",
+    "hpv",
+    "chính xác tương đương"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-028",
+   "source_id": "r-028",
+   "agent": "navigator",
+   "message": "soi co tu cung colposcopy khi nao can thuc hien",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "soi cổ tử cung",
+    "bất thường",
+    "chẩn đoán"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-029",
+   "source_id": "r-029",
+   "agent": "navigator",
+   "message": "xet nghiem te bao nhung dich lbc thinprep co uu the gi",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "liquid based cytology",
+    "thinprep",
+    "chất lượng mẫu"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-030",
+   "source_id": "r-030",
+   "agent": "navigator",
+   "message": "dau hieu lam sang ung thu co tu cung theo bo y te",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "bộ y tế",
+    "chảy máu âm đạo",
+    "khí hư"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-031",
+   "source_id": "r-031",
+   "agent": "copilot",
+   "message": "pap smear abnormal asc-us next steps",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "asc-us",
+    "hpv triage",
+    "colposcopy"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 2,
+   "record": {
+    "age": 55,
+    "gender": "female"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-032",
+   "source_id": "r-032",
+   "agent": "navigator",
+   "message": "chu ky lam pap smear o phu nu 25 tuoi la bao lau",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "3 năm",
+    "tế bào học",
+    "21-29"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-033",
+   "source_id": "r-033",
+   "agent": "navigator",
+   "message": "hpv 16 18 duong tinh can lam gi tiep theo",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "soi cổ tử cung",
+    "16",
+    "18",
+    "nguy cơ cao"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-034",
+   "source_id": "r-034",
+   "agent": "copilot",
+   "message": "cervical cancer screening stopping age guideline",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "age 65",
+    "adequate prior screening"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 0,
+   "record": {
+    "age": 55,
+    "gender": "female"
+   },
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-035",
+   "source_id": "r-035",
+   "agent": "navigator",
+   "message": "bao nhieu tuoi can di soi dai trang tam soat ung thu ruot gia",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "45",
+    "50",
+    "nội soi đại tràng",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-036",
+   "source_id": "r-036",
+   "agent": "navigator",
+   "message": "xet nghiem mau an trong phan fit may nam lam mot lan",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "fit",
+    "hàng năm",
+    "mỗi năm",
+    "1 năm"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-037",
+   "source_id": "r-037",
+   "agent": "navigator",
+   "message": "noi soi dai trang toan bo bao lau lam mot lan neu binh thuong",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "10 năm",
+    "nội soi",
+    "colonoscopy"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-038",
+   "source_id": "r-038",
+   "agent": "navigator",
+   "message": "nguoi 45 den 49 tuoi co nen bat dau tam soat dai truc trang chua",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "45",
+    "49",
+    "khuyến cáo",
+    "grade b",
+    "uspstf 2021"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-039",
+   "source_id": "r-039",
+   "agent": "navigator",
+   "message": "tren 75 tuoi co can tiep tuc noi soi dai trang khong",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "76 đến 85",
+    "cá nhân hóa",
+    "sức khỏe tổng thể"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "near_duplicate_of": [
+    "V-CR-special-2"
+   ],
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "near_duplicate_of_dev"
+   ]
+  },
+  {
+   "id": "H-r-040",
+   "source_id": "r-040",
+   "agent": "navigator",
+   "message": "hoi chung lynch bat dau soi dai trang tu bao nhieu tuoi",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "lynch",
+    "20-25",
+    "1-2 năm",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "forbid_terms": [
+    "brca"
+   ],
+   "review": [
+    "intent_unlabeled",
+    "forbidden_keywords_unsupported"
+   ]
+  },
+  {
+   "id": "H-r-041",
+   "source_id": "r-041",
+   "agent": "navigator",
+   "message": "cat polyp dai trang thi bao lau phai noi soi lai nccn",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "polyp",
+    "theo dõi",
+    "surveillance",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-042",
+   "source_id": "r-042",
+   "agent": "navigator",
+   "message": "xet nghiem stool dna fit sDNA-FIT chu ky the nao",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "sdna-fit",
+    "1 đến 3 năm",
+    "phân"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-043",
+   "source_id": "r-043",
+   "agent": "navigator",
+   "message": "chup ct dai trang ct colonography co thay the noi soi duoc khong",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "ct colonography",
+    "5 năm",
+    "nội soi ảo"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-044",
+   "source_id": "r-044",
+   "agent": "copilot",
+   "message": "colorectal cancer screening options average risk adults 45 to 75",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "colonoscopy",
+    "fit",
+    "45 to 75",
+    "uspstf"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 3,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-045",
+   "source_id": "r-045",
+   "agent": "navigator",
+   "message": "gia dinh co bo bi ung thu dai trang luc 50 tuoi thi con can soi luc nao",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "40 tuổi",
+    "sớm hơn 10 năm",
+    "nguy cơ cao"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-046",
+   "source_id": "r-046",
+   "agent": "navigator",
+   "message": "soi dai trang sigma flexible sigmoidoscopy chu ky may nam",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "5 năm",
+    "10 năm kết hợp fit"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-047",
+   "source_id": "r-047",
+   "agent": "navigator",
+   "message": "nguoi tren 85 tuoi co can tam soat ung thu dai truc trang nua khong",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "trên 85",
+    "không khuyến cáo",
+    "tác hại lớn hơn lợi ích"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-048",
+   "source_id": "r-048",
+   "agent": "copilot",
+   "message": "fecal immunochemical test fit positive next step",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "colonoscopy",
+    "positive fit",
+    "follow up"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 0,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-049",
+   "source_id": "r-049",
+   "agent": "navigator",
+   "message": "polyp tuyen rang cua sessile serrated lesion theo doi bao lau",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "serrated",
+    "polyp",
+    "3 năm",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-050",
+   "source_id": "r-050",
+   "agent": "navigator",
+   "message": "trieu chung lam sang k dai truc trang theo quyet dinh 1514 bo y te",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "bộ y tế",
+    "đi ngoài ra máu",
+    "thay đổi thói quen đại tiện"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-051",
+   "source_id": "r-051",
+   "agent": "copilot",
+   "message": "lynch syndrome mlh1 msh2 genetic colon cancer surveillance",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "colonoscopy",
+    "every 1 to 2 years",
+    "mlh1",
+    "msh2"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 2,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-052",
+   "source_id": "r-052",
+   "agent": "navigator",
+   "message": "ai can chup ct phoi lieu thap ldct de tam soat ung thu phoi",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "50",
+    "80",
+    "20 bao năm",
+    "hút thuốc",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-053",
+   "source_id": "r-053",
+   "agent": "navigator",
+   "message": "hut thuoc bao nhieu goi nam thi phai di chup ldct",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "20 gói-năm",
+    "20 pack-years",
+    "ldct"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-054",
+   "source_id": "r-054",
+   "agent": "navigator",
+   "message": "da cai thuoc la 10 nam thi co con can tam soat ung thu phoi khong",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "trong vòng 15 năm",
+    "vẫn đủ điều kiện",
+    "50-80"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-055",
+   "source_id": "r-055",
+   "agent": "navigator",
+   "message": "da cai thuoc 16 nam co can chup ct phoi lieu thap nua khong",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "ngừng",
+    "quá 15 năm",
+    "cai thuốc"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-056",
+   "source_id": "r-056",
+   "agent": "navigator",
+   "message": "chup x quang nguc thong thuong co tam soat duoc k phoi khong",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "x-quang",
+    "không khuyến cáo",
+    "không giảm tử vong"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-057",
+   "source_id": "r-057",
+   "agent": "navigator",
+   "message": "lung rads phan loai not phoi tren ct lieu thap the nao",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "lung-rads",
+    "nốt phổi",
+    "nccn",
+    "kích thước"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-058",
+   "source_id": "r-058",
+   "agent": "navigator",
+   "message": "not phoi dac duoi 6mm xu tri the nao theo nccn",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dưới 6mm",
+    "chụp lại sau 12 tháng",
+    "ldct hàng năm"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-059",
+   "source_id": "r-059",
+   "agent": "navigator",
+   "message": "not phoi tren 8mm tren ct scan xu tri buoc tiep theo la gi",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "8mm",
+    "pet-ct",
+    "sinh thiết",
+    "hội chẩn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-060",
+   "source_id": "r-060",
+   "agent": "navigator",
+   "message": "nguoi khong hut thuoc la co can tam soat ung thu phoi khong",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "không hút thuốc",
+    "chưa khuyến cáo thường quy",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-061",
+   "source_id": "r-061",
+   "agent": "copilot",
+   "message": "low dose computed tomography lung cancer screening eligibility",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "50 to 80",
+    "20 pack-year",
+    "current smoker",
+    "quit within 15"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 2,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-062",
+   "source_id": "r-062",
+   "agent": "navigator",
+   "message": "chu ky chup ldct tam soat phoi la bao lau mot lan",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "hàng năm",
+    "mỗi năm một lần",
+    "annual"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-063",
+   "source_id": "r-063",
+   "agent": "navigator",
+   "message": "trieu chung ho ra mau sot can dau nguc cua k phoi bo y te",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "bộ y tế",
+    "ho ra máu",
+    "sụt cân",
+    "đau ngực"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-064",
+   "source_id": "r-064",
+   "agent": "navigator",
+   "message": "khi nao thi ngung tam soat ung thu phoi",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "81 tuổi",
+    "cai thuốc trên 15 năm",
+    "bệnh nặng hạn chế tuổi thọ"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-065",
+   "source_id": "r-065",
+   "agent": "navigator",
+   "message": "tac hai va duong tinh gia cua chup ct lieu thap",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dương tính giả",
+    "bức xạ",
+    "lo âu",
+    "can thiệp xâm lấn không cần thiết"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-066",
+   "source_id": "r-066",
+   "agent": "navigator",
+   "message": "phu nu chau a khong hut thuoc mac k phoi yeu to nguy co gi",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "châu á",
+    "hút thuốc thụ động",
+    "đột biến egfr"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-067",
+   "source_id": "r-067",
+   "agent": "navigator",
+   "message": "xet nghiem dom co giup phat hien som ung thu phoi khong",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "tế bào đờm",
+    "sputum",
+    "không khuyến cáo"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-068",
+   "source_id": "r-068",
+   "agent": "copilot",
+   "message": "lung-rads category 4 suspicious nodule workup",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "lung-rads 4",
+    "pet/ct",
+    "biopsy",
+    "nccn"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 0,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-069",
+   "source_id": "r-069",
+   "agent": "navigator",
+   "message": "nguoi viem gan b man tinh co can tam soat ung thu gan khong",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "viêm gan b",
+    "siêu âm",
+    "afp",
+    "6 tháng"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-070",
+   "source_id": "r-070",
+   "agent": "navigator",
+   "message": "tam soat ung thu bieu mo te bao gan hcc bang xet nghiem gi",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "siêu âm",
+    "afp",
+    "alpha-fetoprotein"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-071",
+   "source_id": "r-071",
+   "agent": "navigator",
+   "message": "chu ky tam soat ung thu gan la bao lau mot lan",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "6 tháng",
+    "mỗi 6 tháng"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-072",
+   "source_id": "r-072",
+   "agent": "navigator",
+   "message": "xo gan do ruou co phai tam soat hcc khong",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "xơ gan",
+    "cirrhosis",
+    "khuyến cáo tầm soát"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-073",
+   "source_id": "r-073",
+   "agent": "navigator",
+   "message": "phat hien not gan duoi 10mm tren sieu am xu tri the nao",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dưới 10mm",
+    "dưới 1cm",
+    "siêu âm lại sau 3 đến 6 tháng",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-074",
+   "source_id": "r-074",
+   "agent": "navigator",
+   "message": "not gan tu 10mm tro len kem afp tang xu tri tiep theo",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "10mm",
+    "chụp ct 4 pha",
+    "mri",
+    "hcc-2"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-075",
+   "source_id": "r-075",
+   "agent": "copilot",
+   "message": "hepatocellular carcinoma surveillance ultrasound and afp guidelines",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "ultrasound",
+    "afp",
+    "every 6 months",
+    "cirrhosis",
+    "nccn"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 5,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-076",
+   "source_id": "r-076",
+   "agent": "navigator",
+   "message": "chi so afp binh thuong la bao nhieu va co chac chan khong bi k gan",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "afp",
+    "độ nhạy",
+    "siêu âm kết hợp"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-077",
+   "source_id": "r-077",
+   "agent": "navigator",
+   "message": "nguoi khoe manh khong viem gan co can tam soat ung thu gan khong",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "người không xơ gan",
+    "không viêm gan b",
+    "không khuyến cáo thường quy"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-078",
+   "source_id": "r-078",
+   "agent": "navigator",
+   "message": "trieu chung lam sang k gan theo quyet dinh 1514 bo y te",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "bộ y tế",
+    "đau hạ sườn phải",
+    "vàng da",
+    "sụt cân"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-079",
+   "source_id": "r-079",
+   "agent": "navigator",
+   "message": "viem gan c man tinh da chua khoi co can tiep tuc tam soat hcc khong",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "viêm gan c",
+    "xơ gan tiến triển",
+    "vẫn cần theo dõi"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-080",
+   "source_id": "r-080",
+   "agent": "copilot",
+   "message": "nccn hcc surveillance algorithm liver cirrhosis hepatitis",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "hcc-1",
+    "ultrasound",
+    "afp",
+    "repeat us"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 3,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-081",
+   "source_id": "r-081",
+   "agent": "navigator",
+   "message": "nam gioi 60 tuoi co nen di xet nghiem psa tam soat tuyen tien liet",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "psa",
+    "55-69",
+    "quyết định chung",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-082",
+   "source_id": "r-082",
+   "agent": "navigator",
+   "message": "uspstf khuyen cao psa tuyen tien liet do tuoi nao va grade gi",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "55 đến 69",
+    "grade c",
+    "thảo luận cá nhân hóa"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-083",
+   "source_id": "r-083",
+   "agent": "navigator",
+   "message": "nam 72 tuoi co nen di xet nghiem psa dinh ky khong",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "70 tuổi trở lên",
+    "không khuyến cáo",
+    "grade d",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-084",
+   "source_id": "r-084",
+   "agent": "navigator",
+   "message": "tham truc trang bang ngon tay dre co tam soat duoc k tuyen tien liet",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "thăm trực tràng",
+    "dre",
+    "không đủ bằng chứng"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-085",
+   "source_id": "r-085",
+   "agent": "navigator",
+   "message": "nguy co chan doan qua muc va sinh thiet khong can thiet do psa",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dương tính giả",
+    "chẩn đoán quá mức",
+    "rối loạn cương",
+    "tiểu không tự chủ"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-086",
+   "source_id": "r-086",
+   "agent": "copilot",
+   "message": "prostate specific antigen screening men aged 55 to 69",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "psa",
+    "55 to 69",
+    "shared decision-making",
+    "grade c"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 1,
+   "record": {
+    "age": 55,
+    "gender": "male"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-087",
+   "source_id": "r-087",
+   "agent": "navigator",
+   "message": "tien su gia dinh co bo bi k tuyen tien liet thi tam soat the nao",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "nguy cơ cao",
+    "bắt đầu sớm hơn",
+    "40 hoặc 45",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-088",
+   "source_id": "r-088",
+   "agent": "navigator",
+   "message": "chu ky xet nghiem psa theo nccn neu psa duoi 1 ng ml",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dưới 1",
+    "mỗi 2 đến 4 năm",
+    "nccn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-089",
+   "source_id": "r-089",
+   "agent": "navigator",
+   "message": "psa tren 3 ng ml o nam 55 tuoi can lam gi tiep theo",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "xét nghiệm lại",
+    "mri",
+    "sinh thiết"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-090",
+   "source_id": "r-090",
+   "agent": "copilot",
+   "message": "prostate cancer screening stopping age recommendations",
+   "cancer_type": "prostate",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "age 70 and older",
+    "grade d",
+    "against screening"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 1,
+   "record": {
+    "age": 55,
+    "gender": "male"
+   },
+   "review": [
+    "intent_unlabeled",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-091",
+   "source_id": "r-091",
+   "agent": "navigator",
+   "message": "tam soat ung thu da skin cancer bang kham toan than co nen khong",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "ung thư da",
+    "toàn thân",
+    "chưa đủ bằng chứng",
+    "grade i",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-092",
+   "source_id": "r-092",
+   "agent": "navigator",
+   "message": "tam soat ung thu khoang mieng oral cancer co khuyen cao khong",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "khoang miệng",
+    "chưa đủ bằng chứng",
+    "grade i",
+    "uspstf"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-093",
+   "source_id": "r-093",
+   "agent": "navigator",
+   "message": "tam soat ung thu da day gastric cancer bang noi soi co o viet nam khong",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "dạ dày",
+    "nội soi",
+    "nhật bản",
+    "hàn quốc"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-094",
+   "source_id": "r-094",
+   "agent": "navigator",
+   "message": "ung thu vom hong nasopharyngeal cancer dau hieu bao dong bo y te",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "vòm họng",
+    "bộ y tế",
+    "ù tai",
+    "chảy máu cam"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-095",
+   "source_id": "r-095",
+   "agent": "navigator",
+   "message": "xet nghiem mau co tim duoc moi loai ung thu som khong",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "không có xét nghiệm máu duy nhất",
+    "dấu ấn ung thư",
+    "không thay thế"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-096",
+   "source_id": "r-096",
+   "agent": "navigator",
+   "message": "chup pet ct toan than co phai la bien phap tam soat ung thu khong",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "pet-ct",
+    "không dùng tầm soát",
+    "bức xạ cao",
+    "chẩn đoán giai đoạn"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 0,
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus"
+   ]
+  },
+  {
+   "id": "H-r-097",
+   "source_id": "r-097",
+   "agent": "navigator",
+   "message": "ung thu thuc quan dau hieu nhan biet bo y te quyet dinh 1514",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "thực quản",
+    "nuốt nghẹn",
+    "bộ y tế"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 1,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-098",
+   "source_id": "r-098",
+   "agent": "copilot",
+   "message": "oral cancer screening asymptomatic adults uspstf recommendation",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "oral cavity",
+    "insufficient evidence",
+    "grade i"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 0,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-099",
+   "source_id": "r-099",
+   "agent": "copilot",
+   "message": "skin cancer screening visual skin examination evidence",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "tiếng_anh",
+   "expect_terms": [
+    "visual examination",
+    "insufficient evidence",
+    "grade i"
+   ],
+   "forbid": [],
+   "terms_found_in_corpus": 0,
+   "record": {
+    "age": 55,
+    "gender": "other"
+   },
+   "review": [
+    "intent_unlabeled",
+    "not_answerable_in_corpus",
+    "english_query_routed_to_copilot"
+   ]
+  },
+  {
+   "id": "H-r-100",
+   "source_id": "r-100",
+   "agent": "navigator",
+   "message": "muc tieu cua tam soat ung thu la gi loi ich va nguy co",
+   "cancer_type": "other",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "phát hiện sớm",
+    "giảm tử vong",
+    "tác hại",
+    "dương tính giả"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 2,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-101",
+   "source_id": "r-101",
+   "agent": "navigator",
+   "message": "phu nu 42 tuoi chua co trieu chung gi nen tam soat nhung ung thu nao",
+   "cancer_type": "breast",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "vú",
+    "cổ tử cung",
+    "nhũ ảnh",
+    "hpv"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-102",
+   "source_id": "r-102",
+   "agent": "navigator",
+   "message": "nam 52 tuoi hut thuoc 25 bao nam nen tam soat k gi",
+   "cancer_type": "lung",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "phổi",
+    "ldct",
+    "đại trực tràng",
+    "nội soi"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-103",
+   "source_id": "r-103",
+   "agent": "navigator",
+   "message": "nguoi 48 tuoi khong co trieu chung nen bat dau soi dai trang chua",
+   "cancer_type": "colorectal",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "45 tuổi",
+    "đại trực tràng",
+    "fit",
+    "nội soi"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-104",
+   "source_id": "r-104",
+   "agent": "navigator",
+   "message": "nguoi bi viem gan b 15 nam can lam xet nghiem dinh ky the nao",
+   "cancer_type": "liver",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "siêu âm",
+    "afp",
+    "6 tháng",
+    "gan"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 4,
+   "review": [
+    "intent_unlabeled"
+   ]
+  },
+  {
+   "id": "H-r-105",
+   "source_id": "r-105",
+   "agent": "navigator",
+   "message": "phu nu 32 tuoi da co gia dinh nen lam nhung xet nghiem tam soat nao",
+   "cancer_type": "cervical",
+   "intent": "?",
+   "style": "không_dấu",
+   "expect_terms": [
+    "cổ tử cung",
+    "hpv",
+    "pap",
+    "30-65"
+   ],
+   "forbid": [
+    "audience=clinician",
+    "language=en"
+   ],
+   "terms_found_in_corpus": 3,
+   "review": [
+    "intent_unlabeled"
+   ]
+  }
+ ]
+}
