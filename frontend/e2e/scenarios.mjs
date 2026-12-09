@@ -22,10 +22,16 @@ import {
 
 const DOCTOR = process.env.E2E_DOCTOR_EMAIL ?? "doctor@demo.vn";
 const DISCLAIMER_MARK = "KHÔNG phải chẩn đoán";
+// Khớp CLINICAL_REVIEW_NOTICE trong src/components/Disclaimer.tsx (docs/CLINICAL_LIMITATIONS.md).
+const CLINICAL_REVIEW_MARK = "chưa được kiểm định lâm sàng";
 
 async function assertDisclaimer(page, where) {
   const notes = await page.$$eval('[role="note"]', (els) => els.map((e) => e.innerText));
   assert.ok(notes.length > 0, `${where}: thiếu khối disclaimer (S6)`);
+  assert.ok(
+    notes.some((n) => n.includes(CLINICAL_REVIEW_MARK)),
+    `${where}: disclaimer thiếu dòng giới hạn lâm sàng (guideline chưa được thẩm định)`,
+  );
 }
 
 /** Kịch bản 1: Nữ 45 tuổi, mẹ ung thư vú → gợi ý → đăng ký → đặt lịch → bác sĩ duyệt → bệnh nhân thấy kết quả. */

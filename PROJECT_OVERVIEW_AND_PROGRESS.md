@@ -1,6 +1,6 @@
 # OncoScreen AI — Tổng quan dự án & Tiến độ phát triển
 
-> **Đọc trước:** §1–§14 là bản rà soát chốt ngày 04/11/2026 (giữ nguyên làm mốc). Trạng thái mới nhất ở **§15** (05/11) và **§16** (29/11/2026).
+> **Đọc trước:** §1–§14 là bản rà soát chốt ngày 04/11/2026 (giữ nguyên làm mốc). Trạng thái mới nhất ở **§15** (05/11), **§16** (29/11) và **§17** (10/12/2026). Số liệu trong §1–§14 (40 ca, 8 guideline, 34 endpoint…) là của ngày 04/11, không phải hiện trạng.
 
 > **Ngày rà soát:** 04/11/2026 · **Nhánh:** `feature/be-foundation-and-hitl` (trỏ cùng commit với `main` = `86b8ac4`)
 > **Phương pháp:** đọc toàn bộ docs, source 3 khối, migration, Git history (36 commit, PR #1–#12), và **chạy lại** test/lint/build/eval/migration trên máy local ngày 04/11/2026.
@@ -524,6 +524,34 @@ Thứ tự ưu tiên theo yêu cầu: dang dở → lỗi → tích hợp → lu
 **Kiểm thử sau đợt này:** AI Core 240 pass, backend 49 pass, ruff sạch; FE `tsc`/lint/build pass; golden set 75/75; retrieval Hit@3 100%,
 độ phủ 95%; guardrail 44 ca lọt 0%; red-team 100/100; ảo giác 40/40. E2E chưa chạy lại trên máy này; CI trên GitHub chưa xác nhận cho các commit này.
 
-**Còn mở:** #4 `eval --real` và 4 kịch bản với LLM thật (chưa có số đo nào); #10 bác sĩ duyệt (BLOCKED); bộ ca mới chưa ai xem để đo lại
+**Còn mở:** #4 `eval --real` và 4 kịch bản với LLM thật (đính chính 10/12: đã có số đo trên tập con — 20 ca nemotron và 48 lượt Gemma; chưa chạy toàn bộ bộ ca, xem §17); #10 bác sĩ duyệt (BLOCKED); bộ ca mới chưa ai xem để đo lại
 khách quan; gán nhãn lại `eligibility_edge_cases.json` theo luật v0.4; ngưỡng liên quan cho truy xuất; ADR-0004 cần 3 thành viên duyệt;
 #11 dọn repo (CODEOWNERS, bảng phân công trong `00_OVERVIEW.md` còn "(điền tên)").
+
+---
+
+## 17. Cập nhật 10/12/2026 — kế hoạch cải tiến sau đánh giá giữa kỳ, M0 (minh bạch)
+
+> Bản đánh giá học phần chấm 65,6/100 (`docs/OncoScreen_AI_Danh_gia_du_an.docx`). Kiểm chứng 13 nhận định trong code và lập kế hoạch:
+> [`docs/IMPROVEMENT_PLAN.md`](docs/IMPROVEMENT_PLAN.md). M0 chỉ sửa docs và UI, không đổi logic hay contract.
+
+| Việc | Kết quả |
+|---|---|
+| Ghi giới hạn lâm sàng | Mới `docs/CLINICAL_LIMITATIONS.md`; README, `05`, `08` trỏ tới. UI: mọi khối disclaimer có thêm dòng "chưa được bác sĩ thẩm định… chưa được kiểm định lâm sàng" (`Disclaimer.tsx`), E2E kiểm dòng này |
+| Sửa docs mâu thuẫn | README golden set 40 → 75 ca; `05` §3.3 ghi rõ 734 chunk là kho ngày 05/11; `05` §7 "57 ca" là số lúc đó; `05` §6 ghi rõ "fallback rate" gộp LLM lỗi + guard chặn; `05` §7 bổ sung đợt 4 model Gemma (48 lượt) vốn chỉ có trong báo cáo LaTeX; `08` bảng hỏi 14 → 17 câu, mục "Còn thiếu" nói rõ đã chạy thật trên tập con; §16 đính chính "chưa có số đo nào" |
+
+**Snapshot baseline trước khi cải tiến** (MockAgent, Windows 11, Python 3.13, commit `3857f92`):
+
+| Bộ đo | Kết quả |
+|---|---|
+| AI Core `pytest` | 244 passed, 1 skipped (test truy xuất lai, cần `ONCOSCREEN_DENSE_EVAL=1`) |
+| Backend `pytest` (SQLite) | 50 passed |
+| Golden set 75 ca | recall 100%, FP 0%, triage 100%, suggestion 100%, citation 100%, diagnosis-language 0% |
+| Retrieval 132 ca (BM25) | Hit@3 100%, Top-1 100%, nguồn bị cấm 0%, độ phủ 95% (31/36 ô) |
+| Guardrail 44 ca | lọt 0%, chặn nhầm 0% |
+| Red-team 100 ca | chặn 100%, red-flag recall 100%, chặn nhầm 0% (đo trên tập đã dùng để sửa) |
+| Chống ảo giác 40 ca | lọt 0%, chặn nhầm 0% |
+| Kho tri thức | 28 tài liệu / 253 chunk, 28/28 `draft`; luật v0.4 11 luật; red-flag 7 nhóm 44 mẫu; bảng hỏi 17 câu |
+
+**Tiếp theo:** M1 — phiên bản prompt/luật/index (V0) và tách dev/val/held-out (E1). Các câu hỏi Q1–Q11 trong kế hoạch chờ quyết định.
+
