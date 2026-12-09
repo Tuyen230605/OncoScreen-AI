@@ -1,6 +1,7 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
-> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Tiến độ: **M0 xong** (10/12/2026, xem `PROJECT_OVERVIEW_AND_PROGRESS.md` §17); **M1: phần code xong** (V0 `ai_core/versions.py`; E1 `ai_core/eval_splits.py`, `scripts/make_splits.py`, `scripts/lock_heldout.py`, CLI `--split`, `docs/eval/HELDOUT_LOG.md`); held-out chờ đội dữ liệu duyệt ứng viên ở `ai_core/data/eval/staging/` rồi khoá.
+> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). **M0 xong; M1 phần code xong, held-out chưa khoá.** Tiến độ chi tiết và cách
+> tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
 > đã được kiểm lại trong source dưới đây.
@@ -17,6 +18,100 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 - Không lưu chain-of-thought. Chỉ lưu bằng chứng, luật đã áp dụng và kết quả từng bước.
 - MockAgent và toàn bộ test hiện có phải tiếp tục pass.
 - Mở rộng những gì đã có (`agent_runs`, `observability.py`, `metrics_service.py`) thay vì dựng hạ tầng mới.
+
+---
+
+## 0. Tiến độ và cách tiếp tục (cập nhật 10/12/2026)
+
+> Mục này để mở lại công việc sau. Mọi thứ dưới đây đã commit trên `feature/plan-execution-nov`, **chưa push** (8 commit
+> trước `origin`). Chi tiết từng hạng mục vẫn ở mục 2; thứ tự milestone ở mục 3.
+
+### 0.1 Trạng thái theo hạng mục
+
+| Hạng mục | Trạng thái | Commit | Ghi chú |
+|---|---|---|---|
+| Kế hoạch | ✅ Duyệt | `3857f92` | |
+| **M0 / E4** — giới hạn lâm sàng trên docs và UI, sửa docs mâu thuẫn | ✅ Xong | `82941ac` | `docs/CLINICAL_LIMITATIONS.md`; dòng cố định trong `Disclaimer.tsx` (E2E kiểm); snapshot baseline ở `PROJECT_OVERVIEW_AND_PROGRESS.md` §17. Nhãn "chưa thẩm định" cho từng nguồn chờ Q5 |
+| **M1 / V0** — phiên bản prompt/luật/red-flag/kho/index | ✅ Xong | `f8c43be` | `ai_core/versions.py`, `cli versions`, `ingest` ghi `manifest.json` |
+| **M1 / E1** — tách dev/val, khoá held-out | 🟡 Code xong, **chưa khoá file held-out nào** | `0b527ed` | `eval_splits.py`, `make_splits.py`, `lock_heldout.py`, `--split`, `HELDOUT_LOG.md`, `eval-eligibility` |
+| E1 / T1 — đổi khung 105 truy vấn truy xuất (`vinh-data`) | 🟡 Staging, chờ đội dữ liệu | `52d1779` | `ai_core/data/eval/staging/heldout_retrieval_vinh.json` |
+| E1 / T2 — gán lại nhãn 42 ca luật theo v0.4 (+11 ca mới) | 🟡 Staging, chờ người kiểm | `52d1779` | `ai_core/data/eval/staging/heldout_eligibility_v04.json`; engine khớp 50/53 |
+| E1 / T3, T4 — ca red-flag/red-team/golden mới | ⬜ Chưa bắt đầu | — | Đội dữ liệu soạn (không giao Claude); chờ Q4 |
+| M2: O1, O2, O3 | ⬜ Chưa bắt đầu | — | Chờ Q1, Q5 (xem 0.4) |
+| M3: E2, E3, E6 | ⬜ | — | Chờ M2, Q2, Q3, Q9 |
+| M4: R1, C1 | ⬜ | — | **Làm được ngay**, không cần quyết định nào (xem 0.4) |
+| M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
+| M6: V1, E7, S1, S2, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau M1:** AI Core 270 passed + 1 skipped (244 cũ + 26 mới), backend 50 passed, ruff sạch; FE `tsc`/lint/build
+pass, E2E 4/4 (chạy ở M0; M1 không đổi FE). Eval mock không đổi so với §17. Phiên bản hiện tại: prompt `2bdb53cf22`,
+luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa ingest.
+
+### 0.2 Việc đang chờ người khác
+
+| Ai | Việc | File / hướng dẫn |
+|---|---|---|
+| Đội dữ liệu | Kiểm 100% nhãn T2; quyết định 7 ca có `review` | `ai_core/data/eval/staging/README.md` |
+| Đội dữ liệu | T1: gán `intent` cho 105 ca; xử lý 17 ca `not_answerable_in_corpus`, 16 ca tiếng Anh, bỏ `H-r-039`; bổ sung ~30 câu có dấu | như trên |
+| Đội dữ liệu | Duyệt xong → chuyển file sang `ai_core/data/eval/heldout/`, chạy `python scripts/lock_heldout.py --add <file>:<suite> --author "…" --confirm` | `ai_core/data/eval/heldout/README.md` |
+| Đội dữ liệu | Soạn T3 (≥ 60 ca red-flag/red-team, gồm ≥ 10 ca nhiều lượt, ≥ 15 ca đối chứng) và T4 (≥ 20 ca golden); T5 kiểm chéo 20% | mục E1, S2 và câu trả lời "đội dữ liệu sẽ phải làm gì" (chưa ghi thành file, xem 0.5) |
+| Anh/chị | Trả lời Q1–Q11 (mục 5); thứ tự ưu tiên ở 0.4 | |
+| Anh/chị | Thay handle tạm `@data-team` trong `.github/CODEOWNERS` bằng GitHub handle thật | |
+| Anh/chị | Quyết định có commit `docs/OncoScreen_AI_Danh_gia_du_an.docx` không (đang untracked; §17 có trích dẫn) | |
+
+### 0.3 Phát hiện trong lúc làm (chưa xử lý)
+
+1. **Đặc tả luật thiếu 2 quy tắc mà engine đang áp dụng** (phát hiện khi gán nhãn T2):
+   - người đã từng mắc ung thư → engine không gợi ý tầm soát nào;
+   - `smoking=false` + `pack_years ≥ 20` → engine không gợi ý phổi.
+
+   `screening_rules.json` không ghi hai quy tắc này. Cần chốt về y khoa rồi ghi vào đặc tả (thuộc V1), sau đó sửa nhãn
+   `edge-26`, `edge-34`, `edge-35`.
+2. **Bộ truy xuất của `vinh-data` lệch phân bố:** 88/89 câu tiếng Việt viết không dấu. Nếu không bổ sung câu có dấu,
+   held-out truy xuất chỉ đo được trường hợp gõ không dấu.
+3. **Nguồn của T1/T2 đã công khai trong repo từ PR #11**, nên mã hoá (Q4-B) chỉ có ý nghĩa với ca mới của T3/T4.
+4. **Lệch so với kế hoạch:**
+   - Sàn CI vẫn đo trên `all` (= dev ∪ val), không phải chỉ `dev`, để không bỏ 25% ca khỏi bảo vệ chống thoái lui.
+   - Guardrail chỉ có 8/44 ca ở val (18%) do tầng quá nhỏ; giữ nguyên để split ổn định theo id.
+5. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
+   T2 làm dev nếu cần tinh chỉnh luật.
+
+### 0.4 Cách tiếp tục
+
+**Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
+
+```bash
+pytest -q                                   # kỳ vọng: 270 passed, 1 skipped
+python -m ai_core.cli versions              # phiên bản hiện tại
+python scripts/make_splits.py --check       # manifest khớp bộ ca
+python scripts/lock_heldout.py --verify     # LOCK.json hợp lệ
+cd ../backend && pytest -q                  # kỳ vọng: 50 passed
+```
+
+**Quyết định nào chặn việc gì:**
+
+| Quyết định | Chặn | Nếu chưa có quyết định |
+|---|---|---|
+| Q5 (đổi contract) | O1 (chỉ số trên `/doctor/metrics`), O3 (`/health/llm`), V1, H1, nhãn nguồn ở E4 | Làm trước phần **không đổi contract** của O1: đếm token ở AI Core (`include_raw=True` → `trace_attrs`) và cột mới ở `agent_runs` |
+| Q1 (Langfuse hay tự mở rộng) | O2 | Mặc định đề xuất: tự mở rộng trace |
+| Q2 (ngân sách API) | E2, E5, E6, `llm-smoke` ở E7 | Không chạy LLM thật |
+| Q3 (model, judge) | E3, E6 | — |
+| Q4 (cách lưu held-out T3/T4) | Khoá T3/T4 | T1/T2 khoá theo phương án A được |
+| Q6, Q8, Q11 | O3 (kênh cảnh báo), H1, R1 (hạn chót mỗi lượt) | Dùng đề xuất mặc định ở mục 5 |
+| Q7 (relevance threshold / reranker) | Ngoài phạm vi P0–P2 | Bỏ qua |
+
+**Đề xuất làm tiếp theo thứ tự:**
+1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
+2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
+3. Nếu Q5 chưa có → làm **R1 (fault-injection)** trước. Đây là hạng mục chỉ nằm trong AI Core, không cần quyết định nào, và
+   cung cấp sẵn `classify_llm_error` mà O3 cần. Tiếp theo là phần AI Core của C1 (xếp tầng sự kiện hồ sơ, test giữ tầng 0).
+
+### 0.5 Việc chưa làm nhưng đã bàn
+
+- Bản giao việc cho đội dữ liệu (T1–T5, nguyên tắc độc lập, phân bổ ca T3) đã thống nhất trong hội thoại ngày 10/12 nhưng
+  **chưa ghi thành file**. Nếu cần gửi đi: tạo `docs/eval/HELDOUT_BRIEF.md` từ mục E1, S2 và `staging/README.md`.
+- Nguyên tắc đã chốt: Claude **không** soạn T3/T4 (red-flag, red-team, golden), vì Claude đã đọc code guardrail và cũng là
+  bên sửa hệ thống. T1/T2 do Claude làm, và báo cáo ghi rõ mức độc lập của từng bộ (trường `author`).
 
 ---
 
