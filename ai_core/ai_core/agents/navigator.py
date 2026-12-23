@@ -64,6 +64,7 @@ from ai_core.text import (
     fold,
     is_explanation_question,
     mentioned_cancer_types,
+    relevance_gate,
 )
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
@@ -489,6 +490,10 @@ class NavigatorAgent:
         Hai quy tắc nới (vẫn giữ lọc giới + đối tượng): tài liệu liên quan nhất bị loại *chỉ vì tuổi* (câu hỏi về
         mốc tuổi sắp tới), hoặc bị loại vì nguy cơ mà không có tài liệu nguy cơ trung bình cùng loại ung thư.
         """
+        gate = relevance_gate(state.get("message") or "")
+        if gate:
+            # Q7: câu hỏi ngoài miền/ngoài kho → không trích đoạn guideline (gợi ý theo luật vẫn giữ nguồn của luật).
+            return {"sources": [], "trace_attrs": {"source_count": 0, "relevance_gate": gate.split(":")[0]}}
         topics = " ".join(LABEL_VI[s.cancer_type] for s in state.get("suggestions", []))
         query = expand_synonyms(f"{state['message']} {topics}".strip())
         intake = state["intake"]

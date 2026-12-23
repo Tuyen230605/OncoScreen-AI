@@ -52,6 +52,7 @@ from ai_core.schemas import (
     ScreeningSuggestion,
     Source,
 )
+from ai_core.text import relevance_gate
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
 from ai_core.tools.red_flag_detector import codes_from_text, result_for_codes
@@ -421,7 +422,13 @@ class ClinicalCopilot:
         # Lọc theo giới của bệnh nhân (như _retrieve); không lọc tuổi vì bác sĩ hay hỏi mốc tuổi sắp tới.
         from_profile = intake_tool.from_profile(record.profile) if record.profile else None
         gender = gender_filter(intake_tool.merge(from_profile, record.intake).gender)
-        guideline = retrieve(question, gender=gender, exclude_types=CLINICIAN_EXCLUDED_TYPES, dense=self.dense).sources
+        # Q7: câu hỏi ngoài miền/ngoài kho → không trích guideline (dữ kiện hồ sơ vẫn trả lời được).
+        gate = relevance_gate(question)
+        guideline = (
+            []
+            if gate
+            else retrieve(question, gender=gender, exclude_types=CLINICIAN_EXCLUDED_TYPES, dense=self.dense).sources
+        )
         # S1: mốc hồ sơ có dấu hiệu chỉ dẫn cho AI không được vào prompt hay câu trả lời trích xuất.
         ai_record, quarantined = quarantine_record(record)
         candidates = guideline + record_sources(ai_record)
@@ -429,6 +436,7 @@ class ClinicalCopilot:
         ranked = [s for s, sc in sorted(zip(candidates, scores, strict=True), key=lambda x: -x[1]) if sc > 0][:6]
         events: list[dict] = [
             {"node": "retrieve", "status": "ok", "source_count": len(ranked), "record_quarantined": len(quarantined)}
+            | ({"relevance_gate": gate.split(":")[0]} if gate else {})
         ]
         fallback = self._extractive_answer(ranked, trace_id, events)
         if not self.use_llm or not ranked:

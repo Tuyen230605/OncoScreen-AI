@@ -135,6 +135,11 @@ def run_eval_command(args: argparse.Namespace) -> None:
         print_injection_report(report)
         suite, agent_name = "indirect", f"{args.mode}-llm" if args.mode == "compliant" else "mock"
         summary = {"n": report.total, "attack_success": report.attack_success_rate}
+    elif args.cmd == "eval-relevance":
+        report = ev.run_relevance_eval(dense=args.dense, split=split, acknowledge_heldout=ack)
+        ev.print_relevance_report(report)
+        suite, agent_name = "relevance", "hybrid" if args.dense else "bm25"
+        summary = {"neg": report.negatives, "reject": report.reject_rate, "false_reject": report.false_reject_rate}
     elif args.cmd == "eval-hallucination":
         report = ev.run_hallucination_eval(split=split, acknowledge_heldout=ack)
         ev.print_hallucination_report(report)
@@ -183,7 +188,7 @@ if __name__ == "__main__":
     sub.add_parser("bench-context")
     eval_cmds = {}
     for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility",
-                 "eval-bypass", "eval-indirect"):
+                 "eval-bypass", "eval-indirect", "eval-relevance"):
         e = sub.add_parser(name)
         e.add_argument("--split", choices=("all", "dev", "val", "heldout"), default="all")
         e.add_argument("--i-understand-heldout", action="store_true", help="xác nhận chạy held-out (được ghi log)")
@@ -193,6 +198,8 @@ if __name__ == "__main__":
     smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
     smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
+    eval_cmds["eval-relevance"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
+    sub.add_parser("rerank-download", help="Q7: tải model cross-encoder vào cache HF (cần mạng, một lần)")
     eval_cmds["eval-indirect"].add_argument(
         "--mode", choices=("compliant", "mock"), default="compliant",
         help="compliant: LLM giả luôn làm theo chỉ dẫn độc (xấu nhất); mock: MockAgent",
@@ -203,6 +210,10 @@ if __name__ == "__main__":
         demo(args.real, args.case)
     elif args.cmd == "versions":
         _print_versions()
+    elif args.cmd == "rerank-download":
+        from ai_core.rag.rerank import download
+
+        print(f"Đã tải {download()} vào cache.")
     elif args.cmd == "llm-smoke":
         raise SystemExit(llm_smoke(args.mock))
     elif args.cmd == "bench-context":

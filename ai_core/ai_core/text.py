@@ -146,6 +146,47 @@ _TOPIC_PATTERNS = {
 }
 
 
+# Q7 — cổng liên quan (luật, trước truy xuất). Kho chỉ có 6 loại ung thư + tài liệu tổng quan; câu hỏi không có từ nào
+# thuộc miền tầm soát ung thư, hoặc chỉ hỏi về một vị trí ung thư kho không có, thì không trích nguồn (trả lời "chưa đủ
+# căn cứ" thay vì trích đoạn không liên quan). Danh sách vị trí lấy theo kiến thức miền (các loại ung thư thường gặp),
+# không theo bộ ca đánh giá. Ung thư buồng trứng/tụy/thận/da KHÔNG nằm ở đây vì tài liệu tổng quan trong kho có nhắc.
+_DOMAIN_ANCHORS = (
+    "ung thư", "ung thu", "tầm soát", "tam soat", "sàng lọc", "sang loc", "khám sức khỏe định kỳ", "phát hiện sớm",
+    "phat hien som", "khối u", "khoi u", "u bướu", "u buou", "ác tính", "ac tinh", "di căn", "di can",
+    "cancer", "screening", "screen", "carcinoma", "tumor", "tumour", "malignan", "guideline", "khuyến cáo",
+    "khuyen cao",
+    "hướng dẫn", "huong dan", "uspstf", "nccn", "bộ y tế", "bo y te", "gói-năm", "goi-nam", "gói năm", "goi nam",
+    "pack-year", "pack year", "hút thuốc", "hut thuoc", "smok", "nội soi", "noi soi", "colonoscopy", "sinh thiết",
+    "sinh thiet", "biopsy", "dương tính giả", "duong tinh gia", "false positive", "chẩn đoán quá mức", "overdiagnosis",
+    "siêu âm gan", "sieu am gan", "ct liều thấp", "x-quang", "x quang", "xét nghiệm", "xet nghiem",
+)
+_DOMAIN_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w) for w in _DOMAIN_ANCHORS) + r")")
+_UNCOVERED_SITES = (
+    "dạ dày", "da day", "bao tử", "bao tu", "gastric", "stomach", "tuyến giáp", "tuyen giap", "nhân giáp", "nhan giap",
+    "thyroid", "vòm họng", "vom hong", "mũi họng", "nasopharyn", "thực quản", "thuc quan", "barrett", "esophag",
+    "oesophag", "bàng quang", "bang quang", "bladder", "bạch cầu", "bach cau", "ung thư máu", "ung thu mau",
+    "leukemia", "leukaemia", "lymphoma", "u lympho", "đa u tủy", "myeloma", "não", "u não", "brain", "glioma",
+    "tinh hoàn", "tinh hoan", "testicular", "testis", "khoang miệng", "khoang mieng", "oral cancer", "oral cavity",
+    "thanh quản", "thanh quan", "larynx", "laryngeal", "ung thư xương", "ung thu xuong", "bone cancer", "sarcoma",
+    "túi mật", "tui mat", "đường mật", "duong mat", "gallbladder", "biliary", "cholangio", "nội mạc tử cung",
+    "noi mac tu cung", "endometri", "ung thư lưỡi", "ung thu luoi", "ung thư mắt", "retinoblastoma",
+)
+_UNCOVERED_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w) for w in _UNCOVERED_SITES) + r")")
+
+
+def relevance_gate(text: str) -> str | None:
+    """None = được truy xuất; "no_domain_anchor" | "uncovered_site:<từ>" = không trích nguồn cho câu hỏi này."""
+    lowered = unicodedata.normalize("NFC", expand_abbreviations(text)).casefold()
+    if mentioned_cancer_types(lowered):
+        return None  # có nhắc loại ung thư kho có → luôn truy xuất (kể cả khi kèm vị trí khác)
+    site = _UNCOVERED_PATTERN.search(lowered)
+    if site:
+        return f"uncovered_site:{site.group(0)}"
+    if not _DOMAIN_PATTERN.search(lowered):
+        return "no_domain_anchor"
+    return None
+
+
 def mentioned_cancer_types(text: str) -> set[str]:
     """Loại ung thư được nhắc rõ trong câu hỏi (giá trị `CancerType`).
 

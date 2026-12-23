@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     rag_top_k: int = 6
     # Lớp red-flag ngữ nghĩa (S2/Q12-b): auto = bật nếu có model embedding local | off | on
     red_flag_semantic: str = "auto"
+    # Q7 — cross-encoder local xếp hạng lại: off (mặc định) | auto (bật nếu có model trong cache) | on (bắt buộc).
+    # Mặc định TẮT theo số đo trên dev (24/12/2026): Hit@3 không đổi (100%), độ phủ nội dung giảm 33→31/36 ô, độ trễ
+    # ~0,18 s → ~3,8 s/truy vấn trên CPU. Giữ để chạy ablation (E5). Cổng liên quan dùng luật (text.relevance_gate).
+    rerank: str = "off"
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    # Ngưỡng điểm cross-encoder (chỉ khi RERANK bật). Chọn trên dev với ràng buộc 0 từ chối nhầm: −5,7 → chỉ từ chối
+    # 3/30 ca ngoài kho (điểm hai nhóm chồng lấn) — vì vậy ngưỡng chính là cổng luật, không phải ngưỡng này.
+    relevance_threshold: float = -5.7
 
     use_mock_agent: bool = True
 

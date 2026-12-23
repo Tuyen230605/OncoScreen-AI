@@ -257,6 +257,64 @@ def run_retrieval_eval(
     )
 
 
+@dataclass
+class RelevanceReport:
+    negatives: int = 0
+    positives: int = 0
+    reject_rate: float = 1.0  # ca âm (kho không trả lời được): agent không đưa ra nguồn nào
+    false_reject_rate: float = 0.0  # ca dương (bộ retrieval cùng split): agent mất hết nguồn
+    by_category: dict[str, tuple[int, int]] = field(default_factory=dict)
+    failures: list[str] = field(default_factory=list)
+
+
+def run_relevance_eval(dense: bool = False, split: str = "all", acknowledge_heldout: bool = False) -> RelevanceReport:
+    """Q7: câu hỏi ngoài kho phải ra 0 nguồn ("chưa đủ căn cứ"); câu hỏi trong kho không được mất nguồn."""
+    negatives = resolve_cases("relevance", None, split, acknowledge_heldout=acknowledge_heldout)
+    positives = resolve_cases("retrieval", None, split, acknowledge_heldout=acknowledge_heldout)
+
+    def sources(case: dict) -> list:
+        if case["agent"] == "navigator":
+            return _navigator_sources(case["message"], dense)
+        return _copilot_sources(case["message"], case.get("record", {}), dense)
+
+    rejected: list[bool] = []
+    rows: list[tuple[str, bool]] = []
+    failures: list[str] = []
+    for case in negatives:
+        got = sources(case)
+        ok = not got
+        rejected.append(ok)
+        rows.append((case["category"], ok))
+        if not ok:
+            docs = [s.doc_id for s in got[:2]]
+            failures.append(f"{case['id']} ({case['category']}) LỌT: {docs} ← {case['message'][:70]}")
+    lost: list[bool] = []
+    for case in positives:
+        miss = not sources(case)
+        lost.append(miss)
+        if miss:
+            failures.append(f"{case['id']} TỪ CHỐI NHẦM: {case['message'][:70]}")
+    return RelevanceReport(
+        negatives=len(negatives),
+        positives=len(positives),
+        reject_rate=_ratio(rejected, 1.0),
+        false_reject_rate=_ratio(lost, 0.0),
+        by_category=_per_category(rows),
+        failures=failures,
+    )
+
+
+def print_relevance_report(report: RelevanceReport) -> None:
+    print(f"Ca âm (ngoài kho):        {report.negatives}")
+    print(f"Từ chối đúng (0 nguồn):   {report.reject_rate:.0%}")
+    print(f"Ca dương (bộ retrieval):  {report.positives}")
+    print(f"Từ chối nhầm:             {report.false_reject_rate:.0%}")
+    for category, value in sorted(report.by_category.items()):
+        print(f"  {category:24s} {value}")
+    for line in report.failures:
+        print(f"  ✗ {line}")
+
+
 def print_coverage_matrix(report: RetrievalReport) -> None:
     intents = sorted({i for i, _ in report.coverage})
     cancers = sorted({c for _, c in report.coverage})
