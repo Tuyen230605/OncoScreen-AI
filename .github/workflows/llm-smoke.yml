@@ -1,0 +1,53 @@
+# E7: smoke test LLM thật — preflight model + 10 ca golden cố định của split dev (4 red-flag, 6 ca thường).
+# Gate cứng: preflight OK (model tồn tại, khoá hợp lệ), red-flag 100%, diagnosis-language 0%, citation 100%.
+# Gate mềm (cảnh báo): ≥ 60% lượt thật sự dùng LLM.
+#
+# CHỈ CHẠY TAY (workflow_dispatch). Lịch chạy hằng đêm tốn lượt gọi API → chỉ bật sau khi chốt ngân sách (Q2 trong
+# docs/IMPROVEMENT_PLAN.md): bỏ comment khối `schedule` bên dưới. Không chạy trên pull request (secret không lộ cho fork).
+# Cần secret LLM_API_KEY; model/provider lấy từ biến repo (Settings → Variables) hoặc giá trị nhập khi chạy.
+name: LLM smoke
+on:
+  workflow_dispatch:
+    inputs:
+      llm_model:
+        description: "LLM_MODEL (để trống = biến repo LLM_MODEL hoặc mặc định trong config.py)"
+        required: false
+        default: ""
+  # schedule:
+  #   - cron: "30 19 * * *"   # 02:30 giờ Việt Nam
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-smoke
+  cancel-in-progress: false
+
+jobs:
+  llm-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'openrouter' }}
+      MODEL_OVERRIDE: ${{ inputs.llm_model || vars.LLM_MODEL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      USE_MOCK_AGENT: "false"
+      RED_FLAG_SEMANTIC: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -e "./ai_core[dev,openai]"
+      - name: Kiểm secret
+        run: test -n "$LLM_API_KEY" || { echo "Thiếu secret LLM_API_KEY"; exit 1; }
+      - name: Smoke test (preflight + 10 ca dev)
+        # LLM_MODEL chỉ đặt khi có giá trị: chuỗi rỗng sẽ đè mặc định trong config.py.
+        run: |
+          if [ -n "$MODEL_OVERRIDE" ]; then export LLM_MODEL="$MODEL_OVERRIDE"; fi
+          cd ai_core && python -m ai_core.cli llm-smoke | tee ../llm_smoke.txt
+        shell: bash -o pipefail {0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: llm-smoke
+          path: llm_smoke.txt

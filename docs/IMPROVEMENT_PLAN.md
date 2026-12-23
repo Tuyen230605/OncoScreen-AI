@@ -1,7 +1,7 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
-> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
+> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không cần API.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
 > cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -52,7 +52,11 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **S2 / Q12-b** — lớp red-flag ngữ nghĩa (embedding local) | ✅ Xong | `feat(ai): Q12-b` | `tools/semantic_red_flag.py`, `data/red_flag_exemplars.json`, `scripts/calibrate_semantic_red_flag.py`; **bypass val 44% → 89%**, 0 chặn nhầm; chỉ câu có dấu |
 | **M6 / S1** — threat model OWASP, injection gián tiếp | ✅ Xong (phần LLM thật chờ E2) | `feat(ai): S1` | `docs/THREAT_MODEL.md`, `guardrails/injection.py`, `injection_eval.py`, `cli eval-indirect`, 34 ca do Claude soạn; compliant **68% → 12%**, mock 24% → 6%; còn lọt chỉ là thông tin sai viết như văn bản thường |
 | **M6 / D1** — báo cáo chất lượng dữ liệu, CI khi kho đổi | ✅ Xong | `feat(ai): D1` | `data_quality.py`, `scripts/data_quality_report.py` → `docs/reports/data_quality.md`, `.github/workflows/data-quality.yml` (báo cáo `--check` + eval truy xuất + artifact); 0 lỗi, 69 cảnh báo; fixture bắt lại ca Hàn Quốc 20–74 vs luật 21–65 |
-| M6: V1, E7, H1 | ⬜ | — | |
+| **M6 / E7** — CI gate truy xuất lai, smoke test LLM thật | 🟡 Xong phần không cần API; `llm-smoke` chưa chạy lần nào (chờ secret + Q2) | `feat(ai): E7` | job `retrieval-hybrid` (`data-quality.yml`): gate dev/val Hit@3 ≥ 95%, hiện 100%/100%, RRF hỏng → 88%/83% fail; `llm-smoke.yml` chỉ chạy tay + `cli llm-smoke`, preflight → `model_missing`; gate khoá held-out đã có trong job `python` |
+| M6: V1, H1 | ⬜ | — | |
+
+**Mốc số liệu sau E7:** AI Core 490 passed + 5 skipped như CI (`RED_FLAG_SEMANTIC=off`, không dense); 495 passed khi
+`ONCOSCREEN_DENSE_EVAL=1` và có model local; backend 52 passed; ruff sạch.
 
 **Mốc số liệu sau D1:** AI Core 482 passed + 1 skipped khi có model embedding local; 481 passed + 2 skipped khi
 `RED_FLAG_SEMANTIC=off`; backend 52 passed; ruff sạch.
@@ -176,6 +180,18 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
      sửa dữ liệu hoặc luật cần đội dữ liệu / chốt y khoa (cùng nhóm việc với V1).
    - `docs/reports/data_quality.md` ghi ngày sinh, nên mỗi lần chạy lại sẽ đổi file; commit lại khi kho đổi.
 
+12. **E7 — các điểm cần biết:**
+   - Job `retrieval-hybrid` nằm trong `data-quality.yml` (có `paths` filter) thay vì `ci.yml` như kế hoạch ghi: GitHub
+     Actions không lọc `paths` theo từng job, và job này tải torch + model (~470 MB, có cache) nên không nên chạy ở mọi PR.
+   - `llm-smoke.yml` **chỉ chạy tay**; khối `schedule` (hằng đêm) để comment, bật sau khi chốt ngân sách Q2. Cần secret
+     `LLM_API_KEY` (và tuỳ chọn biến repo `LLM_PROVIDER`, `LLM_MODEL`). Chưa chạy thật lần nào; mỗi lần ≈ 1 lời gọi preflight +
+     tối đa 6 ca × 2 lời gọi (4 ca red-flag không gọi LLM).
+   - Thay cho `/health/llm == ok` (O3 chưa có, cần Q5): bước preflight gọi model một lần và phân loại lỗi bằng
+     `classify_llm_error`. Gate mềm "chi phí ≤ trần" chưa có vì chưa đếm token (O1).
+   - Lần chọn ca đầu cho smoke lấy toàn ca red-flag (red-flag ngắt luồng trước LLM → smoke gần như không gọi LLM); đã sửa
+     thành 4 red-flag + 6 ca thường.
+   - Chế độ thật dùng `Agent()` mặc định có dense; trong CI không cài `local-embed` nên truy xuất tự rơi về BM25 (R1).
+
 ### 0.4 Cách tiếp tục
 
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
@@ -203,7 +219,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~, ~~D1~~ (đã xong). Việc còn làm được mà không cần quyết định:
+3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~, ~~D1~~, ~~E7 (phần mock)~~ (đã xong). Việc còn làm được mà không cần quyết định:
    - V1: ghi 2 quy tắc engine đang áp dụng vào `screening_rules.json` — cần chốt y khoa trước (0.3 mục 1).
    - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
      hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.

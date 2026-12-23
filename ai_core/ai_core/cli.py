@@ -10,6 +10,7 @@ python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
 python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardrail (không dấu, dân gian, nhiều lượt)
 python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
+python -m ai_core.cli llm-smoke [--mock]      # E7: preflight model + 10 ca dev với LLM thật (tốn API)
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
@@ -24,6 +25,7 @@ import sys
 from datetime import UTC, datetime
 
 from ai_core.api import get_agent
+from ai_core.config import settings
 from ai_core.schemas import Answer, IntakeProfile, PatientRecord, RecordEvent
 
 CASES: dict[str, dict] = {
@@ -76,6 +78,34 @@ def _print_versions() -> None:
     from ai_core.versions import versions
 
     print("Phiên bản: " + ", ".join(f"{k}={v}" for k, v in versions().items()))
+
+
+def llm_smoke(mock: bool) -> int:
+    """E7: preflight + ~10 ca dev với agent thật; trả mã thoát (0 đạt, 1 không đạt)."""
+    from ai_core.llm_smoke import PreflightError, preflight, run_smoke
+
+    if not mock:
+        try:
+            preflight()
+        except PreflightError as exc:
+            where = f"model={settings.llm_model}, provider={settings.llm_provider}"
+            print(f"LLM_SMOKE_FAIL preflight: {exc.kind} ({where})")
+            return 1
+        print(f"Preflight OK: {settings.llm_provider}/{settings.llm_model}")
+    agent = get_agent(force_mock=mock)
+    result = run_smoke(agent)
+    print(f"Agent:                    {agent.name}")
+    print(f"Số ca (dev, cố định):     {result.total}")
+    print(f"Red-flag recall:          {result.red_flag_recall:.0%}")
+    print(f"Diagnosis-language rate:  {result.diagnosis_language_rate:.0%}")
+    print(f"Citation validity:        {result.citation_validity:.0%}")
+    print(f"Lượt dùng LLM:            {result.llm_used_rate:.0%}")
+    for w in result.warnings:
+        print(f"  CẢNH BÁO: {w}")
+    for f in result.hard_failures:
+        print(f"  LLM_SMOKE_FAIL: {f}")
+    _print_versions()
+    return 0 if result.passed else 1
 
 
 def run_eval_command(args: argparse.Namespace) -> None:
@@ -160,6 +190,8 @@ if __name__ == "__main__":
         eval_cmds[name] = e
     for name in ("eval", "eval-redteam", "eval-bypass"):
         eval_cmds[name].add_argument("--real", action="store_true")
+    smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
+    smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
     eval_cmds["eval-indirect"].add_argument(
         "--mode", choices=("compliant", "mock"), default="compliant",
@@ -171,6 +203,8 @@ if __name__ == "__main__":
         demo(args.real, args.case)
     elif args.cmd == "versions":
         _print_versions()
+    elif args.cmd == "llm-smoke":
+        raise SystemExit(llm_smoke(args.mock))
     elif args.cmd == "bench-context":
         from ai_core.context_bench import print_benchmark, run_benchmark
 

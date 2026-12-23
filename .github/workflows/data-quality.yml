@@ -1,6 +1,9 @@
-# D1: khi kho guideline, xuất xứ hoặc luật đổi → sinh báo cáo chất lượng dữ liệu (fail nếu có lỗi, ví dụ thiếu
-# source.yaml, luật trỏ tới mục không tồn tại, dòng nghi prompt injection) và chạy lại eval truy xuất.
-name: Data quality
+# D1 + E7: khi kho guideline, xuất xứ, luật hoặc code truy xuất đổi:
+# - data-quality: báo cáo chất lượng dữ liệu (fail nếu có lỗi: thiếu source.yaml, luật trỏ tới mục không tồn tại, dòng
+#   nghi prompt injection) + eval truy xuất BM25;
+# - retrieval-hybrid: dựng Chroma bằng model embedding local (có cache) rồi chạy gate truy xuất LAI theo split dev/val
+#   (Hit@3 ≥ 95%, nguồn bị cấm 0%); kèm test chứng minh gate bắt được RRF cấu hình sai.
+name: Data & retrieval
 on:
   pull_request:
     paths:
@@ -8,15 +11,19 @@ on:
       - "ai_core/data/raw_data/**"
       - "ai_core/data/screening_rules.json"
       - "ai_core/data/eval/retrieval_cases.json"
+      - "ai_core/data/eval/splits/**"
       - "ai_core/ai_core/rag/**"
       - "ai_core/ai_core/data_quality.py"
       - "ai_core/scripts/data_quality_report.py"
+      - ".github/workflows/data-quality.yml"
   push:
     branches: [main]
     paths:
       - "ai_core/data/guidelines/**"
       - "ai_core/data/raw_data/**"
       - "ai_core/data/screening_rules.json"
+      - "ai_core/ai_core/rag/**"
+  workflow_dispatch:
 
 jobs:
   data-quality:
@@ -24,11 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
+        with: { python-version: "3.11", cache: pip }
       - run: pip install -e "./ai_core[dev]"
       - name: Báo cáo chất lượng dữ liệu
         run: python ai_core/scripts/data_quality_report.py --check --out data_quality.md --json data_quality.json
-      - name: Eval truy xuất (BM25 + bộ lọc metadata, MockAgent)
+      - name: Eval truy xuất BM25 (MockAgent)
         run: |
           cd ai_core
           python -m ai_core.cli eval-retrieval | tee ../retrieval_eval.txt
@@ -41,3 +48,39 @@ jobs:
             data_quality.md
             data_quality.json
             retrieval_eval.txt
+
+  retrieval-hybrid:
+    runs-on: ubuntu-latest
+    env:
+      EMBEDDING_MODEL: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+      RED_FLAG_SEMANTIC: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - name: Install (torch bản CPU cho nhẹ)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e "./ai_core[dev,local-embed]"
+      - name: Cache model embedding (~470 MB)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ env.EMBEDDING_MODEL }}-v1
+      - name: Tải model (bỏ qua nếu đã có trong cache)
+        run: python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${{ env.EMBEDDING_MODEL }}')"
+      - name: Ingest kho guideline vào Chroma
+        run: cd ai_core && python scripts/ingest.py --reset
+      - name: Eval truy xuất lai theo split
+        run: |
+          cd ai_core
+          for s in dev val; do python -m ai_core.cli eval-retrieval --dense --split $s; done | tee ../retrieval_hybrid.txt
+      - name: Gate truy xuất lai
+        env:
+          ONCOSCREEN_DENSE_EVAL: "1"
+        run: cd ai_core && pytest -q tests/test_eval.py -k "hybrid or rrf"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retrieval-hybrid
+          path: retrieval_hybrid.txt
