@@ -27,6 +27,7 @@ from ai_core.guardrails.safety import (
     unsafe_output,
     validate_plan,
 )
+from ai_core.llm import GRAPH_RECURSION_LIMIT, turn_deadline
 from ai_core.observability import new_trace_id, traced
 from ai_core.prompts import COPILOT_BRIEF_PROMPT, COPILOT_QA_PROMPT, COPILOT_SYSTEM_PROMPT
 from ai_core.rag.lexical import BM25, tokenize
@@ -77,6 +78,7 @@ class CopilotState(TypedDict, total=False):
     sources: list[Source]
     summary: str
     draft_plan: ScreeningPlan | None
+    deadline: float  # R1: mốc time.monotonic() hết ngân sách gọi LLM
 
 
 class _BriefDraft(BaseModel):
@@ -125,7 +127,10 @@ class ClinicalCopilot:
 
     def build_brief(self, record: PatientRecord) -> ClinicalBrief:
         state = self._graph.invoke(
-            CopilotState(record=record, trace_id=new_trace_id("brief"), trace_events=[], sources=[])
+            CopilotState(
+                record=record, trace_id=new_trace_id("brief"), trace_events=[], sources=[], deadline=turn_deadline()
+            ),
+            config={"recursion_limit": GRAPH_RECURSION_LIMIT},
         )
         return ClinicalBrief(
             summary=state["summary"],
@@ -262,16 +267,29 @@ class ClinicalCopilot:
             suggestions=suggestions_json,
             gaps="\n".join(state.get("gaps", [])) or "không",
         )
-        from ai_core.llm import get_chat_model
+        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
 
         try:
             model = get_chat_model().with_structured_output(_BriefDraft)
             draft = _BriefDraft.model_validate(
-                model.invoke([SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)])
+                invoke_with_deadline(
+                    model,
+                    [SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                    state.get("deadline"),
+                )
             )
         except Exception as exc:  # noqa: BLE001
-            logger.warning("copilot_llm_unavailable trace_id=%s error_type=%s", state["trace_id"], type(exc).__name__)
-            return {"summary": summary, "trace_attrs": {"generator": "template_fallback", "guard": "llm_error"}}
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "copilot_llm_unavailable trace_id=%s error_type=%s llm_error_type=%s",
+                state["trace_id"],
+                type(exc).__name__,
+                kind,
+            )
+            return {
+                "summary": summary,
+                "trace_attrs": {"generator": "template_fallback", "guard": "llm_error", "llm_error_type": kind},
+            }
         evidence = [e.summary for e in record.events] + [intake_json, suggestions_json, record.reason_for_visit or ""]
         if (
             not draft.summary.strip()
@@ -361,7 +379,7 @@ class ClinicalCopilot:
         fallback = self._extractive_answer(ranked, trace_id, events)
         if not self.use_llm or not ranked:
             return fallback
-        from ai_core.llm import get_chat_model
+        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
 
         allowed = {s.doc_id: s for s in ranked}
         prompt = COPILOT_QA_PROMPT.format(
@@ -375,11 +393,25 @@ class ClinicalCopilot:
         try:
             model = get_chat_model().with_structured_output(_AnswerDraft)
             draft = _AnswerDraft.model_validate(
-                model.invoke([SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)])
+                invoke_with_deadline(
+                    model,
+                    [SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                    turn_deadline(),
+                )
             )
         except Exception as exc:  # noqa: BLE001
-            logger.warning("copilot_qa_unavailable trace_id=%s error_type=%s", trace_id, type(exc).__name__)
-            return fallback
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "copilot_qa_unavailable trace_id=%s error_type=%s llm_error_type=%s", trace_id, type(exc).__name__, kind
+            )
+            return fallback.model_copy(
+                update={
+                    "trace_events": [
+                        *fallback.trace_events,
+                        {"node": "generate", "status": "fallback", "guard": "llm_error", "llm_error_type": kind},
+                    ]
+                }
+            )
         citations = [allowed[d] for d in dict.fromkeys(draft.source_ids) if d in allowed]
         evidence = [s.excerpt for s in ranked] + [question]
         if draft.insufficient_evidence:

@@ -39,9 +39,12 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | E1 / T3, T4 — ca red-flag/red-team/golden mới | ⬜ Chưa bắt đầu | — | Đội dữ liệu soạn (không giao Claude); chờ Q4 |
 | M2: O1, O2, O3 | ⬜ Chưa bắt đầu | — | Chờ Q1, Q5 (xem 0.4) |
 | M3: E2, E3, E6 | ⬜ | — | Chờ M2, Q2, Q3, Q9 |
-| M4: R1, C1 | ⬜ | — | **Làm được ngay**, không cần quyết định nào (xem 0.4) |
+| **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
+| M4 / C1 | ⬜ | — | **Làm được ngay**, không cần quyết định nào (xem 0.4) |
 | M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
 | M6: V1, E7, S1, S2, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau R1:** AI Core 308 passed + 1 skipped (+38 test fault-injection), backend 52 passed (+2), ruff sạch.
 
 **Mốc số liệu sau M1:** AI Core 270 passed + 1 skipped (244 cũ + 26 mới), backend 50 passed, ruff sạch; FE `tsc`/lint/build
 pass, E2E 4/4 (chạy ở M0; M1 không đổi FE). Eval mock không đổi so với §17. Phiên bản hiện tại: prompt `2bdb53cf22`,
@@ -73,7 +76,18 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 4. **Lệch so với kế hoạch:**
    - Sàn CI vẫn đo trên `all` (= dev ∪ val), không phải chỉ `dev`, để không bỏ 25% ca khỏi bảo vệ chống thoái lui.
    - Guardrail chỉ có 8/44 ca ở val (18%) do tầng quá nhỏ; giữ nguyên để split ổn định theo id.
-5. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
+5. **R1 — lệch so với mô tả R1 ở mục 3 và còn lại cho M2:**
+   - Nhãn lỗi ghi ở khoá riêng `llm_error_type` (cùng `guard=llm_error`), không gộp thành `fallback_reason=llm_error:timeout`
+     như kế hoạch, để đếm theo nhãn không phải tách chuỗi. JSON sai schema được nhận diện từ `ValidationError`
+     (`schema_error`), không dùng `include_raw`.
+   - Nhãn đã nằm trong `agent_runs.events` (cột JSON có sẵn), nên O3 đếm được mà **không cần migration**. Chưa làm:
+     `/health/llm`, cảnh báo khi tỉ lệ fallback tăng, tách "model chết" khỏi "guard chặn" trên `/doctor/metrics` (thuộc O3, chờ Q5/Q6).
+   - Test R1 bắt được một lỗi thật trước khi commit: từ Python 3.11 `concurrent.futures.TimeoutError` chính là `TimeoutError`,
+     nên timeout của provider từng bị gán nhầm là `deadline`. Đã sửa trong `invoke_with_deadline`.
+   - Lời gọi quá ngân sách không huỷ được I/O đồng bộ: nó chạy nốt trong luồng nền (tối đa 8 luồng) tới timeout của provider.
+     Khi provider treo hàng loạt, các lượt sau có thể xếp hàng chờ luồng rồi cũng hết ngân sách → câu mẫu, không treo request.
+   - p95 latency thật sau ngân sách lượt chưa đo (cần E2, LLM thật).
+6. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
 
 ### 0.4 Cách tiếp tục
@@ -81,11 +95,11 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
 
 ```bash
-pytest -q                                   # kỳ vọng: 270 passed, 1 skipped
+pytest -q                                   # kỳ vọng: 308 passed, 1 skipped
 python -m ai_core.cli versions              # phiên bản hiện tại
 python scripts/make_splits.py --check       # manifest khớp bộ ca
 python scripts/lock_heldout.py --verify     # LOCK.json hợp lệ
-cd ../backend && pytest -q                  # kỳ vọng: 50 passed
+cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 ```
 
 **Quyết định nào chặn việc gì:**
@@ -103,8 +117,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 50 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → làm **R1 (fault-injection)** trước. Đây là hạng mục chỉ nằm trong AI Core, không cần quyết định nào, và
-   cung cấp sẵn `classify_llm_error` mà O3 cần. Tiếp theo là phần AI Core của C1 (xếp tầng sự kiện hồ sơ, test giữ tầng 0).
+3. Nếu Q5 chưa có → ~~R1~~ (đã xong) → phần AI Core của C1 (xếp tầng sự kiện hồ sơ, test giữ tầng 0).
 
 ### 0.5 Việc chưa làm nhưng đã bàn
 

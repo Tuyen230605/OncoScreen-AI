@@ -30,6 +30,7 @@ from ai_core.guardrails.safety import (
     quantities,
     unsafe_output,
 )
+from ai_core.llm import GRAPH_RECURSION_LIMIT, turn_deadline
 from ai_core.observability import new_trace_id, traced
 from ai_core.prompts import INTAKE_EXTRACT_SYSTEM_PROMPT, NAVIGATOR_PROMPT, NAVIGATOR_SYSTEM_PROMPT
 from ai_core.rag.retriever import (
@@ -99,6 +100,7 @@ class NavigatorState(TypedDict, total=False):
     insufficient: bool
     next_action: NextAction
     booking_hint: BookingHint | None
+    deadline: float  # R1: mốc time.monotonic() hết ngân sách gọi LLM của lượt
 
 
 class _ExtractedIntake(BaseModel):
@@ -339,7 +341,9 @@ class NavigatorAgent:
                 trace_id=new_trace_id("nav"),
                 trace_events=[],
                 sources=[],
-            )
+                deadline=turn_deadline(),
+            ),
+            config={"recursion_limit": GRAPH_RECURSION_LIMIT},
         )
         return NavigatorReply(
             reply=state["reply"],
@@ -381,6 +385,7 @@ class NavigatorAgent:
             intake = intake_tool.from_text(intake, message)
         # Red-flag tính từ luật TRƯỚC mọi lời gọi LLM (S3): có cờ thì không gọi LLM trích xuất.
         red_flag = result_for_codes(intake.symptom_codes)
+        extract_error: str | None = None
         if (
             message
             and self.use_llm
@@ -388,7 +393,7 @@ class NavigatorAgent:
             and not state.get("injection")
             and intake_tool.missing_info(intake)
         ):
-            extracted = self._llm_extract(message, state["trace_id"])
+            extracted, extract_error = self._llm_extract(message, state["trace_id"], state.get("deadline"))
             if extracted is not None:
                 extracted, dropped = ground_extraction(extracted, message)
                 if dropped:
@@ -397,12 +402,15 @@ class NavigatorAgent:
                     )
                 intake = intake_tool.merge(intake, extracted)
                 extractor = "rules+llm"
+        attrs: dict = {"extractor": extractor, "red_flag": red_flag.detected}
+        if extract_error:
+            attrs["llm_error_type"] = extract_error
         return {
             "intake": intake,
             "red_flag": red_flag,
             "relative_flags": relative_codes_from_text(message) if message else [],
             "missing": intake_tool.missing_info(intake),
-            "trace_attrs": {"extractor": extractor, "red_flag": red_flag.detected},
+            "trace_attrs": attrs,
         }
 
     def _eligibility(self, state: NavigatorState) -> dict:
@@ -506,7 +514,7 @@ class NavigatorAgent:
                 "insufficient": insufficient,
                 "trace_attrs": {"generator": "template"},
             }
-        draft, problem = self._llm_reply(state)
+        draft, problem, error_type = self._llm_reply(state)
         if draft is None and problem == "insufficient_evidence":
             # LLM tự nhận thiếu căn cứ → câu trả lời mẫu xác định, không dùng văn bản LLM.
             return {
@@ -520,7 +528,8 @@ class NavigatorAgent:
                 "reply": note + template,
                 "reply_sources": template_sources,
                 "insufficient": insufficient,
-                "trace_attrs": {"generator": "template_fallback", "guard": problem},
+                "trace_attrs": {"generator": "template_fallback", "guard": problem}
+                | ({"llm_error_type": error_type} if error_type else {}),
             }
         reply, sources = draft
         return {
@@ -613,25 +622,37 @@ class NavigatorAgent:
         insufficient = bool(message) and not state.get("out_of_scope") and not sources
         return "\n".join(parts), sources, insufficient
 
-    def _llm_extract(self, message: str, trace_id: str) -> IntakeProfile | None:
-        from ai_core.llm import get_chat_model
+    def _llm_extract(
+        self, message: str, trace_id: str, deadline: float | None = None
+    ) -> tuple[IntakeProfile | None, str | None]:
+        """Trả `(hồ sơ trích xuất | None, nhãn lỗi LLM | None)`."""
+        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
 
         try:
             model = get_chat_model().with_structured_output(_ExtractedIntake)
-            raw = model.invoke(
+            raw = invoke_with_deadline(
+                model,
                 [
                     SystemMessage(content=INTAKE_EXTRACT_SYSTEM_PROMPT),
                     HumanMessage(content=message),
-                ]
+                ],
+                deadline,
             )
             data = _ExtractedIntake.model_validate(raw)
         except Exception as exc:  # noqa: BLE001 — trích xuất LLM chỉ là bổ trợ cho luật
-            logger.warning("intake_llm_unavailable trace_id=%s error_type=%s", trace_id, type(exc).__name__)
-            return None
-        return IntakeProfile(**data.model_dump())
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "intake_llm_unavailable trace_id=%s error_type=%s llm_error_type=%s",
+                trace_id,
+                type(exc).__name__,
+                kind,
+            )
+            return None, kind
+        return IntakeProfile(**data.model_dump()), None
 
-    def _llm_reply(self, state: NavigatorState) -> tuple[tuple[str, list[Source]] | None, str]:
-        from ai_core.llm import get_chat_model
+    def _llm_reply(self, state: NavigatorState) -> tuple[tuple[str, list[Source]] | None, str, str | None]:
+        """Trả `(bản nháp | None, kết quả guard, nhãn lỗi LLM | None)`."""
+        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
 
         suggestions = state.get("suggestions", [])
         allowed = {src.doc_id: src for s in suggestions for src in s.sources}
@@ -655,26 +676,36 @@ class NavigatorAgent:
         try:
             model = get_chat_model().with_structured_output(_DraftReply)
             draft = _DraftReply.model_validate(
-                model.invoke([SystemMessage(content=NAVIGATOR_SYSTEM_PROMPT), HumanMessage(content=prompt)])
+                invoke_with_deadline(
+                    model,
+                    [SystemMessage(content=NAVIGATOR_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                    state.get("deadline"),
+                )
             )
         except Exception as exc:  # noqa: BLE001 — LLM lỗi → câu trả lời mẫu
-            logger.warning("navigator_llm_unavailable trace_id=%s error_type=%s", state["trace_id"], type(exc).__name__)
-            return None, "llm_error"
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "navigator_llm_unavailable trace_id=%s error_type=%s llm_error_type=%s",
+                state["trace_id"],
+                type(exc).__name__,
+                kind,
+            )
+            return None, "llm_error", kind
         reply = draft.reply.strip()
         citations = [allowed[d] for d in dict.fromkeys(draft.source_ids) if d in allowed]
         if not reply:
-            return None, "empty"
+            return None, "empty", None
         if problem := unsafe_output(reply):  # chữ nước ngoài / chẩn đoán / tư vấn điều trị / diễn giải kết quả
-            return None, problem
+            return None, problem, None
         if draft.insufficient_evidence:
-            return None, "insufficient_evidence"
+            return None, "insufficient_evidence", None
         if not citations:
             if _is_clarifying_question(reply, state):
                 # Hỏi lại thông tin còn thiếu, không khẳng định gì → không cần nguồn (đo với LLM thật 29/11/2026:
                 # câu "bạn bao nhiêu tuổi, giới tính gì?" bị loại vì "uncited").
-                return (strip_source_ids(reply, allowed), []), "pass_clarify"
-            return None, "uncited"
+                return (strip_source_ids(reply, allowed), []), "pass_clarify", None
+            return None, "uncited", None
         by_type, general = _reply_evidence(state, allowed)
         if generated_text_problem(reply, by_type, general):
-            return None, "ungrounded_number"
-        return (strip_source_ids(reply, allowed), citations), "pass"
+            return None, "ungrounded_number", None
+        return (strip_source_ids(reply, allowed), citations), "pass", None

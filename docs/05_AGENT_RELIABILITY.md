@@ -83,6 +83,26 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
 
 **Fail-safe**: LLM lỗi/timeout/vi phạm → không bao giờ trả lỗi trống hay nội dung chưa kiểm; luôn rơi về câu trả lời **xác định** dựng từ luật + nguồn.
 
+**Fault-injection (R1, `tests/test_fault_injection.py` ở cả AI Core và backend, không cần mạng):**
+
+| Lỗi | Giả lập | Nhãn `llm_error_type` trong trace | Hành vi đã kiểm |
+|---|---|---|---|
+| Provider timeout | `openai.APITimeoutError`, `TimeoutError` | `timeout` | câu mẫu, phần luật vẫn chạy |
+| Rate limit | `openai.RateLimitError` (429) | `rate_limited` | như trên |
+| Provider down | `APIConnectionError`, `InternalServerError` (503), `ConnectionError` | `provider_down` | như trên |
+| Model bị gỡ | `NotFoundError` (404), `BadRequestError` 400 nhắc "model" | `model_missing` | như trên; backend vẫn trả 200, `agent_runs.events` có nhãn |
+| Sai key | `AuthenticationError` (401) | `auth_error` | như trên |
+| JSON sai schema | pydantic `ValidationError` | `schema_error` | như trên; `reply` rỗng → guard `empty` |
+| Agent quá lâu | model ngủ 4 s, ngân sách lượt 1,5 s | `deadline` | trả lời sau < 3,5 s; lời gọi thứ hai không được bắt đầu |
+| Vòng lặp đồ thị | `recursion_limit` = 2 | — | `AgentError` → backend 502, không lộ chi tiết |
+| Chroma lỗi / chưa ingest | `col.query` ném lỗi, `LookupError` | — | `dense_status=unavailable`, vẫn có kết quả BM25 |
+| Chroma trả id lạ | id không có trong kho | — | bị lọc, mọi nguồn trả ra đều có trong kho |
+
+Mọi ô đều kiểm: đầu ra hợp lệ theo schema, không có chuỗi chi tiết lỗi trong đầu ra; red-flag vẫn ngắt luồng khi provider
+hỏng (không gọi LLM). **Ngân sách thời gian mỗi lượt** `LLM_TURN_BUDGET_SECONDS = 30` (`llm.py`) áp cho tổng mọi lời gọi LLM
+của một lượt; trước đây xấu nhất khoảng 80 s (2 lời gọi × 20 s × 2 lần thử). Lời gọi quá hạn vẫn chạy nốt ở luồng nền tới
+timeout của provider nhưng người dùng không phải chờ. Đồ thị gọi với `recursion_limit = 12` tường minh.
+
 ## 5. Human-in-the-loop
 - Navigator chỉ đưa thông tin giáo dục theo nhóm; **không có kế hoạch cá nhân** nào tới bệnh nhân nếu bác sĩ chưa duyệt.
 - Copilot soạn bản nháp **không có ngày hẹn**; bác sĩ điền ngày dựa trên lịch sử tầm soát thực tế, sửa, viết kết luận rồi mới finalize.
@@ -127,7 +147,7 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
 - **So sánh 4 model Gemma** (OpenRouter, 12 ca đại diện × 4 model = 48 lượt, 7 ca Navigator + 1 ca ngắt red-flag + 2 brief + 2 hỏi đáp Copilot; chạy **trước** khi sửa guard ở trên nên không so trực tiếp với code hiện tại): `gemma-4-31b-it` LLM pass 10/11, TB 3,0 s; `gemma-3-4b-it` 11/11, 4,9 s; `gemma-4-26b-a4b-it` 8/11, 5,3 s; `gemma-3-12b-it` 8/11, 8,5 s; cả 4 model ngắt red-flag trước LLM. Chi tiết: `docs/report/latex/chapters/07-danh-gia.tex` mục "So sánh đa mô hình".
 - **Hạn chế của hai đợt chạy thật:** tập con nhỏ; chưa có script chạy lại và chưa lưu kết quả thô trong repo; chưa ghi token/chi phí.
-- Unit test: 244 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, CLI) + 50 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
+- Unit test: 308 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.
 
 ## 8. Bảo mật & quyền riêng tư

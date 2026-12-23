@@ -72,16 +72,29 @@ def answer_question(question: str, plan: ScreeningPlan | None, use_llm: bool = T
         plan=plan_json,
         sources=json.dumps([s.model_dump(mode="json") for s in source_map.values()], ensure_ascii=False),
     )
-    from ai_core.llm import get_chat_model
+    from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline, turn_deadline
 
     try:
         model = get_chat_model().with_structured_output(AnswerDraft)
         draft = AnswerDraft.model_validate(
-            model.invoke([SystemMessage(content=PATIENT_QA_SYSTEM_PROMPT), HumanMessage(content=prompt)])
+            invoke_with_deadline(
+                model,
+                [SystemMessage(content=PATIENT_QA_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                turn_deadline(),
+            )
         )
     except Exception as exc:  # noqa: BLE001 — không trả lời tự suy đoán khi LLM lỗi
-        logger.warning("patient_qa_unavailable trace_id=%s error_type=%s", trace_id, type(exc).__name__)
-        return _fallback(trace_id)
+        kind = classify_llm_error(exc)
+        logger.warning(
+            "patient_qa_unavailable trace_id=%s error_type=%s llm_error_type=%s", trace_id, type(exc).__name__, kind
+        )
+        return _fallback(trace_id).model_copy(
+            update={
+                "trace_events": [
+                    {"node": "generate", "status": "fallback", "guard": "llm_error", "llm_error_type": kind}
+                ]
+            }
+        )
     citations = [source_map[doc_id] for doc_id in dict.fromkeys(draft.source_ids) if doc_id in source_map]
     evidence = [plan_json, question] + [s.excerpt for s in source_map.values()]
     if (

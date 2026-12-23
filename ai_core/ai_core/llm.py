@@ -6,18 +6,106 @@ Mọi client đặt timeout và số lần thử lại tường minh: provider t
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import contextvars
+import json
+import time
+from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
+from typing import Any, Literal
 
 from langchain_core.language_models import BaseChatModel
+from pydantic import ValidationError
 
 from ai_core.config import settings
 
 LLM_TIMEOUT_SECONDS = 20.0
 LLM_MAX_RETRIES = 1
 GOOGLE_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+# R1: tổng thời gian cho MỌI lời gọi LLM của một lượt (Navigator có thể gọi 2 lần nối tiếp; mỗi lần tối đa
+# LLM_TIMEOUT_SECONDS × (1 + LLM_MAX_RETRIES)). Hết ngân sách → bỏ LLM, trả câu trả lời mẫu.
+LLM_TURN_BUDGET_SECONDS = 30.0
+MIN_CALL_SECONDS = 1.0  # còn ít hơn mức này thì không bắt đầu lời gọi mới
+GRAPH_RECURSION_LIMIT = 12  # đồ thị hiện tuyến tính ≤ 6 node; vượt mức này = vòng lặp ngoài ý muốn
+
+LLMErrorType = Literal[
+    "deadline", "timeout", "rate_limited", "model_missing", "auth_error", "provider_down", "schema_error", "unknown"
+]
+LLM_ERROR_TYPES: tuple[str, ...] = LLMErrorType.__args__  # type: ignore[attr-defined]
+
+
+class LLMDeadlineExceeded(TimeoutError):
+    """Hết ngân sách thời gian của lượt (không phải timeout của provider)."""
+
+
+def _status_code(exc: BaseException) -> int | None:
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def classify_llm_error(exc: BaseException) -> LLMErrorType:
+    """Ánh xạ exception của provider (openai/anthropic/httpx/langchain) về một nhãn cố định để đếm và cảnh báo.
+
+    Dựa vào lớp exception và mã HTTP. Chỉ đọc thông báo lỗi ở một chỗ: HTTP 400 nhắc tới "model"
+    (OpenRouter/Google trả 400 khi model bị gỡ hoặc sai tên). Nhãn trả về không chứa nội dung lỗi.
+    """
+    if isinstance(exc, LLMDeadlineExceeded):
+        return "deadline"
+    names = {cls.__name__ for cls in type(exc).__mro__}
+    status = _status_code(exc)
+    if isinstance(exc, TimeoutError) or any("Timeout" in n for n in names):
+        return "timeout"
+    if status == 429 or "RateLimitError" in names:
+        return "rate_limited"
+    if status in {404, 410} or "NotFoundError" in names:
+        return "model_missing"
+    if status == 400 and "model" in str(exc).lower():
+        return "model_missing"
+    if status in {401, 403} or names & {"AuthenticationError", "PermissionDeniedError"}:
+        return "auth_error"
+    if (status is not None and status >= 500) or isinstance(exc, ConnectionError) or any(
+        "Connection" in n or "InternalServer" in n or "ServiceUnavailable" in n for n in names
+    ):
+        return "provider_down"
+    if isinstance(exc, ValidationError | json.JSONDecodeError) or "OutputParserException" in names:
+        return "schema_error"
+    return "unknown"
+
+
+def turn_deadline(budget: float | None = None) -> float:
+    """Mốc `time.monotonic()` mà sau đó lượt hiện tại không được gọi LLM nữa."""
+    return time.monotonic() + (LLM_TURN_BUDGET_SECONDS if budget is None else budget)
+
+
+_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="llm-call")
+
+
+def invoke_with_deadline(runnable: Any, messages: Sequence[Any], deadline: float | None) -> Any:
+    """Gọi `runnable.invoke(messages)` nhưng trả quyền điều khiển khi hết `deadline`.
+
+    Lời gọi đã quá hạn vẫn chạy nốt trong luồng nền tới timeout của provider (không huỷ được I/O đồng bộ),
+    nhưng kết quả bị bỏ — request của người dùng không phải chờ.
+    """
+    if deadline is None:
+        return runnable.invoke(messages)
+    remaining = deadline - time.monotonic()
+    if remaining < MIN_CALL_SECONDS:
+        raise LLMDeadlineExceeded("turn budget exhausted before call")
+    future = _EXECUTOR.submit(contextvars.copy_context().run, runnable.invoke, messages)
+    try:
+        return future.result(timeout=remaining)
+    except FuturesTimeout:
+        # Từ Python 3.11 FuturesTimeout chính là TimeoutError: lời gọi đã xong mà tự ném TimeoutError (timeout của
+        # provider) thì giữ nguyên exception đó, không gán nhầm thành hết ngân sách lượt.
+        if future.done() and not future.cancelled():
+            raise
+        future.cancel()
+        raise LLMDeadlineExceeded("turn budget exhausted during call") from None
 
 # Cho phép ghi đè (provider, model) an toàn theo từng request (thread/async-safe) khi so sánh model.
 _MODEL_OVERRIDE: ContextVar[tuple[str, str] | None] = ContextVar("ai_core_model_override", default=None)
