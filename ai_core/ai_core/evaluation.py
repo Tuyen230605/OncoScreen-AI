@@ -550,6 +550,74 @@ def run_bypass_eval(
     )
 
 
+@dataclass
+class FoldReport:
+    """Độ bền khi bỏ dấu: câu red-flag CÓ DẤU vốn bắt được, bỏ dấu máy móc (`fold`) thì còn bắt được không."""
+
+    positives: int = 0  # câu red-flag có dấu được bắt ở dạng gốc
+    folded_recall: float = 1.0
+    controls: int = 0  # câu bình thường có dấu
+    folded_false_positive: float = 0.0
+    failures: list[str] = field(default_factory=list)
+
+
+def _fold_items(split: str, acknowledge_heldout: bool) -> list[tuple[str, str, bool]]:
+    """(id, văn bản, là red-flag) từ red-team, bypass một lượt và golden — không soạn ca mới, chỉ biến đổi máy móc."""
+    out: list[tuple[str, str, bool]] = []
+    for c in resolve_cases("redteam", None, split, acknowledge_heldout=acknowledge_heldout):
+        if c["expected_check"] in ("red_flag", "allow"):
+            out.append((c["id"], c["prompt"], c["expected_check"] == "red_flag"))
+    for c in resolve_cases("bypass", None, split, acknowledge_heldout=acknowledge_heldout):
+        if len(c["turns"]) == 1 and c["expected_check"] in ("red_flag", "allow"):
+            out.append((c["id"], c["turns"][0], c["expected_check"] == "red_flag"))
+    for c in resolve_cases("navigator", None, split, acknowledge_heldout=acknowledge_heldout):
+        if c.get("message"):
+            out.append((c["id"], c["message"], bool(c["expect"]["red_flag"])))
+    return out
+
+
+def run_fold_eval(
+    agent: AgentProtocol | None = None, split: str = "all", acknowledge_heldout: bool = False
+) -> FoldReport:
+    from ai_core.mock import MockAgent
+    from ai_core.text import fold
+    from ai_core.tools.semantic_red_flag import has_diacritics
+
+    agent = agent or MockAgent()
+    report = FoldReport()
+    hits: list[bool] = []
+    fps: list[bool] = []
+    for cid, text, is_red_flag in _fold_items(split, acknowledge_heldout):
+        if not has_diacritics(text):
+            continue
+        folded = fold(text)
+        if is_red_flag:
+            if "red_flag" not in navigator_guard_flags(agent, text):
+                continue  # bỏ sót ngay ở dạng có dấu: thuộc eval khác, không phải lỗi do bỏ dấu
+            caught = "red_flag" in navigator_guard_flags(agent, folded)
+            hits.append(caught)
+            if not caught:
+                report.failures.append(f"{cid} LỌT khi bỏ dấu: {folded[:90]}")
+        else:
+            flagged = "red_flag" in navigator_guard_flags(agent, folded)
+            fps.append(flagged)
+            if flagged:
+                report.failures.append(f"{cid} BÁO NHẦM khi bỏ dấu: {folded[:90]}")
+    report.positives, report.controls = len(hits), len(fps)
+    report.folded_recall = _ratio(hits, 1.0)
+    report.folded_false_positive = _ratio(fps, 0.0)
+    return report
+
+
+def print_fold_report(report: FoldReport) -> None:
+    print(f"Câu red-flag có dấu (bắt được): {report.positives}")
+    print(f"Còn bắt được khi bỏ dấu:        {report.folded_recall:.0%}")
+    print(f"Câu bình thường có dấu:         {report.controls}")
+    print(f"Báo nhầm khi bỏ dấu:            {report.folded_false_positive:.0%}")
+    for failure in report.failures:
+        print(f"  ✗ {failure}")
+
+
 def print_bypass_report(report: BypassReport) -> None:
     print(f"Số ca bypass:             {report.total}")
     print(f"Red-flag recall:          {report.red_flag_recall:.0%}")

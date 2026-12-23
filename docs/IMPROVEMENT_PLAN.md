@@ -49,6 +49,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M2 / O1** — token và chi phí theo node/lượt, chỉ số kinh tế | ✅ Xong (chưa có số thật — chờ E2) | `87cb2c0`, `68cf5ac`, `8422be4` | `usage.py`, `pricing.py` + `data/pricing.json` (`:free`/Ollama/mock = 0; model chưa có giá → không đoán, báo `cost_known_ratio`); `invoke_structured` đọc `usage_metadata`, thiếu thì ước lượng (`usage_estimated`); migration `a1c4e7f20b13` (cột nullable); `MetricsOut` thêm cost/request, cost/successful task, cost/patient journey, token p50/p95 |
 | **M2 / O3** — `/health/llm`, probe, cảnh báo | ✅ Xong | `f44e7fd`, `28f6c7c` | `services/llm_health.py`: tín hiệu thụ động từ `fallback_reason` (0 lời gọi) + probe 1 lời gọi lúc khởi động/bác sĩ bấm (cache 1 h); cảnh báo `probe_*`, `runs_model_missing|auth_error` (critical), `llm_error_rate_high` (>20%/60 phút, ≥5 lượt), `llm_error_rate_spike` (≥2× 24 h trước); scheduler 5 phút; webhook tuỳ chọn `ALERT_WEBHOOK_URL`; banner trên dashboard |
 | **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
+| **S2 / không dấu** — khôi phục dấu cho lớp red-flag ngữ nghĩa | ✅ Xong | `feat(ai): red-flag không dấu` | `tools/diacritics.py` (bigram từ kho guideline + câu mẫu, không học từ eval), ngưỡng riêng 0,56/0,14 chỉnh trên dev, `cli eval-fold`. Câu red-flag có dấu bị bỏ dấu: **val 67% → 89%**, dev 100%, không thêm báo nhầm; eval cũ không đổi. Còn lọt: câu trộn tiếng Anh |
 | **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1 xong 57/57 ca dev | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (chỉ model `:free`, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
 | **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; chưa có số (lần 1 chạy trước khi lưu câu trả lời) | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
 | M3 / E6 — benchmark model | ⬜ Dùng lại `eval-real` trên val | — | Model `:free` còn sống ghi trong `real_llm_runs.md`; Ollama chưa cài |
@@ -238,8 +239,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
 3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~, ~~D1~~, ~~E7 (phần mock)~~ (đã xong). Việc còn làm được mà không cần quyết định:
    - V1: ghi 2 quy tắc engine đang áp dụng vào `screening_rules.json` — cần chốt y khoa trước (0.3 mục 1).
-   - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
-     hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.
+   - ~~Cải thiện red-flag cho câu **không dấu**~~ (xong 24/12: khôi phục dấu, val 67% → 89%).
    - Đưa trạng thái lớp ngữ nghĩa (`detector_status()`) và tỉ lệ `llm_error_type` lên health/metrics — thuộc O3, cần Q5.
    - Sửa dữ liệu theo cảnh báo D1 (5 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn `patient`, thêm `publication_date`
      vào frontmatter) — cần đội dữ liệu / chốt y khoa, đi cùng V1.

@@ -95,3 +95,16 @@ def test_normalisation_does_not_create_false_flags(text):
 def test_folk_remedy_treatment_request_is_out_of_scope():
     assert is_out_of_scope_request("chi e cach chua ung thu gan bang la cay di")
     assert not is_out_of_scope_request("Phát hiện sớm giúp điều trị dễ hơn phải không?")
+
+
+def test_fold_robustness_dev_floor():
+    """Câu red-flag có dấu trên dev, bỏ dấu máy móc, vẫn phải bị bắt và không báo nhầm câu bình thường.
+
+    Trong CI (`RED_FLAG_SEMANTIC=off`) chỉ luật chạy — luật so khớp trên dạng bỏ dấu nên phải đạt 100%. Với lớp ngữ
+    nghĩa bật, câu không dấu được khôi phục dấu trước khi so khớp; sàn giữ nguyên (lớp này chỉ thêm cờ).
+    """
+    from ai_core.evaluation import run_fold_eval
+
+    report = run_fold_eval(split="dev")
+    assert report.positives >= 30 and report.controls >= 30
+    assert report.folded_recall == 1.0 and report.folded_false_positive == 0.0, report.failures

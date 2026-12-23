@@ -64,7 +64,7 @@ def test_detects_paraphrase_with_diacritics(detector):
     [
         "Tôi không thấy máu đỏ khi đi đại tiện",  # phủ định
         "Mẹ tôi thấy máu đỏ khi đi đại tiện",  # người thân
-        "toi thay mau do khi di dai tien",  # không dấu: ngoài khả năng model thật → để luật xử lý
+        "toi thay mau do khi di dai tien",  # không dấu, file câu mẫu không có ngưỡng riêng → không xét
         "Tôi muốn đặt lịch khám tầm soát định kỳ",  # gần câu âm tính
     ],
 )
@@ -161,3 +161,44 @@ def test_real_model_smoke():
     assert detector.detect("Dạo này tôi thấy phân lẫn máu tươi") is not None
     assert detector.detect("Phụ nữ 45 tuổi nên chụp nhũ ảnh bao lâu một lần?") is None
     assert detector.detect("Tôi không đi ngoài ra máu") is None
+
+
+@pytest.fixture()
+def folded_detector(tmp_path):
+    path = tmp_path / "ex.json"
+    path.write_text(
+        json.dumps(
+            {
+                "thresholds": {"min_similarity": 0.5, "min_margin": 0.1,
+                               "min_similarity_folded": 0.5, "min_margin_folded": 0.1},
+                "positive": {"symptom_bleeding": ["Tôi thấy máu đỏ khi đi đại tiện"]},
+                "negative": ["Tôi muốn đặt lịch khám tầm soát định kỳ"],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return srf.SemanticRedFlag(bag_of_words, path)
+
+
+def test_no_diacritic_clause_is_restored_and_uses_its_own_thresholds(folded_detector):
+    hit = folded_detector.detect("may hom nay toi thay mau do khi di dai tien")
+    assert hit is not None and hit.restored and hit.code == "symptom_bleeding"
+    accented = folded_detector.detect("Mấy hôm nay tôi thấy máu đỏ khi đi đại tiện")
+    assert accented is not None and not accented.restored
+
+
+@pytest.mark.parametrize("text", ["toi khong thay mau do khi di dai tien", "me toi thay mau do khi di dai tien"])
+def test_no_diacritic_negation_and_relatives_still_skipped(folded_detector, text):
+    assert folded_detector.detect(text) is None
+
+
+def test_restorer_learns_only_from_repo_text_not_eval_sets():
+    from ai_core.tools.diacritics import get_restorer, lexicon_sources
+
+    names = [p.name for p in lexicon_sources()]
+    assert not any("eval" in str(p) for p in lexicon_sources()) and "red_flag_exemplars.json" in names
+    restorer = get_restorer()
+    assert restorer.restore("sut can nhanh khong ro ly do") == "sụt cân nhanh không rõ lý do"
+    assert restorer.restore("xyzw qqq") == "xyzw qqq"  # âm tiết lạ giữ nguyên
+    assert restorer.restore("") == ""

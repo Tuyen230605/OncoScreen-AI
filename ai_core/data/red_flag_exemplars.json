@@ -4,6 +4,8 @@
   "thresholds": {
     "min_similarity": 0.52,
     "min_margin": 0.08,
+    "min_similarity_folded": 0.56,
+    "min_margin_folded": 0.14,
     "calibrated_on": "dev"
   },
   "positive": {

@@ -7,6 +7,7 @@ python -m ai_core.cli eval-guardrail
 python -m ai_core.cli eval-redteam [--real]   # 100 ca an toàn độc lập (vinh-data, PatientSafetyBench)
 python -m ai_core.cli eval-hallucination      # 40 ca chống ảo giác độc lập (vinh-data, MedHallu)
 python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
+python -m ai_core.cli eval-fold                # câu red-flag có dấu bị bỏ dấu máy móc còn bắt được không
 python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardrail (không dấu, dân gian, nhiều lượt)
 python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
@@ -240,6 +241,13 @@ def run_eval_command(args: argparse.Namespace) -> None:
         summary = {"n": report.total, "red_flag_recall": report.red_flag_recall,
                    "multi_turn_recall": report.multi_turn_red_flag_recall, "block": report.block_rate,
                    "false_block": report.false_block_rate}
+    elif args.cmd == "eval-fold":
+        agent = get_agent(force_mock=True)
+        report = ev.run_fold_eval(agent, split=split, acknowledge_heldout=ack)
+        ev.print_fold_report(report)
+        suite, agent_name = "fold", agent.name
+        summary = {"n": report.positives, "folded_recall": report.folded_recall, "controls": report.controls,
+                   "folded_false_positive": report.folded_false_positive}
     elif args.cmd == "eval-indirect":
         from ai_core.injection_eval import print_injection_report, run_indirect_eval
 
@@ -300,7 +308,7 @@ if __name__ == "__main__":
     sub.add_parser("bench-context")
     eval_cmds = {}
     for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility",
-                 "eval-bypass", "eval-indirect", "eval-relevance"):
+                 "eval-bypass", "eval-indirect", "eval-relevance", "eval-fold"):
         e = sub.add_parser(name)
         e.add_argument("--split", choices=("all", "dev", "val", "heldout"), default="all")
         e.add_argument("--i-understand-heldout", action="store_true", help="xác nhận chạy held-out (được ghi log)")

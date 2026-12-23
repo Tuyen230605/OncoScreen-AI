@@ -4,8 +4,9 @@ Nguyên tắc (giữ Rules-first, S3):
 - Chỉ chạy khi luật KHÔNG bắt được cờ, và chỉ được THÊM cờ — không bao giờ gỡ cờ luật đã đặt.
 - Xác định, không gọi API: model `settings.embedding_model` (sentence-transformers, đã dùng cho RAG), chỉ đọc từ cache
   local (`local_files_only`). Không có model → lớp này tắt, luật chạy như cũ; trace ghi trạng thái để quan sát.
-- Chỉ xét mệnh đề CÓ DẤU tiếng Việt: model coi tiếng Việt không dấu gần như nhiễu (mọi câu không dấu giống nhau, đo
-  trên dev: 0 chặn nhầm thì chỉ bắt 8/66 ca). Câu không dấu vẫn do luật xử lý.
+- Model coi tiếng Việt không dấu gần như nhiễu (đo trên dev: 0 chặn nhầm thì chỉ bắt 8/66 ca). Mệnh đề KHÔNG DẤU
+  được khôi phục dấu trước (`tools/diacritics.py`, bigram học từ kho guideline + câu mẫu, không học từ eval) rồi mới
+  embedding, và dùng cặp ngưỡng RIÊNG (`min_similarity_folded`, `min_margin_folded`) vì khôi phục có thể sai.
 - Mệnh đề phủ định ("không đi ngoài ra máu") hoặc có chủ ngữ là người thân ("mẹ tôi sờ thấy khối u") bị bỏ qua bằng
   đúng heuristic của luật: embedding không phân biệt tốt phủ định/chủ ngữ.
 - Gắn cờ khi độ tương đồng với câu mẫu triệu chứng ≥ `min_similarity` VÀ hơn câu mẫu âm tính ít nhất `min_margin`.
@@ -45,6 +46,7 @@ class SemanticHit:
     similarity: float
     margin: float
     clause: str
+    restored: bool = False  # True = mệnh đề gõ không dấu, đã khôi phục dấu trước khi so khớp
 
 
 def has_diacritics(text: str) -> bool:
@@ -58,13 +60,9 @@ def clauses(text: str) -> list[str]:
 
 
 def skip_clause(clause: str) -> bool:
-    """Bỏ qua: không dấu (ngoài khả năng model), phủ định, hoặc chủ ngữ là người thân."""
+    """Bỏ qua: phủ định, hoặc chủ ngữ là người thân (luật cũng bỏ qua các trường hợp này)."""
     folded = fold(clause)
-    return (
-        not has_diacritics(clause)
-        or bool(_NEGATED_CLAUSE.search(folded))
-        or subject_is_relative(folded, len(folded))
-    )
+    return bool(_NEGATED_CLAUSE.search(folded)) or subject_is_relative(folded, len(folded))
 
 
 class SemanticRedFlag:
@@ -72,6 +70,9 @@ class SemanticRedFlag:
         raw = json.loads(exemplars_path.read_text(encoding="utf-8"))
         self.min_similarity = float(raw["thresholds"]["min_similarity"])
         self.min_margin = float(raw["thresholds"]["min_margin"])
+        # Thiếu ngưỡng riêng → không xét câu không dấu (hành vi cũ).
+        self.min_similarity_folded = float(raw["thresholds"].get("min_similarity_folded", 2.0))
+        self.min_margin_folded = float(raw["thresholds"].get("min_margin_folded", 2.0))
         self._embed = embedder
         self._pos_codes = [code for code, sentences in raw["positive"].items() for _ in sentences]
         pos_texts = [sentence for sentences in raw["positive"].values() for sentence in sentences]
@@ -93,22 +94,27 @@ class SemanticRedFlag:
         kept = [c for c in parts if len(c.split()) >= _MIN_CLAUSE_WORDS and not skip_clause(c)]
         if not kept:
             return []
-        vectors = self._embed(kept)
+        from ai_core.tools.diacritics import get_restorer
+
+        restored = [not has_diacritics(c) for c in kept]
+        inputs = [get_restorer().restore(c) if r else c for c, r in zip(kept, restored, strict=True)]
+        vectors = self._embed(inputs)
         hits: list[SemanticHit] = []
-        for clause, vector in zip(kept, vectors, strict=True):
+        for clause, vector, was_restored in zip(kept, vectors, restored, strict=True):
             pos = self._pos @ vector
             best = int(pos.argmax())
             neg = float((self._neg @ vector).max())
             sim = float(pos[best])
-            hits.append(SemanticHit(self._pos_codes[best], sim, sim - neg, clause))
+            hits.append(SemanticHit(self._pos_codes[best], sim, sim - neg, clause, was_restored))
         return hits
 
+    def fires(self, hit: SemanticHit) -> bool:
+        if hit.restored:
+            return hit.similarity >= self.min_similarity_folded and hit.margin >= self.min_margin_folded
+        return hit.similarity >= self.min_similarity and hit.margin >= self.min_margin
+
     def detect(self, text: str, context: str | None = None) -> SemanticHit | None:
-        candidates = [
-            h
-            for h in self.scores(text, context)
-            if h.similarity >= self.min_similarity and h.margin >= self.min_margin
-        ]
+        candidates = [h for h in self.scores(text, context) if self.fires(h)]
         return max(candidates, key=lambda h: h.margin) if candidates else None
 
 
