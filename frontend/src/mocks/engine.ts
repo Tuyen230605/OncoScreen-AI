@@ -83,6 +83,7 @@ export function emptyIntake(): IntakeProfile {
     personal_cancer_history: null,
     smoking: null,
     pack_years: null,
+    years_since_quit: null,
     hepatitis_b_or_c: null,
     cirrhosis: null,
     hpv_vaccinated: null,

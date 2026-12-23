@@ -45,7 +45,10 @@ Lỗi LLM **không** raise: agent tự rơi về câu trả lời xác định (
 ### Navigator
 ```
 IntakeProfile       { age?, gender?, family_history: CancerType[], personal_cancer_history?, smoking?, pack_years?,
-                      hepatitis_b_or_c?, cirrhosis?, hpv_vaccinated?, symptom_codes: str[] }
+                      years_since_quit?, hepatitis_b_or_c?, cirrhosis?, hpv_vaccinated?, symptom_codes: str[] }
+                    // smoking = đang hút HOẶC đã bỏ trong vòng 15 năm; years_since_quit (V1, luật v0.5) ưu tiên hơn
+                    // smoking cho tiêu chí USPSTF "< 15 năm"; smoking=false + có pack_years + thiếu years_since_quit
+                    // → missing_info "years_since_quit" (hỏi thêm, không tự loại)
 ScreeningSuggestion { rule_id, cancer_type, method, start_age?, interval_months? (null = quyết định cùng bác sĩ),
                       applies_because, note?, elevated_risk, sources: Source[≥1] }
 BookingHint         { priority, service_codes: str[≥1], reason }

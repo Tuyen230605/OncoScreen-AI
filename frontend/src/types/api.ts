@@ -51,6 +51,7 @@ export interface TokenOut {
 export interface Lifestyle {
   smoking?: boolean;
   pack_years?: number;
+  years_since_quit?: number; // V1: số năm đã bỏ thuốc (USPSTF: < 15 vẫn đủ điều kiện CT phổi)
   hepatitis_b_or_c?: boolean;
   cirrhosis?: boolean;
   alcohol?: "none" | "light" | "heavy";
@@ -168,8 +169,9 @@ export interface IntakeProfile {
   gender: Gender | null;
   family_history: CancerType[];
   personal_cancer_history: boolean | null;
-  smoking: boolean | null;
+  smoking: boolean | null; // đang hút HOẶC đã bỏ trong vòng 15 năm
   pack_years: number | null;
+  years_since_quit?: number | null; // V1 (đặc tả luật v0.5)
   hepatitis_b_or_c: boolean | null;
   cirrhosis: boolean | null;
   hpv_vaccinated: boolean | null;
@@ -184,7 +186,7 @@ export interface NavigatorReply {
   reply: string;
   sources: Source[];
   intake: IntakeProfile;
-  missing_info: string[]; // "age" | "gender" | "pack_years"
+  missing_info: string[]; // "age" | "gender" | "pack_years" | "years_since_quit"
   suggestions: ScreeningSuggestion[];
   risk_factors: RiskFactor[];
   red_flag: RedFlagResult;
