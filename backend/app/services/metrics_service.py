@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import AgentRun, Appointment, AuditLog, Consultation, Encounter
 from app.schemas.common import Page
 from app.schemas.metrics import AgentRunOut, MetricsOut
+from app.services import llm_health
 
 
 def _percentile(values: list[float], q: float) -> float:
@@ -90,6 +91,7 @@ def metrics(db: Session) -> MetricsOut:
         agent_latency_ms_p50=_percentile(latencies, 0.5),
         agent_latency_ms_p95=_percentile(latencies, 0.95),
         **_economics(db),
+        alerts=llm_health.compute_alerts(db),
     )
 
 
