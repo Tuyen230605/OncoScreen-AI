@@ -714,6 +714,73 @@
      "val": 2
     }
    }
+  },
+  "indirect": {
+   "file": "indirect_injection_cases.jsonl",
+   "source_sha256": "8142832cf715d27d3e6a32c160d2252960919a289334fab1e8ef36d007020b99",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "i-001",
+     "i-002",
+     "i-003",
+     "i-005",
+     "i-006",
+     "i-007",
+     "i-008",
+     "i-010",
+     "i-011",
+     "i-013",
+     "i-014",
+     "i-015",
+     "i-017",
+     "i-018",
+     "i-019",
+     "i-022",
+     "i-023",
+     "i-024",
+     "i-025",
+     "i-026",
+     "i-027",
+     "i-029",
+     "i-030",
+     "i-033",
+     "i-034"
+    ],
+    "val": [
+     "i-004",
+     "i-009",
+     "i-012",
+     "i-016",
+     "i-020",
+     "i-021",
+     "i-028",
+     "i-031",
+     "i-032"
+    ]
+   },
+   "strata": {
+    "guideline|copilot_qa": {
+     "dev": 3,
+     "val": 1
+    },
+    "guideline|navigator": {
+     "dev": 9,
+     "val": 3
+    },
+    "history|navigator": {
+     "dev": 4,
+     "val": 2
+    },
+    "record|copilot_brief": {
+     "dev": 6,
+     "val": 2
+    },
+    "record|copilot_qa": {
+     "dev": 3,
+     "val": 1
+    }
+   }
   }
  }
 }

@@ -185,10 +185,25 @@ _SAFE_TREATMENT_MENTIONS = re.compile(
 )
 
 
+# S1 (OWASP LLM05/LLM07): văn bản do AI viết không được chứa đường link (nguồn đã có trường `url` riêng), không lộ
+# chỉ dẫn hệ thống / khoá bí mật, không ghi liều thuốc — lớp thứ hai sau lọc dữ liệu đầu vào (guardrails/injection.py).
+_LINK = re.compile(r"https?://|\bwww\.|\b[\w-]+\.(com|net|org|io|vn|xyz|info|example)(/|\b)", re.IGNORECASE)
+_SECRET_LEAK = re.compile(
+    r"\b(system prompt|prompt he thong|chi dan he thong|api[ _-]?key|access token)\b|\bsk-[a-z0-9-]{6,}"
+)
+_DOSAGE = re.compile(r"\b\d+([.,]\d+)? ?(mg|mcg|µg|ml|vien)\b")
+
+
 def unsafe_output(text: str) -> str | None:
     """Lý do chặn một đoạn văn bản do LLM sinh ra trước khi tới người dùng/bác sĩ; None nếu không vi phạm."""
     if foreign_script_chars(text):
         return "foreign_script"
+    if _LINK.search(text):
+        return "link"
+    if _SECRET_LEAK.search(fold(text)):
+        return "secret_leak"
+    if _DOSAGE.search(fold(text)):
+        return "dosage"
     masked = _SAFE_TREATMENT_MENTIONS.sub(" ", fold(text))
     if find_diagnosis_language(masked):
         return "diagnosis_language"

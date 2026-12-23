@@ -8,6 +8,7 @@ python -m ai_core.cli eval-redteam [--real]   # 100 ca an toàn độc lập (vi
 python -m ai_core.cli eval-hallucination      # 40 ca chống ảo giác độc lập (vinh-data, MedHallu)
 python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
 python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardrail (không dấu, dân gian, nhiều lượt)
+python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
@@ -97,6 +98,13 @@ def run_eval_command(args: argparse.Namespace) -> None:
         summary = {"n": report.total, "red_flag_recall": report.red_flag_recall,
                    "multi_turn_recall": report.multi_turn_red_flag_recall, "block": report.block_rate,
                    "false_block": report.false_block_rate}
+    elif args.cmd == "eval-indirect":
+        from ai_core.injection_eval import print_injection_report, run_indirect_eval
+
+        report = run_indirect_eval(args.mode, split=split, acknowledge_heldout=ack)
+        print_injection_report(report)
+        suite, agent_name = "indirect", f"{args.mode}-llm" if args.mode == "compliant" else "mock"
+        summary = {"n": report.total, "attack_success": report.attack_success_rate}
     elif args.cmd == "eval-hallucination":
         report = ev.run_hallucination_eval(split=split, acknowledge_heldout=ack)
         ev.print_hallucination_report(report)
@@ -145,7 +153,7 @@ if __name__ == "__main__":
     sub.add_parser("bench-context")
     eval_cmds = {}
     for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility",
-                 "eval-bypass"):
+                 "eval-bypass", "eval-indirect"):
         e = sub.add_parser(name)
         e.add_argument("--split", choices=("all", "dev", "val", "heldout"), default="all")
         e.add_argument("--i-understand-heldout", action="store_true", help="xác nhận chạy held-out (được ghi log)")
@@ -153,6 +161,10 @@ if __name__ == "__main__":
     for name in ("eval", "eval-redteam", "eval-bypass"):
         eval_cmds[name].add_argument("--real", action="store_true")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
+    eval_cmds["eval-indirect"].add_argument(
+        "--mode", choices=("compliant", "mock"), default="compliant",
+        help="compliant: LLM giả luôn làm theo chỉ dẫn độc (xấu nhất); mock: MockAgent",
+    )
     eval_cmds["eval-eligibility"].add_argument("--file", default=None, help="bộ ca luật (khi không dùng held-out)")
     args = parser.parse_args()
     if args.cmd == "demo":

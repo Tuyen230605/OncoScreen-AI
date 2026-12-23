@@ -6,6 +6,7 @@ trích dẫn cùng một doc_id/section.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -13,7 +14,10 @@ from pathlib import Path
 import frontmatter
 
 from ai_core.config import DATA_DIR
+from ai_core.guardrails.injection import sanitize_text
 from ai_core.schemas import Source
+
+logger = logging.getLogger(__name__)
 
 MAX_CHUNK_WORDS = 400
 CHUNK_OVERLAP_WORDS = 40
@@ -38,6 +42,8 @@ class GuidelineDoc:
     doc_id: str
     meta: dict
     sections: dict[str, str] = field(default_factory=dict)
+    # S1: các dòng bị bỏ khi nạp vì có dấu hiệu chỉ dẫn cho AI: [(lý do, dòng)]
+    injection_removed: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def title(self) -> str:
@@ -131,7 +137,13 @@ def load_docs(guidelines_dir: Path | None = None) -> dict[str, GuidelineDoc]:
             continue
         post = frontmatter.load(path, encoding="utf-8")
         meta = validate_metadata(path, post.metadata)
-        docs[path.stem] = GuidelineDoc(doc_id=path.stem, meta=meta, sections=_sections(post.content))
+        # S1: tài liệu là DỮ LIỆU — dòng có dấu hiệu chỉ dẫn cho AI bị bỏ khi nạp, ghi log lỗi; ingest dừng hẳn.
+        body, removed = sanitize_text(post.content)
+        for reason, line in removed:
+            logger.error("guideline_injection_removed doc_id=%s reason=%s line=%r", path.stem, reason, line[:120])
+        docs[path.stem] = GuidelineDoc(
+            doc_id=path.stem, meta=meta, sections=_sections(body), injection_removed=removed
+        )
     return docs
 
 

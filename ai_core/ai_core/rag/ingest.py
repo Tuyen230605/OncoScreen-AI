@@ -32,6 +32,14 @@ def ingest(guidelines_dir: Path | None = None, reset: bool = False) -> int:
     load_docs.cache_clear()
     load_chunks.cache_clear()
     reset_caches()
+    # S1: không nạp vào vector store một kho có tài liệu chứa chỉ dẫn cho AI — sửa tài liệu nguồn trước.
+    findings = [
+        f"{doc.doc_id}: {reason}: {line.strip()[:80]}"
+        for doc in load_docs(guidelines_dir).values()
+        for reason, line in doc.injection_removed
+    ]
+    if findings:
+        raise ValueError("Tài liệu có dấu hiệu chỉ dẫn cho AI (prompt injection):\n" + "\n".join(findings))
     chunks = load_chunks(guidelines_dir)
     if not chunks:
         return 0

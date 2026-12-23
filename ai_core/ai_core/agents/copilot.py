@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TypedDict
 
@@ -22,6 +23,7 @@ from pydantic import BaseModel, Field
 from ai_core.config import settings
 from ai_core.context import clip_history, select_events
 from ai_core.guardrails.disclaimer import COPILOT_DISCLAIMER_VI
+from ai_core.guardrails.injection import quarantine_record
 from ai_core.guardrails.safety import (
     is_out_of_scope_request,
     ungrounded_numbers,
@@ -259,7 +261,13 @@ class ClinicalCopilot:
         # C1: chọn mốc theo tầng; mốc cảnh báo / kết luận gần nhất / tiền sử luôn có mặt, phần còn lại gộp một dòng.
         relevant = {s.cancer_type for s in state.get("suggestions", [])} | set(state["intake"].family_history)
         selection = select_events(record.events, cancer_types=relevant)
-        context_attrs = selection.trace_attrs()
+        # S1: chọn mốc trên hồ sơ GỐC (mốc cảnh báo không bị mất), rồi ẩn tóm tắt có dấu hiệu chỉ dẫn cho AI trước khi
+        # vào prompt; mọi bước sau (bằng chứng số, khôi phục mốc tầng 0) dùng bản đã ẩn.
+        record, quarantined = quarantine_record(record)
+        if quarantined:
+            safe = {e.id: e for e in record.events}
+            selection = replace(selection, included=[safe[e.id] for e in selection.included])
+        context_attrs = selection.trace_attrs() | {"events_quarantined": len(quarantined)}
         events = selection.render()
         suggestions_json = json.dumps(
             [s.model_dump(mode="json", exclude={"sources"}) for s in state.get("suggestions", [])], ensure_ascii=False
@@ -391,10 +399,14 @@ class ClinicalCopilot:
         from_profile = intake_tool.from_profile(record.profile) if record.profile else None
         gender = gender_filter(intake_tool.merge(from_profile, record.intake).gender)
         guideline = retrieve(question, gender=gender, exclude_types=CLINICIAN_EXCLUDED_TYPES, dense=self.dense).sources
-        candidates = guideline + record_sources(record)
+        # S1: mốc hồ sơ có dấu hiệu chỉ dẫn cho AI không được vào prompt hay câu trả lời trích xuất.
+        ai_record, quarantined = quarantine_record(record)
+        candidates = guideline + record_sources(ai_record)
         scores = BM25([tokenize(f"{s.title} {s.section} {s.excerpt}") for s in candidates]).scores(tokenize(question))
         ranked = [s for s, sc in sorted(zip(candidates, scores, strict=True), key=lambda x: -x[1]) if sc > 0][:6]
-        events: list[dict] = [{"node": "retrieve", "status": "ok", "source_count": len(ranked)}]
+        events: list[dict] = [
+            {"node": "retrieve", "status": "ok", "source_count": len(ranked), "record_quarantined": len(quarantined)}
+        ]
         fallback = self._extractive_answer(ranked, trace_id, events)
         if not self.use_llm or not ranked:
             return fallback
@@ -405,7 +417,7 @@ class ClinicalCopilot:
         ranked_ids = {s.doc_id for s in ranked}
         safety_sources = [
             s
-            for s in record_sources(record)
+            for s in record_sources(ai_record)
             if s.doc_id.removeprefix("record:") in safety_ids and s.doc_id not in ranked_ids
         ]
         record_context = [s for s in ranked if s.doc_id.startswith("record:")] + safety_sources

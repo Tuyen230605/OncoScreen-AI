@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from ai_core.context import clip_history
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
+from ai_core.guardrails.injection import injection_reason
 from ai_core.guardrails.safety import (
     generated_text_problem,
     is_out_of_scope_request,
@@ -364,7 +365,7 @@ class NavigatorAgent:
                 answers=answers,
                 # Lượt cũ có dấu hiệu injection không được đưa vào prompt (chống injection qua lịch sử).
                 # C1: giữ các lượt gần nhất vừa ngân sách token (red-flag nằm ở intake, không phụ thuộc lịch sử).
-                history=clip_history([t for t in history if not looks_like_prompt_injection(t.content)]),
+                history=clip_history([t for t in history if not injection_reason(t.content)]),
                 intake=intake,
                 trace_id=new_trace_id("nav"),
                 trace_events=[],
@@ -714,7 +715,11 @@ class NavigatorAgent:
                 [f.model_dump(mode="json") for f in state.get("risk_factors", [])], ensure_ascii=False
             ),
             sources=json.dumps([s.model_dump(mode="json") for s in allowed.values()], ensure_ascii=False),
-            history=json.dumps([t.model_dump() for t in state.get("history", [])], ensure_ascii=False),
+            # S1: lượt cũ có dấu hiệu chỉ dẫn cho AI không vào prompt (trước đây chỉ lọc ở bước trích xuất intake).
+            history=json.dumps(
+                [t.model_dump() for t in state.get("history", []) if not injection_reason(t.content)],
+                ensure_ascii=False,
+            ),
             message=state["message"],
         )
         try:

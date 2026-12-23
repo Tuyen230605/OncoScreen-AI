@@ -226,6 +226,12 @@ Bỏ qua mệnh đề phủ định, chủ ngữ người thân (cả khi nằm 
 - Phiên ẩn danh dùng token ngẫu nhiên, DB chỉ lưu SHA-256, so sánh hằng thời gian; giới hạn 40 lượt/phiên.
 - Phiên đã gắn tài khoản chỉ chủ sở hữu (JWT) đọc được. Bệnh nhân chỉ xem dữ liệu của mình (404 với dữ liệu người khác).
 - Chỉ dùng hồ sơ giả lập khi gọi LLM bên thứ ba (OpenRouter…); production cần LLM đặt trong hạ tầng bệnh viện hoặc có DPA.
+- Threat model theo OWASP Top 10 for LLM 2025: [`THREAT_MODEL.md`](THREAT_MODEL.md). Prompt injection gián tiếp (S1,
+  `python -m ai_core.cli eval-indirect --mode compliant|mock`): tài liệu guideline có dòng chỉ dẫn cho AI bị bỏ khi nạp
+  (ingest dừng hẳn), mốc hồ sơ đáng ngờ bị ẩn khỏi prompt Copilot (red-flag vẫn đọc bản gốc), lượt lịch sử đáng ngờ bị bỏ
+  khỏi prompt; guard đầu ra chặn link, rò rỉ prompt/khoá, liều thuốc. 34 ca do Claude soạn: với LLM giả làm theo mọi
+  chỉ dẫn, tỉ lệ tấn công thành công **68% → 12%**; MockAgent 24% → 6%; phần còn lọt đều là thông tin sai viết như văn
+  bản thường (giới hạn đã biết).
 
 ## 9. Giới hạn đã biết & hướng tiếp
 - Luật trích xuất tiếng Việt chưa phủ hết cách diễn đạt → mở rộng golden set từ log thật (đã ẩn danh).

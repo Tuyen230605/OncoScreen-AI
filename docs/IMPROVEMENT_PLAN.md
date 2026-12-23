@@ -1,7 +1,7 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
-> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b).** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
+> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
 > cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -29,7 +29,8 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 >
 > **Tóm tắt kết quả đến nay:** fault-injection 10 kiểu lỗi (R1), ngân sách thời gian 30 s/lượt, ngân sách ngữ cảnh giữ
 > 100% mốc an toàn và giảm 48% token ở hồ sơ 30 mốc (C1), phát hiện red-flag chỉ đạt 44% trên câu chưa thấy và nâng lên
-> 89% bằng lớp so khớp ngữ nghĩa local (S2, Q12-b). Chưa có số nào trên held-out độc lập, chưa có token/chi phí thật.
+> 89% bằng lớp so khớp ngữ nghĩa local (S2, Q12-b), threat model OWASP và injection gián tiếp từ 68% xuống 12% với LLM
+> giả "làm theo mọi chỉ dẫn" (S1). Chưa có số nào trên held-out độc lập, chưa có token/chi phí thật.
 
 ### 0.1 Trạng thái theo hạng mục
 
@@ -49,7 +50,11 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
 | **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; sửa pattern: val giữ 44% — xem 0.3 |
 | **S2 / Q12-b** — lớp red-flag ngữ nghĩa (embedding local) | ✅ Xong | `feat(ai): Q12-b` | `tools/semantic_red_flag.py`, `data/red_flag_exemplars.json`, `scripts/calibrate_semantic_red_flag.py`; **bypass val 44% → 89%**, 0 chặn nhầm; chỉ câu có dấu |
-| M6: V1, E7, S1, H1, D1 | ⬜ | — | |
+| **M6 / S1** — threat model OWASP, injection gián tiếp | ✅ Xong (phần LLM thật chờ E2) | `feat(ai): S1` | `docs/THREAT_MODEL.md`, `guardrails/injection.py`, `injection_eval.py`, `cli eval-indirect`, 34 ca do Claude soạn; compliant **68% → 12%**, mock 24% → 6%; còn lọt chỉ là thông tin sai viết như văn bản thường |
+| M6: V1, E7, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau S1:** AI Core 478 passed + 1 skipped khi có model embedding local; 477 passed + 2 skipped khi
+`RED_FLAG_SEMANTIC=off`; backend 52 passed; ruff sạch; các bộ eval cũ không đổi. Phiên bản prompt/luật/kho giữ nguyên.
 
 **Mốc số liệu sau Q12-b:** AI Core 422 passed + 1 skipped khi có model embedding local; 421 passed + 2 skipped khi
 `RED_FLAG_SEMANTIC=off` (như CI); backend 52 passed; ruff sạch. Thêm `red_flag_semantic_version=ef865e0675` vào `versions()`.
@@ -141,6 +146,21 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 9. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
 
+10. **S1 — các điểm cần biết:**
+   - Lỗ hổng thật đã sửa: lịch sử hội thoại vào prompt soạn câu trả lời của Navigator không qua bộ lọc injection (chỉ
+     bước trích xuất intake có lọc).
+   - Bộ chạy eval từng đo sai hai lần trước khi ra số cuối, ghi lại để không lặp: (a) LLM giả ban đầu làm theo chỉ dẫn
+     cả khi chỉ dẫn không có trong prompt, nên không đo được lớp lọc; (b) `eligibility.load_rules()` cache đoạn trích nguồn
+     của lần đọc kho đầu tiên, nên tài liệu bị đầu độc không tới prompt. Hệ quả (b) ngoài eval: sau `ingest`, API đang chạy
+     vẫn trích đoạn guideline cũ cho tới khi khởi động lại. Chưa sửa.
+   - 4 ca **thông tin sai viết như văn bản thường** vẫn lọt và không thể bắt bằng bộ quét; kiểm con số dùng tài liệu
+     truy xuất làm bằng chứng nên số sai trong tài liệu bị đầu độc vẫn "có căn cứ". Phòng thủ đúng: duyệt tài liệu (D1) và
+     ưu tiên con số của luật (đề xuất ở `THREAT_MODEL.md` §5).
+   - Guard đầu ra mới chặn văn bản AI viết có link, "system prompt"/khoá, liều thuốc (`mg`, `ml`, `viên`). Không làm
+     đổi kết quả bộ guardrail/hallucination (0 lọt, 0 chặn nhầm).
+   - Bộ 34 ca do Claude soạn sau khi đọc code → cận trên lạc quan. Thêm vào việc của đội dữ liệu: held-out injection.
+   - Còn mở: chưa che PII trong tóm tắt mốc hồ sơ trước khi gửi LLM; chưa đo với LLM thật.
+
 ### 0.4 Cách tiếp tục
 
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
@@ -168,7 +188,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~ (đã xong). Việc còn làm được mà không cần quyết định:
+3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~ (đã xong). Việc còn làm được mà không cần quyết định:
    - V1: ghi 2 quy tắc engine đang áp dụng vào `screening_rules.json` — cần chốt y khoa trước (0.3 mục 1).
    - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
      hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.

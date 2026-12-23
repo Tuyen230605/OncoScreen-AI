@@ -43,7 +43,9 @@ flowchart TD
 | `ai_core/rag/corpus.py` | Đọc guideline + frontmatter, chunk theo mục (400/40) với header ngữ cảnh |
 | `ai_core/rag/lexical.py`, `rag/retriever.py` | BM25 (bỏ dấu + bigram), vector Chroma, RRF, lọc metadata, hạ cấp khi thiếu index |
 | `ai_core/rag/ingest.py`, `rag/embeddings.py` | Nạp Chroma; embedding local đa ngôn ngữ hoặc OpenAI |
-| `ai_core/guardrails/safety.py` | Ngoài phạm vi, injection, ngôn ngữ chẩn đoán, con số không có nguồn, validate plan |
+| `ai_core/guardrails/safety.py` | Ngoài phạm vi, injection, ngôn ngữ chẩn đoán, con số không có nguồn, validate plan; guard đầu ra: link, rò rỉ prompt/khoá, liều thuốc |
+| `ai_core/guardrails/injection.py` | S1: phát hiện chỉ dẫn cho AI trong DỮ LIỆU (guideline, mốc hồ sơ, lịch sử); lọc dòng, ẩn mốc |
+| `ai_core/injection_eval.py` | S1: eval injection gián tiếp (`eval-indirect`), kho bị đầu độc tạm, LLM giả làm theo chỉ dẫn |
 | `ai_core/observability.py` | trace_id, event từng node, log JSON, `add_sink` |
 | `ai_core/evaluation.py`, `data/eval/navigator_cases.json` | Golden set và chỉ số |
 | `ai_core/prompts.py` | Toàn bộ prompt (để audit an toàn) |
