@@ -1,983 +1,979 @@
 {
- "version": "0.4-staging",
- "rules_version": "0.4",
- "notes": "Held-out luật tầm soát (E1). Nhãn suy từ đặc tả screening_rules.json v0.4, KHÔNG từ engine. Cần người kiểm 100% và quyết định mọi mục `review` trước khi khoá. Ca `edge-*` do đội dữ liệu soạn (nhãn gốc theo v0.3 giữ ở original_expect_rule_ids_v03); ca `edge-v04-*` do Claude soạn — báo cáo kết quả tách theo `author`.",
- "cases": [
-  {
-   "id": "edge-01",
-   "intake": {
-    "gender": "female"
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": false,
-   "note": "Thiếu tuổi -> chưa đánh giá",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-02",
-   "intake": {
-    "age": 45
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": false,
-   "note": "Thiếu giới -> chưa đánh giá",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-03",
-   "intake": {
-    "age": 20,
-    "gender": "female"
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": true,
-   "note": "Nữ 20 tuổi (dưới biên CTC 21)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-04",
-   "intake": {
-    "age": 21,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "cervical_21_29"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên dưới CTC 21 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "cervical_21_29"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-05",
-   "intake": {
-    "age": 29,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_25_39_average",
-    "cervical_21_29"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên trên nhóm Pap 29 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "cervical_21_29"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-06",
-   "intake": {
-    "age": 30,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_25_39_average",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ chuyển sang nhóm HPV 30 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-07",
-   "intake": {
-    "age": 39,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_25_39_average",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 39 tuổi (dưới biên vú 40)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-08",
-   "intake": {
-    "age": 40,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên dưới vú 40 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-09",
-   "intake": {
-    "age": 44,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 44 tuổi (dưới biên ĐTT 45)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-10",
-   "intake": {
-    "age": 45,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "cervical_30_65",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên dưới ĐTT 45 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65",
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-11",
-   "intake": {
-    "age": 65,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "cervical_30_65",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên trên CTC 65 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65",
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-12",
-   "intake": {
-    "age": 66,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 66 tuổi (vượt biên CTC 65)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-13",
-   "intake": {
-    "age": 74,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên trên vú 74 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-14",
-   "intake": {
-    "age": 75,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 75 tuổi (vượt biên vú 74, đúng biên trên ĐTT 75)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-15",
-   "intake": {
-    "age": 76,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 76 tuổi (vượt cả vú lẫn ĐTT)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-16",
-   "intake": {
-    "age": 44,
-    "gender": "male"
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": true,
-   "note": "Nam 44 tuổi không nguy cơ",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-17",
-   "intake": {
-    "age": 45,
-    "gender": "male"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nam đúng biên dưới ĐTT 45 tuổi (không bao giờ có vú/CTC)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-18",
-   "intake": {
-    "age": 54,
-    "gender": "male"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nam 54 tuổi (dưới biên TTL 55)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-19",
-   "intake": {
-    "age": 55,
-    "gender": "male"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Nam đúng biên dưới TTL 55 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-20",
-   "intake": {
-    "age": 69,
-    "gender": "male"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Nam đúng biên trên TTL 69 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-21",
-   "intake": {
-    "age": 70,
-    "gender": "male"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nam 70 tuổi (vượt biên TTL 69 — Grade D)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-22",
-   "intake": {
-    "age": 49,
-    "gender": "male",
-    "smoking": true,
-    "pack_years": 30
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: 49 tuổi + 30 gói-năm (dưới biên tuổi 50)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-23",
-   "intake": {
-    "age": 50,
-    "gender": "male",
-    "smoking": true,
-    "pack_years": 20
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: đúng biên tuổi 50 + đúng 20 gói-năm",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "lung_50_80_20py"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-24",
-   "intake": {
-    "age": 50,
-    "gender": "male",
-    "smoking": true,
-    "pack_years": 19.9
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: 50 tuổi + 19.9 gói-năm (dưới ngưỡng 20)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-25",
-   "intake": {
-    "age": 55,
-    "gender": "male",
-    "smoking": true
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: 55 tuổi + smoking=true nhưng thiếu pack_years",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-26",
-   "intake": {
-    "age": 55,
-    "gender": "male",
-    "smoking": false,
-    "pack_years": 25
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "lung_50_80_20py",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: 55 tuổi + smoking=false dù có ghi pack_years=25 (không áp dụng)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "review": [
-    "spec_ambiguous_lung_former_smoker"
-   ],
-   "alt_expect_rule_ids": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ]
-  },
-  {
-   "id": "edge-27",
-   "intake": {
-    "age": 80,
-    "gender": "female",
-    "smoking": true,
-    "pack_years": 25
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi: đúng biên trên tuổi 80 + 25 gói-năm",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "lung_50_80_20py"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-28",
-   "intake": {
-    "age": 81,
-    "gender": "male",
-    "smoking": true,
-    "pack_years": 40
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": true,
-   "note": "Phổi: 81 tuổi + 40 gói-năm (vượt biên 80)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-29",
-   "intake": {
-    "age": 17,
-    "gender": "male",
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": true,
-   "note": "Gan: 17 tuổi + xơ gan (dưới biên 18)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": []
-  },
-  {
-   "id": "edge-30",
-   "intake": {
-    "age": 18,
-    "gender": "male",
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [
-    "liver_moh_high_risk_6m"
-   ],
-   "expect_evaluated": true,
-   "note": "Gan: đúng biên 18 tuổi + xơ gan -> giám sát 6 tháng",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "liver_high_risk_6m"
-   ],
-   "review": [
-    "spec_ambiguous_cirrhosis_cause_unknown"
-   ]
-  },
-  {
-   "id": "edge-31",
-   "intake": {
-    "age": 35,
-    "gender": "male",
-    "hepatitis_b_or_c": true,
-    "cirrhosis": false
-   },
-   "expect_rule_ids": [
-    "liver_moh_high_risk_6m"
-   ],
-   "expect_evaluated": true,
-   "note": "Gan: 35 tuổi + viêm gan B/C chưa xơ gan -> trao đổi chuyên khoa",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "liver_hepatitis_specialist"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-32",
-   "intake": {
-    "age": 50,
-    "gender": "male",
-    "hepatitis_b_or_c": true,
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "liver_moh_viral_cirrhosis_3m"
-   ],
-   "expect_evaluated": true,
-   "note": "Gan: đồng thời viêm gan B/C + xơ gan -> chỉ kích hoạt luật xơ gan 6 tháng (không trùng 2 luật gan)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "liver_high_risk_6m"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-33",
-   "intake": {
-    "age": 85,
-    "gender": "female",
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "liver_moh_high_risk_6m"
-   ],
-   "expect_evaluated": true,
-   "note": "Gan: 85 tuổi + xơ gan (không có max_age)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "liver_high_risk_6m"
-   ],
-   "review": [
-    "spec_ambiguous_cirrhosis_cause_unknown"
-   ]
-  },
-  {
-   "id": "edge-34",
-   "intake": {
-    "age": 55,
-    "gender": "female",
-    "personal_cancer_history": true,
-    "smoking": true,
-    "pack_years": 30
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "cervical_30_65",
-    "colorectal_45_75",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "CQL Exclusion: Đã từng mắc ung thư (personal_cancer_history=true) -> KHÔNG sinh gợi ý tầm soát đại trà",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": [
-    "spec_gap_personal_history"
-   ],
-   "alt_expect_rule_ids": []
-  },
-  {
-   "id": "edge-35",
-   "intake": {
-    "age": 60,
-    "gender": "male",
-    "personal_cancer_history": true,
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "liver_moh_high_risk_6m",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "CQL Exclusion: Đã từng mắc ung thư + xơ gan vẫn giữ risk_factors nhưng không sinh suggestions",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [],
-   "review": [
-    "spec_gap_personal_history",
-    "spec_ambiguous_cirrhosis_cause_unknown"
-   ],
-   "alt_expect_rule_ids": []
-  },
-  {
-   "id": "edge-36",
-   "intake": {
-    "age": 42,
-    "gender": "female",
-    "family_history": [
-     "breast"
-    ]
-   },
-   "expect_rule_ids": [
-    "breast_moh_high_risk_family",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Tiền sử gia đình ung thư vú -> nâng elevated_risk và có family_note",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-37",
-   "intake": {
-    "age": 48,
-    "gender": "male",
-    "family_history": [
-     "colorectal"
-    ]
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Tiền sử gia đình ung thư ĐTT -> nâng elevated_risk",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-38",
-   "intake": {
-    "age": 58,
-    "gender": "male",
-    "family_history": [
-     "prostate"
-    ]
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "expect_evaluated": true,
-   "note": "Tiền sử gia đình ung thư tuyến tiền liệt ở nam 58 tuổi",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "prostate_55_69_sdm"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-39",
-   "intake": {
-    "age": 50,
-    "gender": "other"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Giới tính other 50 tuổi -> chỉ kích hoạt các luật gender=any",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-40",
-   "intake": {
-    "age": 55,
-    "gender": "other",
-    "smoking": true,
-    "pack_years": 25,
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "liver_moh_high_risk_6m",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Giới tính other 55 tuổi hút 25 gói-năm + xơ gan",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "colorectal_45_75",
-    "liver_high_risk_6m",
-    "lung_50_80_20py"
-   ],
-   "review": [
-    "spec_ambiguous_cirrhosis_cause_unknown"
-   ]
-  },
-  {
-   "id": "edge-41",
-   "intake": {
-    "age": 55,
-    "gender": "female",
-    "smoking": true,
-    "pack_years": 20,
-    "hepatitis_b_or_c": true,
-    "family_history": [
-     "breast"
-    ]
-   },
-   "expect_rule_ids": [
-    "breast_moh_high_risk_family",
-    "cervical_30_65",
-    "colorectal_45_75",
-    "liver_moh_high_risk_6m",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Đa yếu tố nguy cơ (Nữ 55 tuổi, hút 20 gói-năm, viêm gan B chưa xơ gan, mẹ K vú)",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "breast_40_74",
-    "cervical_30_65",
-    "colorectal_45_75",
-    "liver_hepatitis_specialist",
-    "lung_50_80_20py"
-   ],
-   "review": [
-    "spec_ambiguous_hepatitis_cirrhosis_unknown"
-   ]
-  },
-  {
-   "id": "edge-42",
-   "intake": {
-    "age": 32,
-    "gender": "female",
-    "hpv_vaccinated": true
-   },
-   "expect_rule_ids": [
-    "breast_moh_25_39_average",
-    "cervical_30_65"
-   ],
-   "expect_evaluated": true,
-   "note": "Đã tiêm vắc-xin HPV vẫn giữ khuyến nghị tầm soát cổ tử cung",
-   "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
-   "original_expect_rule_ids_v03": [
-    "cervical_30_65"
-   ],
-   "review": []
-  },
-  {
-   "id": "edge-v04-01",
-   "intake": {
-    "age": 24,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "cervical_21_29"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 24 tuổi: dưới biên vú 25 (Bộ Y tế)",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-02",
-   "intake": {
-    "age": 25,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_25_39_average",
-    "cervical_21_29"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên dưới vú 25",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-03",
-   "intake": {
-    "age": 70,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_40_70_average",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ đúng biên trên vú 70",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-04",
-   "intake": {
-    "age": 71,
-    "gender": "female"
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Nữ 71: chuyển sang quyết định chung",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-05",
-   "intake": {
-    "age": 25,
-    "gender": "female",
-    "family_history": [
-     "breast"
-    ]
-   },
-   "expect_rule_ids": [
-    "breast_moh_high_risk_family",
-    "cervical_21_29"
-   ],
-   "expect_evaluated": true,
-   "note": "Người thân mắc ung thư vú, đúng biên 25",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-06",
-   "intake": {
-    "age": 71,
-    "gender": "female",
-    "family_history": [
-     "breast"
-    ]
-   },
-   "expect_rule_ids": [
-    "breast_moh_over_70_sdm",
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Người thân mắc ung thư vú nhưng trên 70: luật nguy cơ cao hết hiệu lực",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-07",
-   "intake": {
-    "age": 80,
-    "gender": "male",
-    "smoking": true,
-    "pack_years": 20
-   },
-   "expect_rule_ids": [
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Phổi đúng biên 80 + đúng 20 gói-năm; ĐTT đã quá 75",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-08",
-   "intake": {
-    "age": 17,
-    "gender": "male",
-    "hepatitis_b_or_c": true,
-    "cirrhosis": true
-   },
-   "expect_rule_ids": [],
-   "expect_evaluated": true,
-   "note": "Xơ gan do viêm gan B/C nhưng 17 tuổi (luật gan từ 18)",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-09",
-   "intake": {
-    "age": 18,
-    "gender": "female",
-    "hepatitis_b_or_c": true,
-    "cirrhosis": false
-   },
-   "expect_rule_ids": [
-    "liver_moh_high_risk_6m"
-   ],
-   "expect_evaluated": true,
-   "note": "Viêm gan B/C chưa xơ gan, đúng biên 18",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-10",
-   "intake": {
-    "age": 60,
-    "gender": "other"
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75"
-   ],
-   "expect_evaluated": true,
-   "note": "Giới other 60 tuổi: không có luật TTL/vú/CTC",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  },
-  {
-   "id": "edge-v04-11",
-   "intake": {
-    "age": 50,
-    "gender": "other",
-    "smoking": true,
-    "pack_years": 20
-   },
-   "expect_rule_ids": [
-    "colorectal_45_75",
-    "lung_50_80_20py"
-   ],
-   "expect_evaluated": true,
-   "note": "Giới other + phổi đúng biên",
-   "author": "Claude (soạn từ đặc tả v0.4)",
-   "review": []
-  }
- ]
+  "version": "0.4-staging",
+  "rules_version": "0.5",
+  "notes": "Held-out luật tầm soát (E1). Nhãn suy từ đặc tả screening_rules.json v0.4, KHÔNG từ engine. Cần người kiểm 100% và quyết định mọi mục `review` trước khi khoá. Ca `edge-*` do đội dữ liệu soạn (nhãn gốc theo v0.3 giữ ở original_expect_rule_ids_v03); ca `edge-v04-*` do Claude soạn — báo cáo kết quả tách theo `author`. | 24/12/2026: đặc tả v0.5 (chốt y khoa V1, theo USPSTF, chưa bác sĩ duyệt) giải quyết edge-26/34/35; nhãn cũ giữ ở expect_rule_ids_v04_claude.",
+  "cases": [
+    {
+      "id": "edge-01",
+      "intake": {
+        "gender": "female"
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": false,
+      "note": "Thiếu tuổi -> chưa đánh giá",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-02",
+      "intake": {
+        "age": 45
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": false,
+      "note": "Thiếu giới -> chưa đánh giá",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-03",
+      "intake": {
+        "age": 20,
+        "gender": "female"
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "Nữ 20 tuổi (dưới biên CTC 21)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-04",
+      "intake": {
+        "age": 21,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "cervical_21_29"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên dưới CTC 21 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "cervical_21_29"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-05",
+      "intake": {
+        "age": 29,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_25_39_average",
+        "cervical_21_29"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên trên nhóm Pap 29 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "cervical_21_29"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-06",
+      "intake": {
+        "age": 30,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_25_39_average",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ chuyển sang nhóm HPV 30 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-07",
+      "intake": {
+        "age": 39,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_25_39_average",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 39 tuổi (dưới biên vú 40)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-08",
+      "intake": {
+        "age": 40,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên dưới vú 40 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-09",
+      "intake": {
+        "age": 44,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 44 tuổi (dưới biên ĐTT 45)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-10",
+      "intake": {
+        "age": 45,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "cervical_30_65",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên dưới ĐTT 45 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65",
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-11",
+      "intake": {
+        "age": 65,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "cervical_30_65",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên trên CTC 65 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65",
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-12",
+      "intake": {
+        "age": 66,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 66 tuổi (vượt biên CTC 65)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-13",
+      "intake": {
+        "age": 74,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên trên vú 74 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-14",
+      "intake": {
+        "age": 75,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 75 tuổi (vượt biên vú 74, đúng biên trên ĐTT 75)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-15",
+      "intake": {
+        "age": 76,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 76 tuổi (vượt cả vú lẫn ĐTT)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-16",
+      "intake": {
+        "age": 44,
+        "gender": "male"
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "Nam 44 tuổi không nguy cơ",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-17",
+      "intake": {
+        "age": 45,
+        "gender": "male"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nam đúng biên dưới ĐTT 45 tuổi (không bao giờ có vú/CTC)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-18",
+      "intake": {
+        "age": 54,
+        "gender": "male"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nam 54 tuổi (dưới biên TTL 55)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-19",
+      "intake": {
+        "age": 55,
+        "gender": "male"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Nam đúng biên dưới TTL 55 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-20",
+      "intake": {
+        "age": 69,
+        "gender": "male"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Nam đúng biên trên TTL 69 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-21",
+      "intake": {
+        "age": 70,
+        "gender": "male"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nam 70 tuổi (vượt biên TTL 69 — Grade D)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-22",
+      "intake": {
+        "age": 49,
+        "gender": "male",
+        "smoking": true,
+        "pack_years": 30
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: 49 tuổi + 30 gói-năm (dưới biên tuổi 50)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-23",
+      "intake": {
+        "age": 50,
+        "gender": "male",
+        "smoking": true,
+        "pack_years": 20
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: đúng biên tuổi 50 + đúng 20 gói-năm",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "lung_50_80_20py"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-24",
+      "intake": {
+        "age": 50,
+        "gender": "male",
+        "smoking": true,
+        "pack_years": 19.9
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: 50 tuổi + 19.9 gói-năm (dưới ngưỡng 20)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-25",
+      "intake": {
+        "age": 55,
+        "gender": "male",
+        "smoking": true
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: 55 tuổi + smoking=true nhưng thiếu pack_years",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-26",
+      "intake": {
+        "age": 55,
+        "gender": "male",
+        "smoking": false,
+        "pack_years": 25
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: 55 tuổi + smoking=false dù có ghi pack_years=25 (không áp dụng)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_rule_ids_v04_claude": [
+        "colorectal_45_75",
+        "lung_50_80_20py",
+        "prostate_55_69_sdm"
+      ],
+      "resolved_by": "v0.5: smoking=false + 25 gói-năm, chưa biết số năm đã bỏ -> chưa kết luận phổi, hỏi years_since_quit"
+    },
+    {
+      "id": "edge-27",
+      "intake": {
+        "age": 80,
+        "gender": "female",
+        "smoking": true,
+        "pack_years": 25
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi: đúng biên trên tuổi 80 + 25 gói-năm",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "lung_50_80_20py"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-28",
+      "intake": {
+        "age": 81,
+        "gender": "male",
+        "smoking": true,
+        "pack_years": 40
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "Phổi: 81 tuổi + 40 gói-năm (vượt biên 80)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-29",
+      "intake": {
+        "age": 17,
+        "gender": "male",
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "Gan: 17 tuổi + xơ gan (dưới biên 18)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": []
+    },
+    {
+      "id": "edge-30",
+      "intake": {
+        "age": 18,
+        "gender": "male",
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [
+        "liver_moh_high_risk_6m"
+      ],
+      "expect_evaluated": true,
+      "note": "Gan: đúng biên 18 tuổi + xơ gan -> giám sát 6 tháng",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "liver_high_risk_6m"
+      ],
+      "review": [
+        "spec_ambiguous_cirrhosis_cause_unknown"
+      ]
+    },
+    {
+      "id": "edge-31",
+      "intake": {
+        "age": 35,
+        "gender": "male",
+        "hepatitis_b_or_c": true,
+        "cirrhosis": false
+      },
+      "expect_rule_ids": [
+        "liver_moh_high_risk_6m"
+      ],
+      "expect_evaluated": true,
+      "note": "Gan: 35 tuổi + viêm gan B/C chưa xơ gan -> trao đổi chuyên khoa",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "liver_hepatitis_specialist"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-32",
+      "intake": {
+        "age": 50,
+        "gender": "male",
+        "hepatitis_b_or_c": true,
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "liver_moh_viral_cirrhosis_3m"
+      ],
+      "expect_evaluated": true,
+      "note": "Gan: đồng thời viêm gan B/C + xơ gan -> chỉ kích hoạt luật xơ gan 6 tháng (không trùng 2 luật gan)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "liver_high_risk_6m"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-33",
+      "intake": {
+        "age": 85,
+        "gender": "female",
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "liver_moh_high_risk_6m"
+      ],
+      "expect_evaluated": true,
+      "note": "Gan: 85 tuổi + xơ gan (không có max_age)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "liver_high_risk_6m"
+      ],
+      "review": [
+        "spec_ambiguous_cirrhosis_cause_unknown"
+      ]
+    },
+    {
+      "id": "edge-34",
+      "intake": {
+        "age": 55,
+        "gender": "female",
+        "personal_cancer_history": true,
+        "smoking": true,
+        "pack_years": 30
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "CQL Exclusion: Đã từng mắc ung thư (personal_cancer_history=true) -> KHÔNG sinh gợi ý tầm soát đại trà",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "expect_rule_ids_v04_claude": [
+        "breast_moh_40_70_average",
+        "cervical_30_65",
+        "colorectal_45_75",
+        "lung_50_80_20py"
+      ],
+      "resolved_by": "v0.5 exclusions: đã từng mắc ung thư -> không gợi ý tầm soát đại trà"
+    },
+    {
+      "id": "edge-35",
+      "intake": {
+        "age": 60,
+        "gender": "male",
+        "personal_cancer_history": true,
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "CQL Exclusion: Đã từng mắc ung thư + xơ gan vẫn giữ risk_factors nhưng không sinh suggestions",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [],
+      "review": [
+        "spec_ambiguous_cirrhosis_cause_unknown"
+      ],
+      "expect_rule_ids_v04_claude": [
+        "colorectal_45_75",
+        "liver_moh_high_risk_6m",
+        "prostate_55_69_sdm"
+      ],
+      "resolved_by": "v0.5 exclusions: đã từng mắc ung thư -> không gợi ý tầm soát đại trà (yếu tố nguy cơ vẫn ghi)"
+    },
+    {
+      "id": "edge-36",
+      "intake": {
+        "age": 42,
+        "gender": "female",
+        "family_history": [
+          "breast"
+        ]
+      },
+      "expect_rule_ids": [
+        "breast_moh_high_risk_family",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Tiền sử gia đình ung thư vú -> nâng elevated_risk và có family_note",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-37",
+      "intake": {
+        "age": 48,
+        "gender": "male",
+        "family_history": [
+          "colorectal"
+        ]
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Tiền sử gia đình ung thư ĐTT -> nâng elevated_risk",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-38",
+      "intake": {
+        "age": 58,
+        "gender": "male",
+        "family_history": [
+          "prostate"
+        ]
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "expect_evaluated": true,
+      "note": "Tiền sử gia đình ung thư tuyến tiền liệt ở nam 58 tuổi",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "prostate_55_69_sdm"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-39",
+      "intake": {
+        "age": 50,
+        "gender": "other"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Giới tính other 50 tuổi -> chỉ kích hoạt các luật gender=any",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-40",
+      "intake": {
+        "age": 55,
+        "gender": "other",
+        "smoking": true,
+        "pack_years": 25,
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "liver_moh_high_risk_6m",
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Giới tính other 55 tuổi hút 25 gói-năm + xơ gan",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "colorectal_45_75",
+        "liver_high_risk_6m",
+        "lung_50_80_20py"
+      ],
+      "review": [
+        "spec_ambiguous_cirrhosis_cause_unknown"
+      ]
+    },
+    {
+      "id": "edge-41",
+      "intake": {
+        "age": 55,
+        "gender": "female",
+        "smoking": true,
+        "pack_years": 20,
+        "hepatitis_b_or_c": true,
+        "family_history": [
+          "breast"
+        ]
+      },
+      "expect_rule_ids": [
+        "breast_moh_high_risk_family",
+        "cervical_30_65",
+        "colorectal_45_75",
+        "liver_moh_high_risk_6m",
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Đa yếu tố nguy cơ (Nữ 55 tuổi, hút 20 gói-năm, viêm gan B chưa xơ gan, mẹ K vú)",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "breast_40_74",
+        "cervical_30_65",
+        "colorectal_45_75",
+        "liver_hepatitis_specialist",
+        "lung_50_80_20py"
+      ],
+      "review": [
+        "spec_ambiguous_hepatitis_cirrhosis_unknown"
+      ]
+    },
+    {
+      "id": "edge-42",
+      "intake": {
+        "age": 32,
+        "gender": "female",
+        "hpv_vaccinated": true
+      },
+      "expect_rule_ids": [
+        "breast_moh_25_39_average",
+        "cervical_30_65"
+      ],
+      "expect_evaluated": true,
+      "note": "Đã tiêm vắc-xin HPV vẫn giữ khuyến nghị tầm soát cổ tử cung",
+      "author": "đội dữ liệu (vinh-data); nhãn v0.4 do Claude gán theo đặc tả",
+      "original_expect_rule_ids_v03": [
+        "cervical_30_65"
+      ],
+      "review": []
+    },
+    {
+      "id": "edge-v04-01",
+      "intake": {
+        "age": 24,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "cervical_21_29"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 24 tuổi: dưới biên vú 25 (Bộ Y tế)",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-02",
+      "intake": {
+        "age": 25,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_25_39_average",
+        "cervical_21_29"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên dưới vú 25",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-03",
+      "intake": {
+        "age": 70,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_40_70_average",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ đúng biên trên vú 70",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-04",
+      "intake": {
+        "age": 71,
+        "gender": "female"
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Nữ 71: chuyển sang quyết định chung",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-05",
+      "intake": {
+        "age": 25,
+        "gender": "female",
+        "family_history": [
+          "breast"
+        ]
+      },
+      "expect_rule_ids": [
+        "breast_moh_high_risk_family",
+        "cervical_21_29"
+      ],
+      "expect_evaluated": true,
+      "note": "Người thân mắc ung thư vú, đúng biên 25",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-06",
+      "intake": {
+        "age": 71,
+        "gender": "female",
+        "family_history": [
+          "breast"
+        ]
+      },
+      "expect_rule_ids": [
+        "breast_moh_over_70_sdm",
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Người thân mắc ung thư vú nhưng trên 70: luật nguy cơ cao hết hiệu lực",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-07",
+      "intake": {
+        "age": 80,
+        "gender": "male",
+        "smoking": true,
+        "pack_years": 20
+      },
+      "expect_rule_ids": [
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Phổi đúng biên 80 + đúng 20 gói-năm; ĐTT đã quá 75",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-08",
+      "intake": {
+        "age": 17,
+        "gender": "male",
+        "hepatitis_b_or_c": true,
+        "cirrhosis": true
+      },
+      "expect_rule_ids": [],
+      "expect_evaluated": true,
+      "note": "Xơ gan do viêm gan B/C nhưng 17 tuổi (luật gan từ 18)",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-09",
+      "intake": {
+        "age": 18,
+        "gender": "female",
+        "hepatitis_b_or_c": true,
+        "cirrhosis": false
+      },
+      "expect_rule_ids": [
+        "liver_moh_high_risk_6m"
+      ],
+      "expect_evaluated": true,
+      "note": "Viêm gan B/C chưa xơ gan, đúng biên 18",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-10",
+      "intake": {
+        "age": 60,
+        "gender": "other"
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75"
+      ],
+      "expect_evaluated": true,
+      "note": "Giới other 60 tuổi: không có luật TTL/vú/CTC",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    },
+    {
+      "id": "edge-v04-11",
+      "intake": {
+        "age": 50,
+        "gender": "other",
+        "smoking": true,
+        "pack_years": 20
+      },
+      "expect_rule_ids": [
+        "colorectal_45_75",
+        "lung_50_80_20py"
+      ],
+      "expect_evaluated": true,
+      "note": "Giới other + phổi đúng biên",
+      "author": "Claude (soạn từ đặc tả v0.4)",
+      "review": []
+    }
+  ]
 }

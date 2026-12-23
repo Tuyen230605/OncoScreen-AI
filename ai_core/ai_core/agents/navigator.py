@@ -81,7 +81,12 @@ logger = logging.getLogger(__name__)
 AGENT = "navigator"
 
 _GENDER_VI = {Gender.female: "nữ", Gender.male: "nam", Gender.other: "giới tính khác"}
-_MISSING_VI = {"age": "tuổi", "gender": "giới tính", "pack_years": "số gói-năm đã hút (số gói/ngày × số năm)"}
+_MISSING_VI = {
+    "age": "tuổi",
+    "gender": "giới tính",
+    "pack_years": "số gói-năm đã hút (số gói/ngày × số năm)",
+    "years_since_quit": "đã bỏ thuốc được bao nhiêu năm",
+}
 ABSTAIN_VI = (
     "Mình chưa đủ thông tin từ các hướng dẫn hiện có để trả lời chính xác câu hỏi này; "
     "bạn nên trao đổi trực tiếp với bác sĩ."
@@ -119,6 +124,7 @@ class _ExtractedIntake(BaseModel):
     gender: Gender | None = None
     smoking: bool | None = None
     pack_years: float | None = Field(default=None, ge=0)
+    years_since_quit: float | None = Field(default=None, ge=0, le=100)
     hepatitis_b_or_c: bool | None = None
 
 
@@ -139,6 +145,7 @@ _HIGH_RISK_TOPIC = re.compile(
 # Bằng chứng trong lời người dùng cho từng trường LLM trích xuất (LLM thật từng bịa "hút thuốc 25 gói-năm" cho câu hỏi
 # về chụp nhũ ảnh). So khớp giới trên văn bản có dấu: bỏ dấu thì "năm" → "nam".
 _SMOKING_EVIDENCE = re.compile(r"\b(hut thuoc|thuoc la|thuoc lao|xi ga|goi.?nam|bo thuoc|cai thuoc|hut)\b")
+_QUIT_EVIDENCE = re.compile(r"\b(bo|cai|ngung|dung)( hut)? thuoc\b")
 _HEPATITIS_EVIDENCE = re.compile(r"\b(viem gan|hbv|hcv)\b")
 _FEMALE_EVIDENCE = re.compile(r"(?<!\w)(nữ|phụ nữ|con gái|đàn bà|nu|phu nu)(?!\w)")
 _MALE_EVIDENCE = re.compile(r"(?<!\w)(nam|đàn ông|con trai|nam giới|dan ong)(?!\w)")
@@ -199,6 +206,11 @@ def ground_extraction(extracted: IntakeProfile, message: str) -> tuple[IntakePro
         _SMOKING_EVIDENCE.search(folded) and f"{pack_years:g}" in {n.replace(",", ".") for n in numbers}
     ):
         drop("pack_years")
+    quit_years = data.get("years_since_quit")
+    if quit_years is not None and not (
+        _QUIT_EVIDENCE.search(folded) and f"{quit_years:g}" in {n.replace(",", ".") for n in numbers}
+    ):
+        drop("years_since_quit")
     if data.get("hepatitis_b_or_c") is not None and not _HEPATITIS_EVIDENCE.search(folded):
         drop("hepatitis_b_or_c")
     return IntakeProfile.model_validate(data), dropped

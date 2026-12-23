@@ -77,17 +77,45 @@ def load_rules() -> tuple[Rule, ...]:
             )
         )
         source_for(r["doc_id"], r["section"])  # luật trỏ sai doc/section → KeyError ngay khi nạp
+        for req in r.get("requires", []):
+            _requirement_met(req, IntakeProfile())  # requirement lạ → ValueError ngay khi nạp
     return tuple(rules)
+
+
+QUIT_YEARS_LIMIT = 15  # USPSTF 2021: ngừng tầm soát khi đã bỏ thuốc 15 năm
+
+
+@lru_cache(maxsize=1)
+def load_exclusions() -> tuple[str, ...]:
+    """Trường IntakeProfile mà khi true thì KHÔNG gợi ý tầm soát đại trà (đặc tả `exclusions`)."""
+    raw = json.loads((DATA_DIR / "screening_rules.json").read_text(encoding="utf-8"))
+    fields = tuple(x["field"] for x in raw.get("exclusions", []) if x.get("effect") == "no_general_screening")
+    unknown = [f for f in fields if f not in IntakeProfile.model_fields]
+    if unknown:
+        raise KeyError(f"exclusion trỏ tới trường không có: {unknown}")
+    return fields
+
+
+def _smoked_within_15y(intake: IntakeProfile) -> bool | None:
+    if intake.years_since_quit is not None:
+        return intake.years_since_quit < QUIT_YEARS_LIMIT
+    if intake.smoking:
+        return True
+    if intake.smoking is False:
+        # Có số gói-năm nghĩa là đã từng hút: chưa biết bỏ bao lâu → chưa kết luận (hỏi thêm), không tự loại.
+        return None if (intake.pack_years or 0) > 0 else False
+    return None
 
 
 def _requirement_met(req: str, intake: IntakeProfile) -> bool | None:
     """True/False khi xác định được; None khi còn thiếu dữ liệu để kết luận."""
     if req == "pack_years>=20":
-        if intake.smoking is False:
-            return False
         if intake.pack_years is None:
-            return None if intake.smoking else False
+            ever_smoked = intake.smoking or intake.years_since_quit is not None
+            return None if ever_smoked else False
         return intake.pack_years >= 20
+    if req == "smoked_within_15y":
+        return _smoked_within_15y(intake)
     if req == "cirrhosis":
         return bool(intake.cirrhosis)
     if req == "hepatitis_without_cirrhosis":
@@ -128,15 +156,16 @@ def evaluate(intake: IntakeProfile) -> EligibilityResult:
     for cancer_type in intake.family_history:
         if cancer_type != CancerType.other:
             add_risk(cancer_type, RiskLevel.elevated, f"Có người thân mắc {LABEL_VI[cancer_type]}")
-    if intake.smoking and (intake.pack_years or 0) >= 20:
+    if (intake.pack_years or 0) >= 20 and _smoked_within_15y(intake):
         add_risk(CancerType.lung, RiskLevel.high, f"Hút thuốc {intake.pack_years:g} gói-năm")
     if intake.hepatitis_b_or_c:
         add_risk(CancerType.liver, RiskLevel.high, "Viêm gan B/C mạn tính")
     if intake.cirrhosis:
         add_risk(CancerType.liver, RiskLevel.high, "Xơ gan")
 
-    if intake.personal_cancer_history:
-        # Guideline tầm soát dành cho người chưa mắc bệnh; người đã từng mắc ung thư cần kế hoạch theo dõi chuyên khoa.
+    if any(getattr(intake, f) for f in load_exclusions()):
+        # Đặc tả `exclusions` (v0.5): guideline tầm soát dành cho người chưa mắc bệnh; người đã từng mắc ung thư cần
+        # kế hoạch theo dõi chuyên khoa. Yếu tố nguy cơ vẫn ghi nhận.
         result.risk_factors = list(risk.values())
         return result
 

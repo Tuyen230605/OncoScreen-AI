@@ -13,7 +13,7 @@ không đo độ an toàn hay hiệu quả lâm sàng.
 |---|---|---|
 | 28 tài liệu guideline (253 chunk) | **28/28 `review_status: draft`**: chưa bác sĩ nào rà soát | `grep review_status ai_core/data/guidelines/*.md` |
 | 7 bài giáo dục do AI soạn (`authored_by: ai_summary`) | Loader **bắt buộc** giữ `draft`; tiêu đề nguồn luôn kèm "bản tóm tắt tham khảo do AI biên soạn, chưa được bác sĩ thẩm định" | `ai_core/ai_core/rag/corpus.py:24-33,100-101` |
-| Luật tầm soát `screening_rules.json` v0.4 (11 luật) | Nhóm tự chuyển từ văn bản Bộ Y tế (vú, gan) và USPSTF (4 loại còn lại); chưa bác sĩ duyệt | `08_KNOWLEDGE_DATA.md` §1 |
+| Luật tầm soát `screening_rules.json` v0.5 (11 luật + 1 loại trừ) | Nhóm tự chuyển từ văn bản Bộ Y tế (vú, gan) và USPSTF (4 loại còn lại); chưa bác sĩ duyệt | `08_KNOWLEDGE_DATA.md` §1 |
 | Red-flag `red_flags.json` (7 nhóm, 44 mẫu) | Nhóm tự soạn, tham khảo bộ của đội dữ liệu; chưa bác sĩ duyệt | `08_KNOWLEDGE_DATA.md` §1 |
 | Bộ ca đánh giá (golden set, red-team, hallucination, truy xuất) | Nhãn do nhóm hoặc đội dữ liệu gán, **không phải bác sĩ** | `05_AGENT_RELIABILITY.md` §7 |
 

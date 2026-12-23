@@ -108,3 +108,63 @@ def test_rule_source_follows_corpus_after_reload(tmp_path, monkeypatch):
     finally:
         monkeypatch.undo()
         corpus.load_docs.cache_clear()
+
+
+# ------------------------------------------------------------- V1: đặc tả v0.5 (USPSTF, chưa bác sĩ duyệt)
+def _lung(**kw) -> bool:
+    intake = IntakeProfile(age=60, gender=Gender.male, pack_years=30, **kw)
+    return "lung" in _types(intake)
+
+
+def test_former_smoker_quit_under_15_years_is_eligible():
+    assert _lung(smoking=False, years_since_quit=5)
+    assert _lung(smoking=True, years_since_quit=14.5)
+
+
+def test_quit_15_years_or_more_is_not_eligible():
+    assert not _lung(smoking=False, years_since_quit=15)
+    assert not _lung(smoking=True, years_since_quit=20)  # số năm đã bỏ ưu tiên hơn cờ smoking
+
+
+def test_unknown_quit_time_asks_instead_of_excluding():
+    from ai_core.tools.intake import missing_info
+
+    intake = IntakeProfile(age=60, gender=Gender.male, smoking=False, pack_years=30)
+    assert "lung" not in _types(intake)
+    assert "years_since_quit" in missing_info(intake)
+    assert "years_since_quit" not in missing_info(IntakeProfile(age=60, gender=Gender.male, smoking=False))
+
+
+def test_never_smoker_still_not_eligible():
+    assert "lung" not in _types(IntakeProfile(age=60, gender=Gender.male, smoking=False))
+
+
+def test_personal_cancer_history_exclusion_comes_from_spec():
+    from ai_core.tools.eligibility import load_exclusions
+
+    assert load_exclusions() == ("personal_cancer_history",)
+    result = evaluate(IntakeProfile(age=60, gender=Gender.male, personal_cancer_history=True, cirrhosis=True))
+    assert result.evaluated and result.suggestions == []
+    assert [r.cancer_type for r in result.risk_factors] == [CancerType.liver]
+
+
+def test_spec_documents_requirements_and_draft_status():
+    import json
+
+    from ai_core.config import DATA_DIR
+
+    spec = json.loads((DATA_DIR / "screening_rules.json").read_text(encoding="utf-8"))
+    assert spec["review_status"] == "draft"
+    used = {req for rule in spec["rules"] for req in rule.get("requires", [])}
+    assert {"pack_years>=20", "smoked_within_15y"} <= set(spec["requirements"])
+    assert "smoked_within_15y" in used
+
+
+def test_text_extraction_reads_years_since_quit():
+    from ai_core.tools.intake import from_text
+
+    intake = from_text(IntakeProfile(), "Tôi nam 60 tuổi, hút 30 gói-năm, đã bỏ thuốc lá được 8 năm")
+    assert intake.years_since_quit == 8 and intake.smoking is True
+    assert "lung" in _types(intake)
+    old = from_text(IntakeProfile(), "Tôi nam 60 tuổi, hút 30 gói-năm, cai thuốc 15 năm rồi")
+    assert old.smoking is False and old.years_since_quit == 15 and "lung" not in _types(old)

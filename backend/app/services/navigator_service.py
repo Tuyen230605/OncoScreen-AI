@@ -147,6 +147,7 @@ def link(db: Session, c: Consultation, user: User) -> None:
             for k, v in {
                 "smoking": intake.smoking,
                 "pack_years": intake.pack_years,
+                "years_since_quit": intake.years_since_quit,
                 "hepatitis_b_or_c": intake.hepatitis_b_or_c,
                 "cirrhosis": intake.cirrhosis,
             }.items()

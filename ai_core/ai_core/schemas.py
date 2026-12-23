@@ -97,6 +97,9 @@ class IntakeProfile(BaseModel):
     personal_cancer_history: bool | None = None
     smoking: bool | None = None
     pack_years: float | None = Field(default=None, ge=0)
+    years_since_quit: float | None = Field(
+        default=None, ge=0, le=100, description="số năm đã bỏ thuốc (null = còn hút hoặc chưa biết); USPSTF: < 15"
+    )
     hepatitis_b_or_c: bool | None = None
     cirrhosis: bool | None = None
     hpv_vaccinated: bool | None = None

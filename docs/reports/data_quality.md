@@ -1,7 +1,7 @@
 # Báo cáo chất lượng dữ liệu (kho guideline)
 
 > Sinh tự động bởi `python ai_core/scripts/data_quality_report.py` (D1). Không sửa tay.
-> Ngày sinh: 2026-12-23 · corpus_version=4b505d767f
+> Ngày sinh: 2026-12-24 · corpus_version=4b505d767f
 
 **Tóm tắt:** 28 tài liệu, 253 chunk; 0 lỗi, 69 cảnh báo, 3 ghi chú.
 
@@ -47,7 +47,7 @@ Ngưỡng: quá 5 năm kể từ `publication_date` thì gắn cờ (frontmatter
 | `liver_nci_2025_pdq` | 3.0 |
 | `lung_nci_2025_pdq` | 3.0 |
 | `prostate_nci_2025_pdq` | 3.0 |
-| `breast_uspstf_2024` | 2.6 |
+| `breast_uspstf_2024` | 2.7 |
 | `breast_nccn_2025_high_risk` | 1.6 |
 | `colorectal_nccn_2025_high_risk` | 1.6 |
 | `liver_nccn_2025_surveillance` | 1.6 |

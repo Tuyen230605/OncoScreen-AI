@@ -6,7 +6,7 @@ prompt, luật, pattern hay tham số truy xuất. Khi đã duyệt xong: chuy�
 
 | File | Sinh bởi | Số ca | Trạng thái |
 |---|---|---|---|
-| `heldout_eligibility_v04.json` | `scripts/relabel_eligibility_v04.py` | 53 (42 ca của đội dữ liệu gán lại nhãn theo v0.4 + 11 ca biên mới do Claude soạn) | Chờ người kiểm 100% nhãn và quyết định 7 ca có `review` |
+| `heldout_eligibility_v04.json` | `scripts/relabel_eligibility_v04.py` | 53 (42 ca của đội dữ liệu gán lại nhãn theo v0.4 + 11 ca biên mới do Claude soạn) | Chờ người kiểm 100% nhãn; 24/12: đặc tả v0.5 giải quyết edge-26/34/35, còn 4 ca `review` (xơ gan không rõ nguyên nhân) |
 | `heldout_retrieval_vinh.json` | `scripts/convert_vinh_retrieval.py` | 105 (từ `vinh-data/evaluation/retrieval_eval.jsonl`) | Chỉ đổi khung. Chờ đội dữ liệu gán `intent` và xử lý 31 ca có cờ khác |
 
 ## Mức độ độc lập (ghi vào báo cáo)
