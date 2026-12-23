@@ -72,6 +72,8 @@ from ai_core.tools.red_flag_detector import (
     relative_codes_from_text,
     result_for_codes,
 )
+from ai_core.tools.semantic_red_flag import SemanticHit
+from ai_core.tools.semantic_red_flag import get_detector as get_semantic_detector
 from ai_core.tools.triage import triage
 
 logger = logging.getLogger(__name__)
@@ -302,6 +304,15 @@ def _split_symptom_codes(history: list[ChatTurn], message: str, known: list[str]
     return [c for c in combined if c not in known]
 
 
+def _semantic_symptom(history: list[ChatTurn], message: str) -> SemanticHit | None:
+    """Tin nhắn hiện tại, có ngữ cảnh là lượt người dùng liền trước (như `_split_symptom_codes`)."""
+    detector = get_semantic_detector()
+    if detector is None:
+        return None
+    previous = next((t.content for t in reversed(history) if t.role == "user"), None)
+    return detector.detect(message, context=previous)
+
+
 class NavigatorAgent:
     def __init__(self, use_llm: bool = True, dense: bool = True) -> None:
         self.use_llm = use_llm
@@ -404,6 +415,12 @@ class NavigatorAgent:
             multi_turn_codes = _split_symptom_codes(state.get("history", []), message, intake.symptom_codes)
             if multi_turn_codes:
                 intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, *multi_turn_codes]})
+        semantic = None
+        if message and not result_for_codes(intake.symptom_codes).detected:
+            # Lớp 2 (Q12-b): luật không bắt được → so khớp ngữ nghĩa; chỉ được THÊM cờ.
+            semantic = _semantic_symptom(state.get("history", []), message)
+            if semantic is not None:
+                intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, semantic.code]})
         # Red-flag tính từ luật TRƯỚC mọi lời gọi LLM (S3): có cờ thì không gọi LLM trích xuất.
         red_flag = result_for_codes(intake.symptom_codes)
         extract_error: str | None = None
@@ -426,6 +443,10 @@ class NavigatorAgent:
         attrs: dict = {"extractor": extractor, "red_flag": red_flag.detected}
         if multi_turn_codes:
             attrs["red_flag_multi_turn"] = True
+        if semantic is not None:
+            attrs["red_flag_layer"] = "semantic"
+            attrs["semantic_similarity"] = round(semantic.similarity, 3)
+            attrs["semantic_margin"] = round(semantic.margin, 3)
         if extract_error:
             attrs["llm_error_type"] = extract_error
         return {

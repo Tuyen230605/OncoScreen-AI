@@ -51,6 +51,7 @@ def test_snapshot_has_all_fields():
     versions.versions.cache_clear()
     snap = versions.versions()
     assert set(snap) == {
-        "prompt_version", "rules_version", "red_flags_version", "corpus_version", "index_version", "index_stale"
+        "prompt_version", "rules_version", "red_flags_version", "red_flag_semantic_version",
+        "corpus_version", "index_version", "index_stale",
     }
     assert snap["rules_version"].startswith("0.4+")

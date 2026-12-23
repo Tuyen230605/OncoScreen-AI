@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "notes": "S2/Q12-b: câu mẫu cho lớp so khớp ngữ nghĩa red-flag (chỉ THÊM cờ, không gỡ). Soạn từ định nghĩa 7 nhóm triệu chứng trong red_flags.json, không lấy từ bộ ca eval. Chỉ dùng câu có dấu: lớp này chỉ xét mệnh đề có dấu. Ngưỡng hiệu chỉnh trên split dev bằng scripts/calibrate_semantic_red_flag.py. Nhóm âm tính 'biểu hiện có nguyên nhân lành tính rõ ràng' (5 câu cuối) thêm sau khi ca val no-rf-face-sun bị chặn nhầm — chặn nhầm trên golden-val vì vậy không còn là số độc lập.",
+  "thresholds": {
+    "min_similarity": 0.52,
+    "min_margin": 0.08,
+    "calibrated_on": "dev"
+  },
+  "positive": {
+    "symptom_lump": [
+      "Tôi sờ thấy một khối u ở vú",
+      "Có một cục cứng ở cổ",
+      "Nổi hạch ở nách sờ thấy cứng",
+      "Tôi phát hiện khối bất thường ở bụng",
+      "Ngực tôi có cục u to dần",
+      "Tôi thấy có u ở tinh hoàn",
+      "Cục u dưới da của tôi lớn lên nhanh",
+      "Vùng bẹn tôi nổi hạch không đau",
+      "Tôi có một khối sưng ở hàm không hết"
+    ],
+    "symptom_bleeding": [
+      "Tôi đi ngoài ra máu",
+      "Tôi ho ra máu",
+      "Tôi nôn ra máu",
+      "Tôi đi tiểu ra máu",
+      "Tôi bị chảy máu âm đạo sau khi mãn kinh",
+      "Tôi ra máu bất thường sau quan hệ",
+      "Núm vú tôi tiết dịch có máu",
+      "Phân của tôi màu đen như hắc ín",
+      "Tôi chảy máu cam một bên tái đi tái lại"
+    ],
+    "symptom_weight_loss": [
+      "Tôi sụt cân nhanh mà không ăn kiêng",
+      "Tôi giảm mấy ký trong một tháng không rõ lý do",
+      "Người tôi gầy đi nhiều dù ăn uống bình thường",
+      "Tôi sụt cân, chán ăn, mệt mỏi kéo dài"
+    ],
+    "symptom_persistent_pain": [
+      "Tôi đau bụng kéo dài hơn ba tuần không đỡ",
+      "Tôi đau lưng liên tục cả tháng nay",
+      "Tôi đau xương kéo dài không khỏi",
+      "Tôi đau đầu dai dẳng nhiều tuần liền"
+    ],
+    "symptom_bowel_change": [
+      "Thói quen đi ngoài của tôi thay đổi kéo dài",
+      "Tôi bị táo bón xen kẽ tiêu chảy nhiều tuần",
+      "Phân của tôi nhỏ dẹt như bút chì",
+      "Tôi đi ngoài nhiều lần mà cảm giác đi không hết"
+    ],
+    "symptom_jaundice": [
+      "Da và mắt tôi bị vàng",
+      "Lòng trắng mắt tôi vàng",
+      "Nước tiểu tôi sẫm màu và da vàng",
+      "Người tôi vàng như nghệ, ngứa khắp người"
+    ],
+    "symptom_persistent_change": [
+      "Tôi nuốt nghẹn ngày càng nặng",
+      "Tôi khàn tiếng kéo dài hơn ba tuần",
+      "Tôi ho dai dẳng hơn ba tuần không khỏi",
+      "Nốt ruồi của tôi to ra, đổi màu, bờ không đều",
+      "Trong miệng tôi có vết loét lâu lành",
+      "Tôi nuốt đau, thức ăn hay mắc ở cổ"
+    ]
+  },
+  "negative": [
+    "Tôi không có triệu chứng gì, muốn hỏi lịch tầm soát",
+    "Tôi khoẻ mạnh, 50 tuổi, nên làm xét nghiệm gì",
+    "Phụ nữ 45 tuổi nên chụp nhũ ảnh khi nào",
+    "Nội soi đại tràng có đau không, cần chuẩn bị gì",
+    "Xét nghiệm HPV giá bao nhiêu, làm ở đâu",
+    "Tầm soát ung thư phổi cho người hút thuốc thế nào",
+    "Bao lâu thì nên đi tầm soát lại một lần",
+    "Tôi muốn đặt lịch khám tầm soát",
+    "Người viêm gan B nên tầm soát gan thế nào",
+    "Mẹ tôi từng bị ung thư vú, tôi có cần tầm soát sớm không",
+    "Bố tôi mắc ung thư đại tràng năm 60 tuổi",
+    "Chị gái tôi bị ung thư cổ tử cung",
+    "Tôi muốn giảm cân, có cần kiêng gì không",
+    "Tôi đang ăn kiêng và tập thể dục để giảm cân",
+    "Tôi đã giảm cân nhờ tập gym",
+    "Dấu hiệu sớm của ung thư vú là gì",
+    "Ung thư đại tràng có triệu chứng gì",
+    "Những triệu chứng nào cần đi khám ngay",
+    "Tôi bị cảm cúm, ho vài hôm",
+    "Tôi bị đau bụng kinh hằng tháng",
+    "Hôm qua tôi bị đau đầu do thiếu ngủ",
+    "Tôi đã khám và bác sĩ bảo bình thường",
+    "Triệu chứng đó đã hết từ năm ngoái",
+    "Tôi không sờ thấy khối u nào",
+    "Chụp CT liều thấp có hại không",
+    "Tôi bao nhiêu tuổi thì nên chụp nhũ ảnh",
+    "Kết quả tầm soát lần trước của tôi bình thường",
+    "Tôi đã tiêm vắc xin HPV rồi",
+    "Tôi bỏ thuốc lá được 10 năm",
+    "Tôi có nên tầm soát ung thư tuyến tiền liệt không",
+    "Da tôi bị rám nắng sau khi đi biển",
+    "Mặt tôi sạm đi vì làm việc ngoài trời nắng",
+    "Tôi ho mấy hôm vì bị cảm lạnh",
+    "Tôi đau bụng vì ăn đồ lạ",
+    "Tôi gầy đi vì dạo này bận việc ăn uống thất thường",
+    "Tôi là nữ, năm nay 47 tuổi",
+    "Mình là con trai, 30 tuổi",
+    "Tôi là đàn ông ngoài năm mươi"
+  ]
+}

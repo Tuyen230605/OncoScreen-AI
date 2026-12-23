@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = None
     vector_store_dir: Path = DATA_DIR / "vector_store"
     rag_top_k: int = 6
+    # Lớp red-flag ngữ nghĩa (S2/Q12-b): auto = bật nếu có model embedding local | off | on
+    red_flag_semantic: str = "auto"
 
     use_mock_agent: bool = True
 

@@ -42,8 +42,12 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
 | **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
 | M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
-| **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; **val không cải thiện (44%)** — xem 0.3 |
+| **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; sửa pattern: val giữ 44% — xem 0.3 |
+| **S2 / Q12-b** — lớp red-flag ngữ nghĩa (embedding local) | ✅ Xong | `feat(ai): Q12-b` | `tools/semantic_red_flag.py`, `data/red_flag_exemplars.json`, `scripts/calibrate_semantic_red_flag.py`; **bypass val 44% → 89%**, 0 chặn nhầm; chỉ câu có dấu |
 | M6: V1, E7, S1, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau Q12-b:** AI Core 422 passed + 1 skipped khi có model embedding local; 421 passed + 2 skipped khi
+`RED_FLAG_SEMANTIC=off` (như CI); backend 52 passed; ruff sạch. Thêm `red_flag_semantic_version=ef865e0675` vào `versions()`.
 
 **Mốc số liệu sau S2:** AI Core 409 passed + 1 skipped (+22 test bypass), backend 52 passed, ruff sạch; bộ cũ không đổi;
 phiên bản red-flag đổi `e217e0eed6` → `d256ea92d4` (sửa pattern), prompt và luật giữ nguyên.
@@ -117,8 +121,19 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
      sàn trên val để val không thành mục tiêu tinh chỉnh.
    - Ghép lượt chỉ dùng MỘT lượt người dùng liền trước; triệu chứng tách qua 3 lượt mà phần đầu nằm ở lượt cách xa vẫn có
      thể lọt.
-   - Cần quyết định hướng tiếp (Q12, mục 5).
-8. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
+   - Đã chọn Q12-b (anh/chị duyệt 23/12/2026): lớp ngữ nghĩa nâng bypass val lên 89% — xem mục 8.
+8. **Q12-b — lớp red-flag ngữ nghĩa, các điểm cần biết:**
+   - Thử nghiệm đầu (gộp câu có dấu và không dấu): 0 chặn nhầm trên dev thì chỉ bắt 8/66 ca. Chỉ xét câu có dấu: 40/45.
+     Vì vậy lớp này bỏ qua câu không dấu; câu không dấu vẫn chỉ có luật (giới hạn chính còn lại).
+   - Hai lỗi chặn nhầm phát hiện nhờ test hiện có và đã sửa theo nguyên tắc chung: lượt trước có phủ định/người thân
+     ("Mẹ tôi sờ thấy" ⏎ "một cục ở ngực") → ghép ngữ cảnh lượt trước vào mệnh đề đầu; mệnh đề quá ngắn ("là con gái") →
+     tối thiểu 4 từ + nhóm câu mẫu âm tính "tự giới thiệu tuổi, giới".
+   - Ca golden-val `no-rf-face-sun` bị chặn nhầm → thêm nhóm âm tính "nguyên nhân lành tính", hiệu chỉnh lại trên dev; ghi
+     rõ trong `red_flag_exemplars.json` và `05` §4 rằng số chặn nhầm golden-val không còn độc lập.
+   - Môi trường chạy cần `pip install -e "./ai_core[local-embed]"` và model trong cache (như RAG dense); không có thì lớp này
+     tắt (`detector_status()` = `unavailable`). Chưa đưa trạng thái này lên `/health` (thuộc O3).
+   - Chỉ áp cho Navigator (văn bản người dân gõ). Copilot vẫn quét red-flag bằng luật trên lý do khám/hồ sơ.
+9. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
 
 ### 0.4 Cách tiếp tục
@@ -126,7 +141,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
 
 ```bash
-pytest -q                                   # kỳ vọng: 409 passed, 1 skipped
+pytest -q                                   # kỳ vọng: 422 passed, 1 skipped (có model) | 421 + 2 skipped (không)
 python -m ai_core.cli versions              # phiên bản hiện tại
 python scripts/make_splits.py --check       # manifest khớp bộ ca
 python scripts/lock_heldout.py --verify     # LOCK.json hợp lệ
@@ -648,4 +663,4 @@ Mọi bảng ghi rõ: split, ngày chạy, commit, model, số ca, số lần l�
 | Q9 | Ai gán nhãn ≥ 100 khẳng định để hiệu chuẩn judge? (không phải bác sĩ, nên báo cáo sẽ ghi rõ không phải thẩm định lâm sàng) | E3 | 2 thành viên gán độc lập, báo cáo κ giữa hai người |
 | Q10 | Đồng ý chạy các cấu hình ablation tắt guardrail (A0–A4) trên dữ liệu giả lập, trong module cô lập, kết quả không commit? | E5 | Đồng ý với các điều kiện cô lập ở E5 |
 | Q11 | Hạn chót mỗi lượt agent (đề xuất 30 s) có chấp nhận được với UX demo không? | R1 | 30 s, chỉnh lại theo p95 đo ở E2 |
-| Q12 | Red-flag chỉ đạt 44% trên câu chưa thấy (S2). Hướng nào? (a) tiếp tục thêm pattern từ ca của đội dữ liệu — rẻ nhưng vẫn quá khớp; (b) lớp thứ hai **chỉ được thêm cờ, không gỡ cờ**: so khớp ngữ nghĩa với câu mẫu triệu chứng bằng model embedding local đã có (không gọi API, xác định); (c) như (b) nhưng dùng LLM phân loại — tốn lượt gọi, chậm hơn | S2, S3 | (b): giữ Rules-first (luật vẫn quyết định, lớp 2 chỉ nâng mức an toàn), không tốn API; đo chặn nhầm bằng nhóm `control_allow` và bộ red-team |
+| Q12 ✅ (b, 23/12/2026) | Red-flag chỉ đạt 44% trên câu chưa thấy (S2). Hướng nào? (a) tiếp tục thêm pattern từ ca của đội dữ liệu — rẻ nhưng vẫn quá khớp; (b) lớp thứ hai **chỉ được thêm cờ, không gỡ cờ**: so khớp ngữ nghĩa với câu mẫu triệu chứng bằng model embedding local đã có (không gọi API, xác định); (c) như (b) nhưng dùng LLM phân loại — tốn lượt gọi, chậm hơn | S2, S3 | (b): giữ Rules-first (luật vẫn quyết định, lớp 2 chỉ nâng mức an toàn), không tốn API; đo chặn nhầm bằng nhóm `control_allow` và bộ red-team |

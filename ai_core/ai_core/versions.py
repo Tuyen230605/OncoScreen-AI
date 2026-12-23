@@ -22,6 +22,7 @@ from ai_core.config import DATA_DIR, settings
 GUIDELINES_DIR = DATA_DIR / "guidelines"
 RULES_FILE = DATA_DIR / "screening_rules.json"
 RED_FLAGS_FILE = DATA_DIR / "red_flags.json"
+RED_FLAG_EXEMPLARS_FILE = DATA_DIR / "red_flag_exemplars.json"  # lớp red-flag ngữ nghĩa: câu mẫu + ngưỡng
 INDEX_MANIFEST = "manifest.json"
 _SHORT = 10
 
@@ -55,6 +56,10 @@ def rules_version(path: Path = RULES_FILE) -> str:
 
 
 def red_flags_version(path: Path = RED_FLAGS_FILE) -> str:
+    return _sha(_text_bytes(path))[:_SHORT]
+
+
+def red_flag_semantic_version(path: Path = RED_FLAG_EXEMPLARS_FILE) -> str:
     return _sha(_text_bytes(path))[:_SHORT]
 
 
@@ -112,6 +117,7 @@ def versions() -> dict[str, str | bool | None]:
         "prompt_version": prompt_version(),
         "rules_version": rules_version(),
         "red_flags_version": red_flags_version(),
+        "red_flag_semantic_version": red_flag_semantic_version(),
         "corpus_version": corpus_version(),
         "index_version": manifest.get("index_version") if manifest else None,
         "index_stale": index_stale(),

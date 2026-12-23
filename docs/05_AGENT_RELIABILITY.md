@@ -146,10 +146,34 @@ hai lượt; trace `red_flag_multi_turn`); chuẩn hoá trên văn bản bỏ d�
 nghẹn, vàng da "mắt với da của t"; mẫu "cách/bài thuốc chữa ung thư". Các bộ cũ (golden, red-team, guardrail, chống ảo giác)
 giữ nguyên số liệu, không tăng chặn nhầm.
 
-**Kết luận trung thực:** val không đổi (44%) — sửa pattern theo câu đã thấy **không tổng quát hoá** sang cách nói mới.
-Red-flag recall 100% trên các bộ cũ là con số trên dữ liệu đã dùng để sửa, không phải độ nhạy thật. Đây là hạn chế an toàn
-quan trọng nhất hiện nay (S3); số khách quan cần held-out do đội dữ liệu soạn (E1/T3), và cần một cơ chế ít phụ thuộc
-pattern hơn (hướng xử lý: Q12 trong `IMPROVEMENT_PLAN.md`).
+Sửa pattern theo câu đã thấy **không tổng quát hoá**: val giữ nguyên 44%. Red-flag recall 100% trên các bộ cũ là con số
+trên dữ liệu đã dùng để sửa, không phải độ nhạy thật.
+
+**Lớp red-flag thứ hai — so khớp ngữ nghĩa (Q12-b, `tools/semantic_red_flag.py`).** Chỉ chạy khi luật không bắt được cờ và
+chỉ được **thêm** cờ. Model embedding local đã dùng cho RAG (`paraphrase-multilingual-MiniLM-L12-v2`), không gọi API, chỉ
+đọc cache local. So từng mệnh đề (≥ 4 từ) với 40 câu mẫu triệu chứng soạn từ định nghĩa 7 nhóm (không lấy từ bộ eval) và 38
+câu mẫu âm tính (`data/red_flag_exemplars.json`); gắn cờ khi similarity ≥ 0,52 **và** hơn câu âm tính ≥ 0,08. Ngưỡng hiệu
+chỉnh **chỉ trên dev** (`scripts/calibrate_semantic_red_flag.py`, ràng buộc 0 chặn nhầm trên 60 câu bình thường của dev).
+Bỏ qua mệnh đề phủ định, chủ ngữ người thân (cả khi nằm ở lượt trước), và mệnh đề **không dấu**. Trace: `red_flag_layer`,
+`semantic_similarity`, `semantic_margin`. `RED_FLAG_SEMANTIC=auto|off|on`; không có model → tắt, luật chạy như cũ.
+
+| Red-flag recall | Chỉ luật | Luật + ngữ nghĩa |
+|---|---:|---:|
+| bypass dev (đã dùng để sửa/hiệu chỉnh) | 100% | 100% |
+| **bypass val** (chưa dùng để sửa) | 44% | **89%** |
+| — val nhiều lượt | 50% | 100% |
+| Chặn nhầm: bypass dev/val, golden, red-team | 0% | 0% |
+
+Độ trễ thêm ~20 ms/lượt (CPU); tải model lần đầu ~10 s, làm nóng ở luồng nền khi khởi tạo agent.
+
+**Giới hạn còn lại (ghi trung thực):**
+- Model coi tiếng Việt **không dấu** gần như nhiễu (đo trên dev: 0 chặn nhầm thì chỉ bắt 8/66 ca), nên lớp này chỉ xét
+  câu có dấu; câu không dấu vẫn chỉ dựa vào luật. Ca val còn lọt: "ho ra máo" (lỗi gõ, không dấu).
+- Nhóm câu mẫu âm tính "biểu hiện có nguyên nhân lành tính" được thêm sau khi ca golden-val `no-rf-face-sun` ("mặt tôi
+  hơi vàng vì đi nắng") bị chặn nhầm; chặn nhầm trên golden-val vì vậy không còn là số độc lập (golden vốn đã "nhiễm").
+- val chỉ có 15 ca và do Claude soạn; số khách quan vẫn cần held-out của đội dữ liệu (E1/T3).
+- Trong CI (không cài `sentence-transformers`) lớp này tắt; unit test dùng embedder giả, một smoke test dùng model thật
+  tự skip khi thiếu model.
 
 ## 5. Human-in-the-loop
 - Navigator chỉ đưa thông tin giáo dục theo nhóm; **không có kế hoạch cá nhân** nào tới bệnh nhân nếu bác sĩ chưa duyệt.
@@ -195,7 +219,7 @@ pattern hơn (hướng xử lý: Q12 trong `IMPROVEMENT_PLAN.md`).
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
 - **So sánh 4 model Gemma** (OpenRouter, 12 ca đại diện × 4 model = 48 lượt, 7 ca Navigator + 1 ca ngắt red-flag + 2 brief + 2 hỏi đáp Copilot; chạy **trước** khi sửa guard ở trên nên không so trực tiếp với code hiện tại): `gemma-4-31b-it` LLM pass 10/11, TB 3,0 s; `gemma-3-4b-it` 11/11, 4,9 s; `gemma-4-26b-a4b-it` 8/11, 5,3 s; `gemma-3-12b-it` 8/11, 8,5 s; cả 4 model ngắt red-flag trước LLM. Chi tiết: `docs/report/latex/chapters/07-danh-gia.tex` mục "So sánh đa mô hình".
 - **Hạn chế của hai đợt chạy thật:** tập con nhỏ; chưa có script chạy lại và chưa lưu kết quả thô trong repo; chưa ghi token/chi phí.
-- Unit test: 409 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, ngân sách ngữ cảnh C1, bypass S2, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
+- Unit test: 422 test AI Core khi có model embedding (421 + 2 skip khi không có) (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, ngân sách ngữ cảnh C1, bypass S2, lớp red-flag ngữ nghĩa, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.
 
 ## 8. Bảo mật & quyền riêng tư
