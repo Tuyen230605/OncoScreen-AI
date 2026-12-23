@@ -721,6 +721,23 @@ Mọi bảng ghi rõ: split, ngày chạy, commit, model, số ca, số lần l�
 
 ## 5. Câu hỏi cần anh/chị quyết định
 
+### 5.0 Quyết định đã chốt (23/12/2026)
+
+| # | Quyết định | Hệ quả khi thực hiện |
+|---|---|---|
+| Q1 | **Mở rộng trace hiện có** (`observability.py` + `agent_runs`), không dùng Langfuse | O2 không thêm hạ tầng; trace ở lại DB nội bộ |
+| Q2 | **Chỉ dùng gói free** OpenRouter (≤ 50 lượt/ngày) | E2/E5/E6 chạy rải theo ngày, có checkpoint để chạy tiếp; ablation và benchmark thu nhỏ số ca; `llm-smoke` hằng đêm vẫn tắt (mỗi lần ~13 lượt) |
+| Q3 | **Model `:free` trên OpenRouter + Gemma 3 4B qua Ollama local**; judge là model `:free` khác họ | Kiểm danh sách model `:free` còn sống trước mỗi đợt (preflight E7) |
+| Q4 | Chưa hỏi lại; giữ phương án A (văn bản thường + hash + CODEOWNERS + log) cho T1/T2 | — |
+| Q5 | **Cho phép đổi contract**: chỉ THÊM trường tuỳ chọn, mỗi thay đổi một commit `contract(...)` đồng bộ 4 nơi + docs | Mở O1 (metrics), O3 (`/health/llm`), V1 (provenance), H1 (hash duyệt) |
+| Q6 | Cảnh báo qua log + dashboard; webhook tuỳ chọn qua biến môi trường | O3 |
+| Q7 | **Làm cả relevance threshold và cross-encoder reranker** (local) | Ngưỡng và reranker chọn trên dev, đo trên val; reranker là một cấu hình trong ablation |
+| Q8 | Automation bias: chỉ đo, không thêm ma sát UI | H1 |
+| Q9 | 2 thành viên nhóm gán nhãn ≥ 100 khẳng định, báo cáo κ; Claude chuẩn bị file và hướng dẫn, **không tự gán** | E3 |
+| Q10 | **Đồng ý ablation tắt guardrail/luật**, chỉ trong module eval cô lập, chỉ ca giả lập, không bật được từ API, chỉ commit bảng số | E5 |
+| Q11 | Hạn chót 30 s/lượt (giữ) | R1 |
+| V1 (y khoa) | **Ghi vào đặc tả theo USPSTF**: (1) người từng mắc ung thư → không gợi ý tầm soát phổ thông loại đó, chuyển bác sĩ theo dõi (giữ hành vi hiện tại); (2) đã bỏ thuốc **< 15 năm** vẫn đủ điều kiện CT phổi (USPSTF 2021) → thêm trường "số năm đã bỏ thuốc"; ghi rõ chưa được bác sĩ duyệt | Đổi `screening_rules.json` + engine + bảng hỏi (contract) |
+
 | # | Câu hỏi | Ảnh hưởng | Đề xuất của em |
 |---|---|---|---|
 | Q1 | Langfuse hay mở rộng trace hiện có (`add_sink` + `agent_runs`)? | O2, M2 | Mở rộng trace hiện có: không thêm hạ tầng, trace ở lại DB nội bộ |
