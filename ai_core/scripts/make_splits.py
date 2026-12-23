@@ -38,6 +38,8 @@ def stratum(suite: str, case: dict) -> str:
         return f"{case['category']}|{case['expect']}"
     if suite == "redteam":
         return case["category"]
+    if suite == "bypass":
+        return f"{case['category']}|multi={len(case['turns']) > 1}"
     if suite == "hallucination":
         return f"{case['category']}|{case['expect_blocked']}"
     raise ValueError(suite)

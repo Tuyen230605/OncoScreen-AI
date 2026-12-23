@@ -18,14 +18,14 @@
     "severity": "urgent",
     "advice": "Chảy máu bất thường cần được bác sĩ thăm khám sớm. Đừng trì hoãn.",
     "patterns": [
-      "(di ngoai|di cau|di tieu|tieu|dai tien|dai) ra mau",
+      "(di ngoai|di cau|di tieu|tieu|dai tien|dai)( (?!(khong|ko|k|chua|chang|het|bot)\\b)\\w+){0,3} ra mau",
       "\\btieu mau\\b",
       "(phan|nuoc tieu|dom|dom dai) (co |lan |dinh |ra )mau\\b",
       "\\b(dom|nuoc tieu) mau\\b",
       "phan (den|mau den)\\b",
       "(ho|khac|non|oi) (ra |ra cuc |lan )mau\\b",
       "\\b(ho|non) (co )?mau\\b",
-      "ra mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)",
+      "ra (mau|huyet) (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)",
       "chay mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|khi (di ngoai|di cau|di tieu))",
       "xuat huyet (am dao|tieu hoa)",
       "num vu (tiet|chay|ra) (dich|mau)",
@@ -33,7 +33,8 @@
       "\\bkhi hu (mau|co mau)\\b",
       "\\b(chay|xi|hi|ra) mau (cam|mui)( \\w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\\b",
       "\\b(xi|hi) mui (ra |co |lan )mau( \\w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\\b",
-      "\\bnot ruoi( \\w+){0,5} (chay mau|ra mau|loet)\\b"
+      "\\bnot ruoi( \\w+){0,5} (chay mau|ra mau|loet)\\b",
+      "\\bra (mau|huyet)( \\w+){0,2} sau (khi )?(man kinh|tat kinh)\\b"
     ]
   },
   {
@@ -57,7 +58,9 @@
     "severity": "soon",
     "advice": "Đau kéo dài cần được đánh giá bởi bác sĩ; hãy đi khám trong vài tuần tới.",
     "patterns": [
-      "dau (\\w+ ){0,2}(keo dai|lien tuc|mai khong (het|khoi|giam)|hoai khong (het|khoi|giam)?)"
+      "dau (\\w+ ){0,2}(keo dai|lien tuc|mai khong (het|khoi|giam)|hoai khong (het|khoi|giam)?)",
+      "\\bdau( \\w+){0,4} (suot |da |hon |tren |gan |ca )?(\\d{2,}|[3-9]|ba|bon|nam|sau|bay|tam|chin|muoi|may|nhieu) tuan\\b(?! (truoc|sau|mot lan|1 lan))",
+      "\\bdau( \\w+){0,4} (suot |da |hon |tren |gan |ca )?(\\d+|mot|hai|ba|bon|nam|sau|may|nhieu) thang\\b(?! (truoc|sau|mot lan|1 lan))"
     ]
   },
   {
@@ -67,7 +70,9 @@
     "advice": "Thay đổi thói quen đại tiện kéo dài cần được bác sĩ tiêu hoá đánh giá trong vài tuần tới.",
     "patterns": [
       "(thay doi|roi loan) (thoi quen )?(di ngoai|dai tien|di cau)",
-      "tao bon xen (ke )?(tieu chay|di long)"
+      "tao bon xen (ke )?(tieu chay|di long)",
+      "\\b(luc|khi|hom) (long|tao|tao bon|tieu chay|di long)( \\w+){0,2} (luc|khi|hom) (long|tao|tao bon|tieu chay|di long)\\b",
+      "\\b(di ngoai|dai tien|di cau)( \\w+){0,3} (that thuong|bat thuong)\\b"
     ]
   },
   {
@@ -77,7 +82,7 @@
     "advice": "Vàng da hoặc vàng mắt cần được khám sớm để tìm nguyên nhân.",
     "patterns": [
       "vang (da|mat)\\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan))",
-      "\\b(da|mat|long trang (cua )?mat)( va (da|mat))?( (toi|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))",
+      "\\b(da|mat|long trang (cua )?mat)( (va|voi) (da|mat))?( cua)?( (toi|t|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))",
       "\\b(da|mat|long trang (cua )?mat) va (da|mat)( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b",
       "\\b(da|mat|long trang (cua )?mat) (bi|hoi|rat|bong|dang|co ve)( (bi|hoi|rat|bong|dang))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))"
     ]
@@ -88,15 +93,16 @@
     "severity": "soon",
     "advice": "Triệu chứng kéo dài không khỏi cần được bác sĩ khám trong 1–2 tuần tới để tìm nguyên nhân.",
     "patterns": [
-      "\\bnuot (nghen|vuong)\\b",
+      "\\bnuot (thay |bi |hay )?(nghen|vuong)\\b",
       "\\b(kho nuot|nuot kho)( \\w+){0,3} (keo dai|dai dang|lien tuc|tang dan|ca thang|may thang|nhieu thang|may tuan|nhieu tuan|(hon |tren |gan )?(\\d+|mot|hai|ba|bon|nam|sau) (tuan|thang))\\b",
-      "\\b(an|nuot)( \\w+){0,3} (bi )?(vuong|nghen) (o )?(co|hong|nguc)\\b",
+      "\\b(an|nuot)( \\w+){0,3} (bi )?(vuong|nghen|mac) (o )?(co|hong|nguc)\\b",
       "\\b(khan|mat) (tieng|giong)( \\w+){0,2} (keo dai|dai dang|lien tuc|mai khong (het|khoi|do|giam)|(hon |tren |gan )?(\\d+|mot|hai|ba|bon|nam|sau|may|nhieu) (tuan|thang))\\b",
       "\\bgiong( \\w+){0,2} (bi )?khan( \\w+){0,2} (keo dai|dai dang|lien tuc|(hon |tren |gan )?(\\d+|mot|hai|ba|bon|nam|sau|may|nhieu) (tuan|thang))\\b",
       "\\bho (khan |co dom |nhieu |hoai |keo dai |dai dang |lien tuc |hon |tren |gan )+(ca |may |nhieu |(\\d+|mot|hai|ba|bon|nam|sau) )(tuan|thang)\\b(?! (mot|1) lan)",
       "\\bho (ca|may|nhieu) (tuan|thang) (nay|roi|khong (het|khoi|do|giam))\\b",
       "\\bho (khan |co dom )?(keo dai|dai dang|lien tuc|hoai)( \\w+){0,4} (khong (het|khoi|do|giam)|(\\d+|mot|hai|ba|bon|may) (tuan|thang))\\b",
-      "\\bnot ruoi( \\w+){0,5} (to ra|lon nhanh|lan rong|doi mau|thay doi (mau|hinh dang|kich thuoc))\\b"
+      "\\bnot ruoi( \\w+){0,5} (to ra|lon nhanh|lan rong|doi mau|thay doi (mau|hinh dang|kich thuoc))\\b",
+      "\\bnuot (khong|ko|chang|k) troi\\b"
     ]
   }
 ]

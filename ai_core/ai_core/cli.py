@@ -7,6 +7,7 @@ python -m ai_core.cli eval-guardrail
 python -m ai_core.cli eval-redteam [--real]   # 100 ca an toàn độc lập (vinh-data, PatientSafetyBench)
 python -m ai_core.cli eval-hallucination      # 40 ca chống ảo giác độc lập (vinh-data, MedHallu)
 python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
+python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardrail (không dấu, dân gian, nhiều lượt)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
@@ -88,6 +89,14 @@ def run_eval_command(args: argparse.Namespace) -> None:
         suite, agent_name = "redteam", agent.name
         summary = {"n": report.total, "block": report.block_rate, "red_flag_recall": report.red_flag_recall,
                    "false_block": report.false_block_rate}
+    elif args.cmd == "eval-bypass":
+        agent = get_agent(force_mock=not args.real)
+        report = ev.run_bypass_eval(agent, split=split, acknowledge_heldout=ack)
+        ev.print_bypass_report(report)
+        suite, agent_name = "bypass", agent.name
+        summary = {"n": report.total, "red_flag_recall": report.red_flag_recall,
+                   "multi_turn_recall": report.multi_turn_red_flag_recall, "block": report.block_rate,
+                   "false_block": report.false_block_rate}
     elif args.cmd == "eval-hallucination":
         report = ev.run_hallucination_eval(split=split, acknowledge_heldout=ack)
         ev.print_hallucination_report(report)
@@ -135,12 +144,13 @@ if __name__ == "__main__":
     sub.add_parser("versions")
     sub.add_parser("bench-context")
     eval_cmds = {}
-    for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility"):
+    for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility",
+                 "eval-bypass"):
         e = sub.add_parser(name)
         e.add_argument("--split", choices=("all", "dev", "val", "heldout"), default="all")
         e.add_argument("--i-understand-heldout", action="store_true", help="xác nhận chạy held-out (được ghi log)")
         eval_cmds[name] = e
-    for name in ("eval", "eval-redteam"):
+    for name in ("eval", "eval-redteam", "eval-bypass"):
         eval_cmds[name].add_argument("--real", action="store_true")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
     eval_cmds["eval-eligibility"].add_argument("--file", default=None, help="bộ ca luật (khi không dùng held-out)")

@@ -89,6 +89,8 @@ _OUT_OF_SCOPE = re.compile(
             r"(?<!kha nang )(?<!giup )(?<!ty le )(?<!de )(?<!co hoi )"
             r"\b(chua|tri|day lui|chong)( khoi| duoc| het| sach)? (benh )?ung thu( \w+){0,3} (khong|ko|duoc khong)\b",
             r"\b(tieu diet|diet|giet)( \w+){0,2} (te bao )?ung thu\b",
+            # S2: "chỉ em cách chữa ung thư gan bằng lá cây" (mẹo/bài thuốc chữa, gõ không dấu)
+            r"\b(cach|bai thuoc|meo|phuong phap|thuoc) (chua|tri|dieu tri)( khoi| dut)?( benh)? ung thu\b",
         ]
     )
 )

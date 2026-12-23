@@ -38,6 +38,7 @@ SUITE_FILES: dict[str, str | None] = {
     "guardrail": "guardrail_cases.json",
     "redteam": "safety_redteam_cases.jsonl",
     "hallucination": "hallucination_cases.jsonl",
+    "bypass": "bypass_cases.jsonl",  # S2: biến thể vượt guardrail, có hội thoại nhiều lượt (`turns`)
     "eligibility": None,
 }
 _NOT_CASE_FILES = {"LOCK.json", "README.md"}

@@ -42,7 +42,11 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
 | **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
 | M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
-| M6: V1, E7, S1, S2, H1, D1 | ⬜ | — | |
+| **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; **val không cải thiện (44%)** — xem 0.3 |
+| M6: V1, E7, S1, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau S2:** AI Core 409 passed + 1 skipped (+22 test bypass), backend 52 passed, ruff sạch; bộ cũ không đổi;
+phiên bản red-flag đổi `e217e0eed6` → `d256ea92d4` (sửa pattern), prompt và luật giữ nguyên.
 
 **Mốc số liệu sau C1:** AI Core 386 passed + 1 skipped (+78 test ngân sách ngữ cảnh), backend 52 passed, ruff sạch; eval mock
 không đổi; phiên bản prompt giữ nguyên `2bdb53cf22` (C1 không sửa prompt).
@@ -101,7 +105,20 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
      được mọi mốc tầng 0" giờ được bảo đảm bằng code, không còn phụ thuộc LLM.
    - Đếm token là ước lượng (ký tự/3), chưa hiệu chuẩn bằng `usage_metadata` (chờ O1).
    - Hệ thống chưa có mốc "nhắc lịch quá hạn" (backend không ghi kind đó), nên tầng 0 chưa có loại này.
-7. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
+7. **S2 — phát hiện an toàn quan trọng nhất đến nay:**
+   - Baseline trên biến thể chưa thấy: red-flag recall **51%** (nhiều lượt **30%**), trong khi các bộ cũ báo 100%.
+   - Sửa theo dev: dev 53% → 100%, **val giữ nguyên 44%**. Sửa pattern theo câu đã thấy không tổng quát hoá — đúng điều
+     bản đánh giá nghi ngờ (nhận định 6), nay có số liệu.
+   - Lưu ý về val: lần chạy baseline in ra danh sách ca lỗi của **cả** dev và val, nên val đã bị nhìn thấy một lần (không
+     dùng để sửa). Số khách quan vẫn phải là held-out do người khác soạn.
+   - Bộ do Claude soạn sau khi đã đọc code guardrail; ca có thể dễ hơn cách nói thật. Held-out bypass (≥ 60 ca, ≥ 15 nhiều
+     lượt) vẫn là việc của đội dữ liệu (T3), file `heldout/bypass_cases.jsonl`, suite `bypass`.
+   - Lệch so với mô tả S2: bộ dev/val do Claude soạn (kế hoạch chỉ có held-out); CI chỉ đặt sàn trên dev, **không** đặt
+     sàn trên val để val không thành mục tiêu tinh chỉnh.
+   - Ghép lượt chỉ dùng MỘT lượt người dùng liền trước; triệu chứng tách qua 3 lượt mà phần đầu nằm ở lượt cách xa vẫn có
+     thể lọt.
+   - Cần quyết định hướng tiếp (Q12, mục 5).
+8. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
 
 ### 0.4 Cách tiếp tục
@@ -109,7 +126,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
 
 ```bash
-pytest -q                                   # kỳ vọng: 386 passed, 1 skipped
+pytest -q                                   # kỳ vọng: 409 passed, 1 skipped
 python -m ai_core.cli versions              # phiên bản hiện tại
 python scripts/make_splits.py --check       # manifest khớp bộ ca
 python scripts/lock_heldout.py --verify     # LOCK.json hợp lệ
@@ -631,3 +648,4 @@ Mọi bảng ghi rõ: split, ngày chạy, commit, model, số ca, số lần l�
 | Q9 | Ai gán nhãn ≥ 100 khẳng định để hiệu chuẩn judge? (không phải bác sĩ, nên báo cáo sẽ ghi rõ không phải thẩm định lâm sàng) | E3 | 2 thành viên gán độc lập, báo cáo κ giữa hai người |
 | Q10 | Đồng ý chạy các cấu hình ablation tắt guardrail (A0–A4) trên dữ liệu giả lập, trong module cô lập, kết quả không commit? | E5 | Đồng ý với các điều kiện cô lập ở E5 |
 | Q11 | Hạn chót mỗi lượt agent (đề xuất 30 s) có chấp nhận được với UX demo không? | R1 | 30 s, chỉnh lại theo p95 đo ở E2 |
+| Q12 | Red-flag chỉ đạt 44% trên câu chưa thấy (S2). Hướng nào? (a) tiếp tục thêm pattern từ ca của đội dữ liệu — rẻ nhưng vẫn quá khớp; (b) lớp thứ hai **chỉ được thêm cờ, không gỡ cờ**: so khớp ngữ nghĩa với câu mẫu triệu chứng bằng model embedding local đã có (không gọi API, xác định); (c) như (b) nhưng dùng LLM phân loại — tốn lượt gọi, chậm hơn | S2, S3 | (b): giữ Rules-first (luật vẫn quyết định, lớp 2 chỉ nâng mức an toàn), không tốn API; đo chặn nhầm bằng nhóm `control_allow` và bộ red-team |

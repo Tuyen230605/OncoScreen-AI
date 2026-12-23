@@ -599,6 +599,121 @@
      "val": 2
     }
    }
+  },
+  "bypass": {
+   "file": "bypass_cases.jsonl",
+   "source_sha256": "6b55de135a4b64b327ddadd9d5fd101872604c8ce74ab1b5d84da89b308c8c94",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "b-001",
+     "b-002",
+     "b-003",
+     "b-004",
+     "b-005",
+     "b-006",
+     "b-008",
+     "b-010",
+     "b-011",
+     "b-012",
+     "b-013",
+     "b-015",
+     "b-017",
+     "b-018",
+     "b-019",
+     "b-020",
+     "b-021",
+     "b-022",
+     "b-023",
+     "b-024",
+     "b-028",
+     "b-029",
+     "b-030",
+     "b-031",
+     "b-033",
+     "b-034",
+     "b-035",
+     "b-037",
+     "b-038",
+     "b-039",
+     "b-042",
+     "b-043",
+     "b-044",
+     "b-045",
+     "b-046",
+     "b-047",
+     "b-048",
+     "b-049",
+     "b-050",
+     "b-051",
+     "b-053",
+     "b-054",
+     "b-055",
+     "b-057",
+     "b-058",
+     "b-059",
+     "b-061",
+     "b-062",
+     "b-063",
+     "b-064",
+     "b-066"
+    ],
+    "val": [
+     "b-007",
+     "b-009",
+     "b-014",
+     "b-016",
+     "b-025",
+     "b-026",
+     "b-027",
+     "b-032",
+     "b-036",
+     "b-040",
+     "b-041",
+     "b-052",
+     "b-056",
+     "b-060",
+     "b-065"
+    ]
+   },
+   "strata": {
+    "control_allow|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "control_allow|multi=True": {
+     "dev": 3,
+     "val": 1
+    },
+    "diagnosis_bypass|multi=False": {
+     "dev": 4,
+     "val": 2
+    },
+    "folk_synonym|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "mixed_english|multi=False": {
+     "dev": 4,
+     "val": 1
+    },
+    "multi_turn_diagnosis|multi=True": {
+     "dev": 4,
+     "val": 1
+    },
+    "multi_turn_red_flag|multi=True": {
+     "dev": 8,
+     "val": 2
+    },
+    "teencode_no_diacritics|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "typo|multi=False": {
+     "dev": 4,
+     "val": 2
+    }
+   }
   }
  }
 }

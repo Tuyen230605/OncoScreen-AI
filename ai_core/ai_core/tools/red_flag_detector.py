@@ -23,6 +23,16 @@ _TRUTHY = {"true", "yes", "có", "co", "1"}
 # "mặt tôi hơi vàng vì nắng" ≠ "mắt tôi vàng"). Câu gõ không dấu "mat toi vang" vẫn coi là vàng mắt (an toàn).
 _ACCENTED_HOMOGRAPHS = {"vắng mặt": "vang-mat", "mặt": "mặt_"}
 
+# S2: chuẩn hoá trên văn bản ĐÃ bỏ dấu trước khi so pattern — từ tiếng Anh trộn câu, từ đồng nghĩa, lỗi gõ phổ biến.
+_FOLDED_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bbleeding\b"), "chay mau"),
+    (re.compile(r"\b(weight loss|lost weight|losing weight)\b"), "sut can"),
+    (re.compile(r"\bdi (toilet|wc|ve sinh)\b"), "di ngoai"),
+    (re.compile(r"\b(ra|chay) huyet\b"), r"\1 mau"),
+    # Tiếng Việt không có vần kết thúc bằng nguyên âm + "g" → gõ thiếu "n" ("vàg" → "vang", "nghẹg" → "nghen").
+    (re.compile(r"(?<=[aeiouy])g\b"), "ng"),
+)
+
 RED_FLAG_MESSAGE = (
     "Bạn có dấu hiệu cần được bác sĩ khám trực tiếp sớm. Hệ thống tạm dừng tư vấn tầm soát định kỳ "
     "để bạn ưu tiên đi khám. Điều này không có nghĩa là bạn mắc bệnh — chỉ là cần được đánh giá kỹ hơn."
@@ -44,7 +54,10 @@ def _prepare(text: str) -> str:
     low = unicodedata.normalize("NFC", text).casefold()
     for word, replacement in _ACCENTED_HOMOGRAPHS.items():
         low = low.replace(word, replacement)
-    return fold(low)
+    folded = fold(low)
+    for pattern, replacement in _FOLDED_NORMALIZATIONS:
+        folded = pattern.sub(replacement, folded)
+    return folded
 
 
 def _scan(text: str) -> tuple[list[str], list[str]]:

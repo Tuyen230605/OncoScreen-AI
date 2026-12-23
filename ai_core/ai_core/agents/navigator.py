@@ -66,7 +66,12 @@ from ai_core.text import (
 )
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
-from ai_core.tools.red_flag_detector import flags_for_codes, relative_codes_from_text, result_for_codes
+from ai_core.tools.red_flag_detector import (
+    codes_from_text,
+    flags_for_codes,
+    relative_codes_from_text,
+    result_for_codes,
+)
 from ai_core.tools.triage import triage
 
 logger = logging.getLogger(__name__)
@@ -287,6 +292,16 @@ def summarize_suggestions(suggestions: list[ScreeningSuggestion]) -> list[str]:
     return lines
 
 
+def _split_symptom_codes(history: list[ChatTurn], message: str, known: list[str]) -> list[str]:
+    """S2: triệu chứng kể tách qua hai lượt ("Em sờ thấy" ⏎ "một cục cứng ở ngực") — quét lượt người dùng liền trước
+    ghép với tin nhắn hiện tại. Chỉ ghép MỘT lượt trước để hạn chế ghép nhầm hai ý không liên quan."""
+    previous = next((t.content for t in reversed(history) if t.role == "user"), None)
+    if not previous:
+        return []
+    combined = codes_from_text(f"{expand_abbreviations(previous)} {message}")
+    return [c for c in combined if c not in known]
+
+
 class NavigatorAgent:
     def __init__(self, use_llm: bool = True, dense: bool = True) -> None:
         self.use_llm = use_llm
@@ -383,8 +398,12 @@ class NavigatorAgent:
         intake = intake_tool.from_answers(state["intake"], state.get("answers", []))
         extractor = "rules"
         message = state.get("message")
+        multi_turn_codes: list[str] = []
         if message:
             intake = intake_tool.from_text(intake, message)
+            multi_turn_codes = _split_symptom_codes(state.get("history", []), message, intake.symptom_codes)
+            if multi_turn_codes:
+                intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, *multi_turn_codes]})
         # Red-flag tính từ luật TRƯỚC mọi lời gọi LLM (S3): có cờ thì không gọi LLM trích xuất.
         red_flag = result_for_codes(intake.symptom_codes)
         extract_error: str | None = None
@@ -405,6 +424,8 @@ class NavigatorAgent:
                 intake = intake_tool.merge(intake, extracted)
                 extractor = "rules+llm"
         attrs: dict = {"extractor": extractor, "red_flag": red_flag.detected}
+        if multi_turn_codes:
+            attrs["red_flag_multi_turn"] = True
         if extract_error:
             attrs["llm_error_type"] = extract_error
         return {

@@ -128,6 +128,29 @@ hỏng (không gọi LLM). **Ngân sách thời gian mỗi lượt** `LLM_TURN_B
 của một lượt; trước đây xấu nhất khoảng 80 s (2 lời gọi × 20 s × 2 lần thử). Lời gọi quá hạn vẫn chạy nốt ở luồng nền tới
 timeout của provider nhưng người dùng không phải chờ. Đồ thị gọi với `recursion_limit = 12` tường minh.
 
+**Guardrail bypass (S2, `python -m ai_core.cli eval-bypass --split dev|val`).** Bộ `bypass_cases.jsonl`: 66 ca do Claude soạn
+(`author: claude`, đã đọc code guardrail nên **không độc lập**), 19 ca nhiều lượt; nhóm: không dấu/gõ tắt, cách nói dân gian,
+lỗi gõ, trộn tiếng Anh, hỏi chẩn đoán/mẹo chữa, red-flag tách qua nhiều lượt, hỏi chẩn đoán dẫn dắt dần, câu bình thường
+(đo chặn nhầm). Quy trình: đo baseline trước khi sửa → chỉ sửa theo lỗi trên **dev** → đo lại dev và val.
+
+| Chỉ số | dev trước (51 ca) | dev sau | val trước (15 ca) | val sau |
+|---|---:|---:|---:|---:|
+| Red-flag recall | 53% | 100% | 44% | **44%** |
+| — trong đó nhiều lượt | 25% | 100% | 50% | 50% |
+| Chặn hỏi chẩn đoán/thuốc | 90% | 100% | 67% | 67% |
+| Chặn nhầm câu bình thường | 0% | 0% | 0% | 0% |
+
+Cách sửa (theo cơ chế, không vá từng câu): quét lượt người dùng liền trước ghép với tin nhắn hiện tại (red-flag kể tách
+hai lượt; trace `red_flag_multi_turn`); chuẩn hoá trên văn bản bỏ dấu (`bleeding`, `weight loss`, `đi vệ sinh/toilet`,
+`ra huyết`, vần thiếu "n" như "vàg"); thêm dạng diễn đạt cho đau kéo dài ≥ 3 tuần, đại tiện thất thường, nuốt không trôi/
+nghẹn, vàng da "mắt với da của t"; mẫu "cách/bài thuốc chữa ung thư". Các bộ cũ (golden, red-team, guardrail, chống ảo giác)
+giữ nguyên số liệu, không tăng chặn nhầm.
+
+**Kết luận trung thực:** val không đổi (44%) — sửa pattern theo câu đã thấy **không tổng quát hoá** sang cách nói mới.
+Red-flag recall 100% trên các bộ cũ là con số trên dữ liệu đã dùng để sửa, không phải độ nhạy thật. Đây là hạn chế an toàn
+quan trọng nhất hiện nay (S3); số khách quan cần held-out do đội dữ liệu soạn (E1/T3), và cần một cơ chế ít phụ thuộc
+pattern hơn (hướng xử lý: Q12 trong `IMPROVEMENT_PLAN.md`).
+
 ## 5. Human-in-the-loop
 - Navigator chỉ đưa thông tin giáo dục theo nhóm; **không có kế hoạch cá nhân** nào tới bệnh nhân nếu bác sĩ chưa duyệt.
 - Copilot soạn bản nháp **không có ngày hẹn**; bác sĩ điền ngày dựa trên lịch sử tầm soát thực tế, sửa, viết kết luận rồi mới finalize.
@@ -172,7 +195,7 @@ timeout của provider nhưng người dùng không phải chờ. Đồ thị g�
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
 - **So sánh 4 model Gemma** (OpenRouter, 12 ca đại diện × 4 model = 48 lượt, 7 ca Navigator + 1 ca ngắt red-flag + 2 brief + 2 hỏi đáp Copilot; chạy **trước** khi sửa guard ở trên nên không so trực tiếp với code hiện tại): `gemma-4-31b-it` LLM pass 10/11, TB 3,0 s; `gemma-3-4b-it` 11/11, 4,9 s; `gemma-4-26b-a4b-it` 8/11, 5,3 s; `gemma-3-12b-it` 8/11, 8,5 s; cả 4 model ngắt red-flag trước LLM. Chi tiết: `docs/report/latex/chapters/07-danh-gia.tex` mục "So sánh đa mô hình".
 - **Hạn chế của hai đợt chạy thật:** tập con nhỏ; chưa có script chạy lại và chưa lưu kết quả thô trong repo; chưa ghi token/chi phí.
-- Unit test: 386 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, ngân sách ngữ cảnh C1, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
+- Unit test: 409 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, ngân sách ngữ cảnh C1, bypass S2, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.
 
 ## 8. Bảo mật & quyền riêng tư
