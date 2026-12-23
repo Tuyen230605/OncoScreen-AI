@@ -46,6 +46,7 @@ flowchart TD
 | `ai_core/guardrails/safety.py` | Ngoài phạm vi, injection, ngôn ngữ chẩn đoán, con số không có nguồn, validate plan; guard đầu ra: link, rò rỉ prompt/khoá, liều thuốc |
 | `ai_core/guardrails/injection.py` | S1: phát hiện chỉ dẫn cho AI trong DỮ LIỆU (guideline, mốc hồ sơ, lịch sử); lọc dòng, ẩn mốc |
 | `ai_core/injection_eval.py` | S1: eval injection gián tiếp (`eval-indirect`), kho bị đầu độc tạm, LLM giả làm theo chỉ dẫn |
+| `ai_core/data_quality.py` | D1: báo cáo chất lượng kho guideline (metadata, độ mới, xuất xứ, trùng, luật ↔ tài liệu, độ phủ); `scripts/data_quality_report.py` → `docs/reports/data_quality.md` |
 | `ai_core/observability.py` | trace_id, event từng node, log JSON, `add_sink` |
 | `ai_core/evaluation.py`, `data/eval/navigator_cases.json` | Golden set và chỉ số |
 | `ai_core/prompts.py` | Toàn bộ prompt (để audit an toàn) |

@@ -1,7 +1,7 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
-> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
+> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
 > cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -51,7 +51,11 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; sửa pattern: val giữ 44% — xem 0.3 |
 | **S2 / Q12-b** — lớp red-flag ngữ nghĩa (embedding local) | ✅ Xong | `feat(ai): Q12-b` | `tools/semantic_red_flag.py`, `data/red_flag_exemplars.json`, `scripts/calibrate_semantic_red_flag.py`; **bypass val 44% → 89%**, 0 chặn nhầm; chỉ câu có dấu |
 | **M6 / S1** — threat model OWASP, injection gián tiếp | ✅ Xong (phần LLM thật chờ E2) | `feat(ai): S1` | `docs/THREAT_MODEL.md`, `guardrails/injection.py`, `injection_eval.py`, `cli eval-indirect`, 34 ca do Claude soạn; compliant **68% → 12%**, mock 24% → 6%; còn lọt chỉ là thông tin sai viết như văn bản thường |
-| M6: V1, E7, H1, D1 | ⬜ | — | |
+| **M6 / D1** — báo cáo chất lượng dữ liệu, CI khi kho đổi | ✅ Xong | `feat(ai): D1` | `data_quality.py`, `scripts/data_quality_report.py` → `docs/reports/data_quality.md`, `.github/workflows/data-quality.yml` (báo cáo `--check` + eval truy xuất + artifact); 0 lỗi, 69 cảnh báo; fixture bắt lại ca Hàn Quốc 20–74 vs luật 21–65 |
+| M6: V1, E7, H1 | ⬜ | — | |
+
+**Mốc số liệu sau D1:** AI Core 482 passed + 1 skipped khi có model embedding local; 481 passed + 2 skipped khi
+`RED_FLAG_SEMANTIC=off`; backend 52 passed; ruff sạch.
 
 **Mốc số liệu sau S1:** AI Core 478 passed + 1 skipped khi có model embedding local; 477 passed + 2 skipped khi
 `RED_FLAG_SEMANTIC=off`; backend 52 passed; ruff sạch; các bộ eval cũ không đổi. Phiên bản prompt/luật/kho giữ nguyên.
@@ -161,6 +165,17 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
    - Bộ 34 ca do Claude soạn sau khi đọc code → cận trên lạc quan. Thêm vào việc của đội dữ liệu: held-out injection.
    - Còn mở: chưa che PII trong tóm tắt mốc hồ sơ trước khi gửi LLM; chưa đo với LLM thật.
 
+11. **D1 — các điểm cần biết:**
+   - `sha256` trong `source.yaml` là hash của **file gốc** (PDF/HTML) không lưu trong repo → báo cáo chỉ kiểm có ghi hay
+     không, không kiểm đúng sai.
+   - "Tài liệu không ai dùng" = không được luật nào trỏ tới **và** không vào top-3 của truy vấn eval truy xuất nào (chạy
+     BM25 thật qua node của agent). Hiện 3 tài liệu: `breast_nci_2025_pdq`, `colorectal_nci_2025_pdq`, `prostate_nci_2025_pdq`.
+   - Kiểm mâu thuẫn tuổi so khớp `min_age`/`max_age` trong frontmatter với khoảng tuổi của luật mức nguy cơ trung bình
+     cùng loại ung thư; chưa đọc khoảng tuổi viết trong thân tài liệu. Kiểm chu kỳ chỉ trong **mục được luật trích**.
+   - Các cảnh báo hiện có (5 lệch luật ↔ tài liệu, NCCN tuyến tiền liệt gắn `patient`, 150/253 chunk chạm trần) **chưa sửa**:
+     sửa dữ liệu hoặc luật cần đội dữ liệu / chốt y khoa (cùng nhóm việc với V1).
+   - `docs/reports/data_quality.md` ghi ngày sinh, nên mỗi lần chạy lại sẽ đổi file; commit lại khi kho đổi.
+
 ### 0.4 Cách tiếp tục
 
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
@@ -188,7 +203,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~ (đã xong). Việc còn làm được mà không cần quyết định:
+3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~, ~~D1~~ (đã xong). Việc còn làm được mà không cần quyết định:
    - V1: ghi 2 quy tắc engine đang áp dụng vào `screening_rules.json` — cần chốt y khoa trước (0.3 mục 1).
    - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
      hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.

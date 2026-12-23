@@ -1,0 +1,43 @@
+# D1: khi kho guideline, xuất xứ hoặc luật đổi → sinh báo cáo chất lượng dữ liệu (fail nếu có lỗi, ví dụ thiếu
+# source.yaml, luật trỏ tới mục không tồn tại, dòng nghi prompt injection) và chạy lại eval truy xuất.
+name: Data quality
+on:
+  pull_request:
+    paths:
+      - "ai_core/data/guidelines/**"
+      - "ai_core/data/raw_data/**"
+      - "ai_core/data/screening_rules.json"
+      - "ai_core/data/eval/retrieval_cases.json"
+      - "ai_core/ai_core/rag/**"
+      - "ai_core/ai_core/data_quality.py"
+      - "ai_core/scripts/data_quality_report.py"
+  push:
+    branches: [main]
+    paths:
+      - "ai_core/data/guidelines/**"
+      - "ai_core/data/raw_data/**"
+      - "ai_core/data/screening_rules.json"
+
+jobs:
+  data-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -e "./ai_core[dev]"
+      - name: Báo cáo chất lượng dữ liệu
+        run: python ai_core/scripts/data_quality_report.py --check --out data_quality.md --json data_quality.json
+      - name: Eval truy xuất (BM25 + bộ lọc metadata, MockAgent)
+        run: |
+          cd ai_core
+          python -m ai_core.cli eval-retrieval | tee ../retrieval_eval.txt
+          pytest -q tests/test_eval.py tests/test_data_quality.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-quality
+          path: |
+            data_quality.md
+            data_quality.json
+            retrieval_eval.txt

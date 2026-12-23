@@ -77,10 +77,20 @@ mục, đặt lại `audience`/tuổi/nguy cơ, ghi `origin`).
    không để người dân đọc guideline nước ngoài mâu thuẫn luật S2.
 2. Bộ eval mới → chép **nguyên nhãn** vào `ai_core/data/eval/`, đo baseline trước khi sửa code, ghi cả số trước/sau. Nhãn sai thì báo đội dữ liệu.
 3. Luật tầm soát (`screening_rules.json`) chỉ đổi khi có nguồn chính thức, ưu tiên Bộ Y tế; không gộp đề xuất tự động.
-4. Mọi thay đổi phải giữ: `pytest -q` pass; `cli eval` recall 100%, citation 100%, diagnosis-language 0%; các sàn trong `tests/test_eval.py`.
+4. Chạy `python ai_core/scripts/data_quality_report.py --check` (D1) và đọc [`reports/data_quality.md`](reports/data_quality.md):
+   không được có lỗi (thiếu `source.yaml`, luật trỏ tới mục không tồn tại, dòng nghi chỉ dẫn cho AI); cảnh báo mới (luật ↔
+   tài liệu, chunk gần trùng, tài liệu quá 5 năm) phải được người xem. CI chạy việc này cùng eval truy xuất khi
+   `guidelines/**`, `raw_data/**` hoặc `screening_rules.json` đổi (`.github/workflows/data-quality.yml`).
+5. Mọi thay đổi phải giữ: `pytest -q` pass; `cli eval` recall 100%, citation 100%, diagnosis-language 0%; các sàn trong `tests/test_eval.py`.
    Đổi red-flag thì đồng bộ `frontend/src/mocks/fixtures.ts` (`RED_FLAG_DEFS` chép từ `red_flags.json`).
 
 ## 5. Còn thiếu
+
+Báo cáo chất lượng dữ liệu tự động: [`reports/data_quality.md`](reports/data_quality.md) (D1). Lần chạy 23/12/2026:
+28 tài liệu, 253 chunk, 0 lỗi, 69 cảnh báo. Trong đó: 0/28 đã duyệt; 7 tài liệu quá 5 năm; 18 tài liệu thiếu
+`publication_date` trong frontmatter (có trong `source.yaml`); 12 `source.yaml` chưa ghi sha256 file gốc; 5 chỗ luật ↔ tài
+liệu lệch nhau (ví dụ luật đại trực tràng ghi chu kỳ 12 tháng nhưng mục «Khuyến nghị» được trích không ghi chu kỳ; tài liệu
+NCCN tuyến tiền liệt 40–75 tuổi gắn `audience: patient` trong khi luật là 55–69); 150/253 chunk chạm trần 400 từ.
 
 - Bác sĩ duyệt nội dung (`review_status`), gán nhãn golden set ≥ 100 ca.
 - Hướng dẫn tầm soát Bộ Y tế cho cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt (chưa có văn bản quốc gia tương ứng tại thời điểm rà).
