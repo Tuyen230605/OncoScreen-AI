@@ -40,9 +40,12 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | M2: O1, O2, O3 | ⬜ Chưa bắt đầu | — | Chờ Q1, Q5 (xem 0.4) |
 | M3: E2, E3, E6 | ⬜ | — | Chờ M2, Q2, Q3, Q9 |
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
-| M4 / C1 | ⬜ | — | **Làm được ngay**, không cần quyết định nào (xem 0.4) |
+| **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
 | M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
 | M6: V1, E7, S1, S2, H1, D1 | ⬜ | — | |
+
+**Mốc số liệu sau C1:** AI Core 386 passed + 1 skipped (+78 test ngân sách ngữ cảnh), backend 52 passed, ruff sạch; eval mock
+không đổi; phiên bản prompt giữ nguyên `2bdb53cf22` (C1 không sửa prompt).
 
 **Mốc số liệu sau R1:** AI Core 308 passed + 1 skipped (+38 test fault-injection), backend 52 passed (+2), ruff sạch.
 
@@ -87,7 +90,18 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
    - Lời gọi quá ngân sách không huỷ được I/O đồng bộ: nó chạy nốt trong luồng nền (tối đa 8 luồng) tới timeout của provider.
      Khi provider treo hàng loạt, các lượt sau có thể xếp hàng chờ luồng rồi cũng hết ngân sách → câu mẫu, không treo request.
    - p95 latency thật sau ngân sách lượt chưa đo (cần E2, LLM thật).
-6. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
+6. **C1 — lệch so với mô tả C1 ở mục 3:**
+   - Không tạo `long_context_cases.json`: hồ sơ giả lập sinh xác định trong `context_bench.py` (5 loại mốc an toàn × 3 vị trí ×
+     4 kích thước), test và CLI dùng chung, không phải giữ đồng bộ hai nơi.
+   - Ngân sách đặt cho **phần timeline** (1.200 token) và lịch sử (2.000 token), không cho cả prompt (6k/8k như kế hoạch):
+     phần còn lại của prompt (intake, gợi ý luật, nguồn ≤ 6 đoạn × 800 ký tự) vốn đã có chặn trên.
+   - Ngân sách là hằng số trong `context.py`, chưa đưa ra `config.py`/`.env`.
+   - Navigator không có timeline hồ sơ; C1 ở Navigator chỉ là cắt lịch sử hội thoại.
+   - Thêm ngoài kế hoạch: brief thêm lại nguyên văn mốc tầng 0 mà LLM không trích (`facts_restored`), nên tiêu chí "key_facts trỏ
+     được mọi mốc tầng 0" giờ được bảo đảm bằng code, không còn phụ thuộc LLM.
+   - Đếm token là ước lượng (ký tự/3), chưa hiệu chuẩn bằng `usage_metadata` (chờ O1).
+   - Hệ thống chưa có mốc "nhắc lịch quá hạn" (backend không ghi kind đó), nên tầng 0 chưa có loại này.
+7. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
 
 ### 0.4 Cách tiếp tục
@@ -95,7 +109,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 **Kiểm trạng thái trước khi làm tiếp** (từ thư mục `ai_core/`, đã kích hoạt venv):
 
 ```bash
-pytest -q                                   # kỳ vọng: 308 passed, 1 skipped
+pytest -q                                   # kỳ vọng: 386 passed, 1 skipped
 python -m ai_core.cli versions              # phiên bản hiện tại
 python scripts/make_splits.py --check       # manifest khớp bộ ca
 python scripts/lock_heldout.py --verify     # LOCK.json hợp lệ
@@ -117,7 +131,9 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → ~~R1~~ (đã xong) → phần AI Core của C1 (xếp tầng sự kiện hồ sơ, test giữ tầng 0).
+3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~ (đã xong). Việc còn làm được mà không cần quyết định: V1 (ghi 2 quy tắc engine đang áp
+   dụng vào `screening_rules.json` — cần chốt y khoa trước, xem 0.3 mục 1), S2 (test bypass guardrail: không dấu, đồng nghĩa,
+   nhiều lượt — dùng bộ dev, không đụng held-out). Các hạng mục còn lại đều chờ Q1/Q2/Q5 hoặc held-out.
 
 ### 0.5 Việc chưa làm nhưng đã bàn
 

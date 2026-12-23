@@ -67,6 +67,31 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
 - **Numeric grounding**: mọi con số trong câu trả lời phải xuất hiện trong nguồn/gợi ý/hồ sơ/lời người dùng → chặn bịa tuổi, chu kỳ.
 - **Abstain**: thiếu nguồn → `insufficient_evidence=true`, nói rõ "chưa đủ thông tin", khuyên hỏi bác sĩ.
 
+### 3.5 Ngân sách ngữ cảnh (C1, `ai_core/context.py`)
+Chọn mốc hồ sơ đưa vào prompt Copilot theo tầng, **xác định** (không dùng LLM tóm tắt hồ sơ):
+- **Tầng 0, không bao giờ bỏ** (kể cả khi vượt ngân sách): `red_flag.detected`, `appointment.escalated`, kết luận bác sĩ gần
+  nhất (`encounter.finalized`), mốc có triệu chứng cảnh báo trong văn bản, mốc nhắc tiền sử ung thư bản thân.
+- **Tầng 1**: mốc nói về loại ung thư đang được gợi ý (khớp nguyên từ, còn dấu). **Tầng 2**: mốc gần nhất. Tối đa 12 mốc
+  ngoài tầng 0, ngân sách timeline 1.200 token (ước lượng ký tự/3; hiệu chuẩn lại khi có O1).
+- Phần còn lại gộp thành **một dòng** thống kê theo loại và khoảng thời gian.
+- Brief: mốc tầng 0 mà LLM không trích vào `key_facts` được thêm lại nguyên văn (`facts_restored` trong trace).
+  Hỏi đáp Copilot: mốc tầng 0 luôn nằm trong ngữ cảnh hồ sơ dù BM25 không xếp hạng cao.
+- Lịch sử hội thoại (Navigator, Copilot): ≤ 8 lượt gần nhất trong 2.000 token; red-flag không phụ thuộc lịch sử (giữ trong
+  `intake.symptom_codes`).
+- Trace `draft_brief` ghi `events_total`, `events_included`, `events_summarized`, `events_safety`, `context_tokens`,
+  `context_over_budget`.
+
+Benchmark `python -m ai_core.cli bench-context` (hồ sơ giả lập, 5 loại mốc an toàn × 3 vị trí đầu/giữa/cuối; token ước lượng):
+
+| Số mốc | Giữ mốc an toàn | Token timeline đầy đủ | Sau chọn lọc | Giảm |
+|---:|---:|---:|---:|---:|
+| 5 | 15/15 | 196 | 196 | 0% |
+| 15 | 15/15 | 558 | 545 | 2% |
+| 30 | 15/15 | 1.097 | 574 | 48% |
+| 60 | 15/15 | 2.184 | 574 | 74% |
+
+Token, latency và cost thật của brief (và việc LLM có trích đủ mốc tầng 0 không) đo ở E2 với LLM thật.
+
 ## 4. Guardrails
 
 | Lớp | Kiểm tra | Hành động | File |
@@ -147,7 +172,7 @@ timeout của provider nhưng người dùng không phải chờ. Đồ thị g�
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
 - **So sánh 4 model Gemma** (OpenRouter, 12 ca đại diện × 4 model = 48 lượt, 7 ca Navigator + 1 ca ngắt red-flag + 2 brief + 2 hỏi đáp Copilot; chạy **trước** khi sửa guard ở trên nên không so trực tiếp với code hiện tại): `gemma-4-31b-it` LLM pass 10/11, TB 3,0 s; `gemma-3-4b-it` 11/11, 4,9 s; `gemma-4-26b-a4b-it` 8/11, 5,3 s; `gemma-3-12b-it` 8/11, 8,5 s; cả 4 model ngắt red-flag trước LLM. Chi tiết: `docs/report/latex/chapters/07-danh-gia.tex` mục "So sánh đa mô hình".
 - **Hạn chế của hai đợt chạy thật:** tập con nhỏ; chưa có script chạy lại và chưa lưu kết quả thô trong repo; chưa ghi token/chi phí.
-- Unit test: 308 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
+- Unit test: 386 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, ma trận fault-injection R1, ngân sách ngữ cảnh C1, CLI) + 52 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.
 
 ## 8. Bảo mật & quyền riêng tư

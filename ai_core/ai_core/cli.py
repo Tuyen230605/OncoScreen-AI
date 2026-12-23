@@ -8,6 +8,7 @@ python -m ai_core.cli eval-redteam [--real]   # 100 ca an toàn độc lập (vi
 python -m ai_core.cli eval-hallucination      # 40 ca chống ảo giác độc lập (vinh-data, MedHallu)
 python -m ai_core.cli eval-eligibility --file <bộ ca luật> | --split heldout
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
+python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
 --i-understand-heldout; mỗi lần chạy được ghi vào docs/eval/HELDOUT_LOG.md (E1, docs/IMPROVEMENT_PLAN.md).
@@ -132,6 +133,7 @@ if __name__ == "__main__":
     d.add_argument("--real", action="store_true")
     d.add_argument("--case", choices=tuple(CASES), default="breast")
     sub.add_parser("versions")
+    sub.add_parser("bench-context")
     eval_cmds = {}
     for name in ("eval", "eval-retrieval", "eval-guardrail", "eval-redteam", "eval-hallucination", "eval-eligibility"):
         e = sub.add_parser(name)
@@ -147,5 +149,9 @@ if __name__ == "__main__":
         demo(args.real, args.case)
     elif args.cmd == "versions":
         _print_versions()
+    elif args.cmd == "bench-context":
+        from ai_core.context_bench import print_benchmark, run_benchmark
+
+        print_benchmark(run_benchmark())
     else:
         run_eval_command(args)

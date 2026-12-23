@@ -22,6 +22,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 
+from ai_core.context import clip_history
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
 from ai_core.guardrails.safety import (
     generated_text_problem,
@@ -336,7 +337,8 @@ class NavigatorAgent:
                 message=expand_abbreviations((message or "").strip()) or None,
                 answers=answers,
                 # Lượt cũ có dấu hiệu injection không được đưa vào prompt (chống injection qua lịch sử).
-                history=[t for t in history if not looks_like_prompt_injection(t.content)][-8:],
+                # C1: giữ các lượt gần nhất vừa ngân sách token (red-flag nằm ở intake, không phụ thuộc lịch sử).
+                history=clip_history([t for t in history if not looks_like_prompt_injection(t.content)]),
                 intake=intake,
                 trace_id=new_trace_id("nav"),
                 trace_events=[],
