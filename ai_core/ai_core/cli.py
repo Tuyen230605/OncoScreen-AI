@@ -122,7 +122,12 @@ def eval_real(args: argparse.Namespace) -> int:
         print(f"Từ chối: {model} không phải model :free (Q2: chỉ dùng gói free). Thêm --allow-paid nếu chắc chắn.")
         return 2
     cases = resolve_cases("navigator", None, args.split, acknowledge_heldout=args.i_understand_heldout)
-    path = result_path("navigator", args.split, model)
+    path = result_path("navigator", args.split, model + (f"@{args.turn_budget:g}s" if args.turn_budget else ""))
+    if args.turn_budget:
+        from ai_core import llm
+
+        # Chỉ cho lần eval này: tách "chất lượng model" khỏi "có kịp hạn chót 30 s/lượt (Q11)". Ghi vào từng dòng.
+        llm.LLM_TURN_BUDGET_SECONDS = float(args.turn_budget)
     with use_model_override(provider, model):
         if not args.summary_only:
             try:
@@ -309,6 +314,8 @@ if __name__ == "__main__":
     real.add_argument("--provider", default=None)
     real.add_argument("--budget", type=int, default=45, help="trần lượt gọi API của phiên (gồm 1 lượt preflight)")
     real.add_argument("--allow-paid", action="store_true")
+    real.add_argument("--turn-budget", type=float, default=None,
+                      help="ghi đè hạn chót mỗi lượt (giây) chỉ cho lần eval này; kết quả ghi file riêng")
     real.add_argument("--summary-only", action="store_true", help="chỉ in tổng hợp từ file, không gọi API")
     fa = sub.add_parser("eval-faithfulness", help="E3: claim-level faithfulness trên *.answers.jsonl của eval-real")
     fa.add_argument("--file", default=None, help="eval_results/real/<...>.answers.jsonl")

@@ -88,7 +88,8 @@ def test_cli_refuses_paid_openrouter_model(monkeypatch, capsys):
     from ai_core import cli
 
     args = argparse.Namespace(provider="openrouter", model="google/gemma-4-31b-it", allow_paid=False,
-                              split="dev", i_understand_heldout=False, budget=45, summary_only=False)
+                              split="dev", i_understand_heldout=False, budget=45, summary_only=False,
+                              turn_budget=None)
     assert cli.eval_real(args) == 2
     assert "không phải model :free" in capsys.readouterr().out
 
@@ -102,3 +103,15 @@ def test_llm_answers_are_kept_separately_for_faithfulness(tmp_path):
     answers = load_rows(answers_path(path))
     assert [a["id"] for a in answers] == llm_ids and llm_ids
     assert all(a["answer"] and isinstance(a["evidence"], list) for a in answers)
+
+
+def test_errors_without_usage_still_count_against_budget(tmp_path):
+    class Timeouts(FakeRealAgent):
+        def navigate(self, **kwargs):
+            reply = self.inner.navigate(**kwargs)
+            events = [{"node": "compose", "generator": "template_fallback", "llm_error_type": "deadline"}]
+            return reply.model_copy(update={"trace_events": [*reply.trace_events, *events]})
+
+    out = run_real_eval(Timeouts(), _cases(8), tmp_path / "r.jsonl", model="x:free", budget_calls=4)
+    assert out.stopped == "budget" and out.calls_used <= 4 and out.new_cases == 3
+    assert all(r["turn_budget_s"] > 0 for r in load_rows(tmp_path / "r.jsonl"))

@@ -34,6 +34,12 @@ def result_path(suite: str, split: str, model: str, results_dir: Path = RESULTS_
     return results_dir / f"{suite}-{split}-{slug}.jsonl"
 
 
+def turn_budget_seconds() -> float:
+    from ai_core import llm
+
+    return llm.LLM_TURN_BUDGET_SECONDS
+
+
 def answers_path(path: Path) -> Path:
     return path.with_name(path.stem + ".answers.jsonl")
 
@@ -106,7 +112,8 @@ def run_real_eval(
         reply = navigate_case(agent, case)
         latency = (monotonic() - start) * 1000
         usage = _usage(reply.trace_events)
-        outcome.calls_used += max(usage["llm_calls"], 1 if usage["llm_errors"] else 0)
+        # Lời gọi lỗi/quá hạn không có usage nhưng vẫn tốn quota provider → đếm bảo thủ mỗi lỗi là một lượt.
+        outcome.calls_used += usage["llm_calls"] + len(usage["llm_errors"])
         if "rate_limited" in usage["llm_errors"]:
             streak += 1
             if streak >= max_rate_limited:
@@ -121,6 +128,7 @@ def run_real_eval(
             "model": model,
             "at": datetime.now(UTC).isoformat(timespec="seconds"),
             "latency_ms": round(latency, 1),
+            "turn_budget_s": turn_budget_seconds(),
             **usage,
             **asdict(score),
             "versions": {k: ver[k] for k in ("prompts", "rules", "red_flags", "corpus") if k in ver},
