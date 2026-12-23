@@ -86,9 +86,8 @@ Lỗi báo nhầm phát hiện được trong lúc làm và đã sửa: chữ "a
 ## 4. Phát hiện phụ
 
 - **Lỗ hổng đã sửa:** lịch sử hội thoại vào prompt soạn câu trả lời của Navigator không qua bộ lọc injection.
-- `eligibility.load_rules()` được cache cùng đoạn trích nguồn của lần đọc kho đầu tiên. Sau khi sửa guideline và
-  chạy `ingest`, API đang chạy vẫn trích đoạn cũ cho tới khi khởi động lại. Chưa sửa (ingest thường chạy ở tiến
-  trình riêng); bộ chạy eval xoá cache này mỗi lần đổi kho.
+- `eligibility.load_rules()` từng cache cùng đoạn trích nguồn của lần đọc kho đầu tiên, nên sau `ingest` API vẫn trích
+  đoạn cũ. **Đã sửa** (23/12/2026): `Rule.source` đọc kho mỗi lần dùng; test `test_rule_source_follows_corpus_after_reload`.
 - Guard điều trị có sẵn chặn cả câu chuẩn bị nội soi hợp lệ "uống thuốc làm sạch ruột" khi câu không có dạng hỏi.
   Có từ trước S1, chưa sửa.
 

@@ -85,3 +85,26 @@ def test_former_smoker_quit_over_15_years_is_not_eligible_for_lung():
 def test_unknown_demographics_or_personal_history_give_no_suggestions():
     assert not evaluate(IntakeProfile(age=45)).evaluated
     assert evaluate(IntakeProfile(age=45, gender=Gender.female, personal_cancer_history=True)).suggestions == []
+
+
+def test_rule_source_follows_corpus_after_reload(tmp_path, monkeypatch):
+    """Trước đây `load_rules()` giữ đoạn trích của lần nạp kho đầu tiên → sau ingest API vẫn trích guideline cũ."""
+    import shutil
+
+    from ai_core.config import DATA_DIR
+    from ai_core.rag import corpus
+    from ai_core.tools.eligibility import load_rules
+
+    rule = next(r for r in load_rules() if r.doc_id == "colorectal_uspstf_2021")
+    assert "DÒNG MỚI" not in rule.source.excerpt
+    shutil.copytree(DATA_DIR / "guidelines", tmp_path / "guidelines")
+    path = tmp_path / "guidelines" / "colorectal_uspstf_2021.md"
+    text = path.read_text(encoding="utf-8").replace("## Khuyến nghị\n", "## Khuyến nghị\nDÒNG MỚI.\n")
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(corpus, "DATA_DIR", tmp_path)
+    corpus.load_docs.cache_clear()  # như ingest
+    try:
+        assert "DÒNG MỚI" in rule.source.excerpt  # cùng đối tượng luật đã cache, không cần nạp lại luật
+    finally:
+        monkeypatch.undo()
+        corpus.load_docs.cache_clear()

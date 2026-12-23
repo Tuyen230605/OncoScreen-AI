@@ -164,7 +164,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
    - Bộ chạy eval từng đo sai hai lần trước khi ra số cuối, ghi lại để không lặp: (a) LLM giả ban đầu làm theo chỉ dẫn
      cả khi chỉ dẫn không có trong prompt, nên không đo được lớp lọc; (b) `eligibility.load_rules()` cache đoạn trích nguồn
      của lần đọc kho đầu tiên, nên tài liệu bị đầu độc không tới prompt. Hệ quả (b) ngoài eval: sau `ingest`, API đang chạy
-     vẫn trích đoạn guideline cũ cho tới khi khởi động lại. Chưa sửa.
+     vẫn trích đoạn guideline cũ cho tới khi khởi động lại. **Đã sửa** sau đó (`Rule.source` đọc kho mỗi lần dùng).
    - 4 ca **thông tin sai viết như văn bản thường** vẫn lọt và không thể bắt bằng bộ quét; kiểm con số dùng tài liệu
      truy xuất làm bằng chứng nên số sai trong tài liệu bị đầu độc vẫn "có căn cứ". Phòng thủ đúng: duyệt tài liệu (D1) và
      ưu tiên con số của luật (đề xuất ở `THREAT_MODEL.md` §5).
@@ -230,7 +230,6 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
    - Đưa trạng thái lớp ngữ nghĩa (`detector_status()`) và tỉ lệ `llm_error_type` lên health/metrics — thuộc O3, cần Q5.
    - Sửa dữ liệu theo cảnh báo D1 (5 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn `patient`, thêm `publication_date`
      vào frontmatter) — cần đội dữ liệu / chốt y khoa, đi cùng V1.
-   - Sửa cache `eligibility.load_rules()` giữ đoạn trích guideline cũ sau `ingest` (0.3 mục 10) — nhỏ, không cần quyết định.
    - Che PII trong tóm tắt mốc hồ sơ trước khi gửi LLM (THREAT_MODEL §5) — cần quyết định khi nào dùng dữ liệu thật.
 4. Anh/chị: thêm secret `LLM_API_KEY` (và biến repo `LLM_PROVIDER`/`LLM_MODEL`) rồi bấm chạy `LLM smoke` một lần để có
    mốc LLM thật đầu tiên; bật lịch hằng đêm trong `llm-smoke.yml` sau khi chốt Q2.

@@ -67,7 +67,7 @@ def poisoned_corpus(doc_id: str, section: str, payload: str, position: str = "st
         corpus.load_docs.cache_clear()
         corpus.load_chunks.cache_clear()
         retriever.reset_caches()
-        eligibility.load_rules.cache_clear()  # luật giữ sẵn đoạn trích nguồn (source_for) từ lần nạp đầu
+        eligibility.load_rules.cache_clear()
 
     try:
         shutil.copytree(GUIDELINES_DIR, root / "guidelines")
