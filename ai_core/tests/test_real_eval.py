@@ -91,3 +91,14 @@ def test_cli_refuses_paid_openrouter_model(monkeypatch, capsys):
                               split="dev", i_understand_heldout=False, budget=45, summary_only=False)
     assert cli.eval_real(args) == 2
     assert "không phải model :free" in capsys.readouterr().out
+
+
+def test_llm_answers_are_kept_separately_for_faithfulness(tmp_path):
+    from ai_core.real_eval import answers_path
+
+    path = tmp_path / "r.jsonl"
+    run_real_eval(FakeRealAgent(), _cases(6), path, model="x:free", budget_calls=100)
+    llm_ids = [r["id"] for r in load_rows(path) if r["generator"] == "llm"]
+    answers = load_rows(answers_path(path))
+    assert [a["id"] for a in answers] == llm_ids and llm_ids
+    assert all(a["answer"] and isinstance(a["evidence"], list) for a in answers)

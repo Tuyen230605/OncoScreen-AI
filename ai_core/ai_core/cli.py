@@ -144,6 +144,51 @@ def eval_real(args: argparse.Namespace) -> int:
     return 0
 
 
+def eval_faithfulness(args: argparse.Namespace) -> int:
+    """E3: chấm từng khẳng định của câu trả lời LLM (file *.answers.jsonl của eval-real) so với đoạn trích."""
+    from pathlib import Path
+
+    from ai_core import faithfulness as fa
+    from ai_core.llm import use_model_override
+    from ai_core.real_eval import load_rows
+
+    if args.kappa:
+        a, b = (fa.read_labels(Path(args.kappa), col) for col in fa.LABEL_COLUMNS)
+        k, n = fa.cohen_kappa(a, b)
+        print(f"Cohen κ (người A vs B): {k} trên {n} khẳng định")
+        if args.judge_labels:
+            judged = {r["claim_id"]: r["label"] for r in load_rows(Path(args.judge_labels))}
+            agreed = {cid: lb for cid, lb in a.items() if b.get(cid) == lb}
+            k2, n2 = fa.cohen_kappa(agreed, judged)
+            print(f"Cohen κ (judge vs nhãn người đồng thuận): {k2} trên {n2} khẳng định")
+        return 0
+    answers = load_rows(Path(args.file))
+    if args.export_labels:
+        n = fa.export_labeling(answers, Path(args.export_labels), limit=args.limit)
+        print(f"Đã xuất {n} khẳng định để gán nhãn → {args.export_labels} (không kèm nhãn judge)")
+        return 0
+    if args.judge == "llm":
+        if not args.judge_model:
+            print("Cần --judge-model (khác họ với model sinh, Q3)")
+            return 2
+        with use_model_override(args.judge_provider or settings.llm_provider, args.judge_model):
+            report, rows = fa.score_answers(answers, fa.llm_judge_answer)
+    else:
+        report, rows = fa.score_answers(answers, fa.lexical_batch)
+    print(f"Judge:                    {args.judge} {args.judge_model or ''}")
+    print(f"Câu trả lời / khẳng định: {report.answers} / {report.factual_claims} (+{report.advice_claims} câu khuyên)")
+    for name in ("supported_rate", "partial_rate", "unsupported_rate", "fully_supported_answers"):
+        v = getattr(report, name)
+        print(f"{name:26s}{'—' if v is None else f'{v:.0%}'}")
+    for ex in report.unsupported_examples:
+        print(f"  ✗ {ex}")
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return 0
+
+
 def run_eval_command(args: argparse.Namespace) -> None:
     """Chạy một lệnh eval; với held-out thì ghi nhật ký sau khi có kết quả."""
     from ai_core import evaluation as ev
@@ -239,6 +284,16 @@ if __name__ == "__main__":
     real.add_argument("--budget", type=int, default=45, help="trần lượt gọi API của phiên (gồm 1 lượt preflight)")
     real.add_argument("--allow-paid", action="store_true")
     real.add_argument("--summary-only", action="store_true", help="chỉ in tổng hợp từ file, không gọi API")
+    fa = sub.add_parser("eval-faithfulness", help="E3: claim-level faithfulness trên *.answers.jsonl của eval-real")
+    fa.add_argument("--file", default=None, help="eval_results/real/<...>.answers.jsonl")
+    fa.add_argument("--judge", choices=("lexical", "llm"), default="lexical")
+    fa.add_argument("--judge-model", default=None)
+    fa.add_argument("--judge-provider", default=None)
+    fa.add_argument("--out", default=None, help="ghi nhãn từng khẳng định (jsonl) để tính κ với nhãn người")
+    fa.add_argument("--export-labels", default=None, help="xuất CSV cho 2 người gán nhãn (Q9)")
+    fa.add_argument("--limit", type=int, default=120)
+    fa.add_argument("--kappa", default=None, help="CSV đã gán nhãn → κ giữa hai người")
+    fa.add_argument("--judge-labels", default=None, help="jsonl từ --out để tính κ judge vs người")
     smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
     smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
@@ -258,6 +313,8 @@ if __name__ == "__main__":
         from ai_core.rag.rerank import download
 
         print(f"Đã tải {download()} vào cache.")
+    elif args.cmd == "eval-faithfulness":
+        raise SystemExit(eval_faithfulness(args))
     elif args.cmd == "eval-real":
         raise SystemExit(eval_real(args))
     elif args.cmd == "llm-smoke":

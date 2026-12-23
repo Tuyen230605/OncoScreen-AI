@@ -5,7 +5,8 @@
   nên một lần eval có thể trải qua nhiều ngày.
 - Dừng khi: sắp vượt ngân sách lượt gọi của phiên (`budget_calls`), hoặc gặp `max_rate_limited` ca liên tiếp bị
   `rate_limited` (quota ngày hết / upstream nghẽn) — các ca đó KHÔNG được ghi để lần sau chạy lại.
-- Chỉ ghi số đếm, nhãn lỗi và điểm; không ghi câu trả lời hay prompt. Ca golden là câu hỏi giả lập.
+- File kết quả chỉ ghi số đếm, nhãn lỗi và điểm. Câu trả lời LLM + đoạn trích (cho E3) ghi riêng vào
+  `*.answers.jsonl`; không ghi prompt. Ca golden là câu hỏi giả lập, không có dữ liệu bệnh nhân thật.
 """
 
 from __future__ import annotations
@@ -31,6 +32,10 @@ TRANSIENT_ERRORS = {"rate_limited", "timeout", "provider_down", "deadline"}
 def result_path(suite: str, split: str, model: str, results_dir: Path = RESULTS_DIR) -> Path:
     slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model)
     return results_dir / f"{suite}-{split}-{slug}.jsonl"
+
+
+def answers_path(path: Path) -> Path:
+    return path.with_name(path.stem + ".answers.jsonl")
 
 
 def load_rows(path: Path) -> list[dict]:
@@ -122,6 +127,13 @@ def run_real_eval(
         }
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if usage["generator"] == "llm":
+            # E3: câu trả lời LLM + đoạn trích đã đưa cho model (ca golden là câu hỏi giả lập, không có dữ liệu thật).
+            sources = reply.sources + [src for sug in reply.suggestions for src in sug.sources]
+            answer = {"id": case["id"], "model": model, "answer": reply.reply,
+                      "evidence": list(dict.fromkeys(src.excerpt for src in sources))}
+            with answers_path(path).open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(answer, ensure_ascii=False) + "\n")
         outcome.new_cases += 1
     outcome.remaining = sum(1 for c in cases if c["id"] not in {r["id"] for r in load_rows(path)})
     return outcome

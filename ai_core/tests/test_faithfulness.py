@@ -1,0 +1,93 @@
+"""E3 — tách khẳng định, judge từ vựng, judge LLM (model giả), xuất file gán nhãn và κ."""
+
+from __future__ import annotations
+
+import csv
+
+import pytest
+
+from ai_core import faithfulness as fa
+
+EVIDENCE = [
+    "Phụ nữ từ 21 đến 65 tuổi nên làm xét nghiệm Pap mỗi 3 năm để tầm soát ung thư cổ tử cung.",
+    "Người 50–74 tuổi nên tầm soát ung thư đại trực tràng bằng xét nghiệm máu ẩn trong phân hằng năm.",
+]
+
+
+def test_split_separates_facts_from_advice_and_questions():
+    answer = (
+        "Phụ nữ từ 21 đến 65 tuổi nên làm Pap mỗi 3 năm. "
+        "Bạn nên trao đổi với bác sĩ để được tư vấn thêm. "
+        "Bạn có thể cho biết tuổi của bạn không?\n"
+        "- Người 50–74 tuổi nên xét nghiệm máu ẩn trong phân hằng năm."
+    )
+    claims = fa.split_claims(answer)
+    kinds = [(c.kind, c.text[:12]) for c in claims]
+    assert [k for k, _ in kinds] == ["factual", "advice", "advice", "factual"]
+
+
+def test_numbers_in_a_sentence_mentioning_doctor_stay_factual():
+    (claim,) = fa.split_claims("Nên chụp nhũ ảnh mỗi 2 năm, hãy hỏi bác sĩ của bạn.")
+    assert claim.kind == "factual"
+
+
+@pytest.mark.parametrize(
+    ("claim", "label"),
+    [
+        ("Phụ nữ 21 đến 65 tuổi nên làm xét nghiệm Pap mỗi 3 năm.", "supported"),
+        ("Phụ nữ 21 đến 65 tuổi nên làm xét nghiệm Pap mỗi 5 năm.", "unsupported"),  # con số không có căn cứ
+        ("Ăn nhiều rau xanh giúp ngăn ngừa hoàn toàn ung thư dạ dày.", "unsupported"),
+    ],
+)
+def test_lexical_judge(claim, label):
+    assert fa.lexical_judge(claim, EVIDENCE) == label
+
+
+def test_score_answers_counts_only_factual_claims():
+    answers = [
+        {"id": "a1", "answer": "Phụ nữ 21 đến 65 tuổi nên làm xét nghiệm Pap mỗi 3 năm. Hãy hỏi bác sĩ của bạn nhé.",
+         "evidence": EVIDENCE},
+        {"id": "a2", "answer": "Ăn nhiều rau xanh giúp ngăn ngừa hoàn toàn ung thư dạ dày.", "evidence": EVIDENCE},
+    ]
+    report, rows = fa.score_answers(answers, fa.lexical_batch)
+    assert report.answers == 2 and report.factual_claims == 2 and report.advice_claims == 1
+    assert report.supported_rate == 0.5 and report.unsupported_rate == 0.5
+    assert report.fully_supported_answers == 0.5
+    assert {r["claim_id"] for r in rows} == {"a1#0", "a2#0"}
+
+
+class _JudgeModel:
+    """Model giả cho `invoke_structured`: trả nhãn cho index 0 và bỏ sót index 1."""
+
+    def with_structured_output(self, schema, include_raw=False):  # noqa: ANN001
+        class _B:
+            def invoke(self, _messages):  # noqa: ANN001
+                parsed = schema(verdicts=[{"index": 0, "label": "supported"}, {"index": 7, "label": "supported"}])
+                return {"raw": None, "parsed": parsed, "parsing_error": None}
+
+        return _B()
+
+
+def test_llm_judge_missing_labels_are_unsupported(monkeypatch):
+    from ai_core import llm
+
+    monkeypatch.setattr(llm, "get_chat_model", lambda: _JudgeModel())
+    labels = fa.llm_judge_answer(["khẳng định một dài", "khẳng định hai dài"], EVIDENCE)
+    assert labels == ["supported", "unsupported"]
+
+
+def test_export_has_no_judge_labels_and_kappa(tmp_path):
+    answers = [{"id": f"c{i}", "answer": "Phụ nữ 21 đến 65 tuổi nên làm Pap mỗi 3 năm.", "evidence": EVIDENCE}
+               for i in range(5)]
+    out = tmp_path / "label.csv"
+    assert fa.export_labeling(answers, out, limit=3) == 3
+    with out.open(encoding="utf-8-sig", newline="") as fh:
+        header = next(csv.reader(fh))
+    assert "label" not in header and {"label_a", "label_b"} <= set(header)
+
+    a = {"1": "supported", "2": "supported", "3": "unsupported", "4": "partial"}
+    assert fa.cohen_kappa(a, dict(a)) == (1.0, 4)
+    b = {"1": "supported", "2": "unsupported", "3": "unsupported", "4": "partial"}
+    k, n = fa.cohen_kappa(a, b)
+    assert n == 4 and 0 < k < 1
+    assert fa.cohen_kappa({}, b) == (None, 0)
