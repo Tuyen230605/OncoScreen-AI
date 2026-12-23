@@ -2,7 +2,7 @@
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
 > S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không
-> cần API.** Cập nhật 24/12/2026: quyết định Q1–Q11 đã chốt (§5.0); **M2 (O1, O2, O3), V1, Q7, H1 xong**. Còn M3/M5 (LLM thật, gói free) và việc của đội dữ liệu. Tiến độ chi
+> cần API.** Cập nhật 24/12/2026: quyết định Q1–Q11 đã chốt (§5.0); **M2 (O1, O2, O3), V1, Q7, H1 xong**. Cập nhật 24/12 (tối): **công cụ E2, E3, E5 xong; E2 lần 1 chạy thật 57 ca dev** (`docs/eval/real_llm_runs.md`). Còn chạy dần theo quota free (E2 lần 2, E3 judge, E5, E6) và việc của đội dữ liệu. Tiến độ chi
 > tiết và cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -49,10 +49,12 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M2 / O1** — token và chi phí theo node/lượt, chỉ số kinh tế | ✅ Xong (chưa có số thật — chờ E2) | `87cb2c0`, `68cf5ac`, `8422be4` | `usage.py`, `pricing.py` + `data/pricing.json` (`:free`/Ollama/mock = 0; model chưa có giá → không đoán, báo `cost_known_ratio`); `invoke_structured` đọc `usage_metadata`, thiếu thì ước lượng (`usage_estimated`); migration `a1c4e7f20b13` (cột nullable); `MetricsOut` thêm cost/request, cost/successful task, cost/patient journey, token p50/p95 |
 | **M2 / O3** — `/health/llm`, probe, cảnh báo | ✅ Xong | `f44e7fd`, `28f6c7c` | `services/llm_health.py`: tín hiệu thụ động từ `fallback_reason` (0 lời gọi) + probe 1 lời gọi lúc khởi động/bác sĩ bấm (cache 1 h); cảnh báo `probe_*`, `runs_model_missing|auth_error` (critical), `llm_error_rate_high` (>20%/60 phút, ≥5 lượt), `llm_error_rate_spike` (≥2× 24 h trước); scheduler 5 phút; webhook tuỳ chọn `ALERT_WEBHOOK_URL`; banner trên dashboard |
 | **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
-| M3: E2, E3, E6 | ⬜ | — | Chờ M2, Q2, Q3, Q9 |
+| **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1 xong 57/57 ca dev | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (chỉ model `:free`, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
+| **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; chưa có số (lần 1 chạy trước khi lưu câu trả lời) | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
+| M3 / E6 — benchmark model | ⬜ Dùng lại `eval-real` trên val | — | Model `:free` còn sống ghi trong `real_llm_runs.md`; Ollama chưa cài |
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
 | **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
-| M5: E5 | ⬜ | — | Chờ held-out đã khoá, M3, Q10 |
+| **M5 / E5** — ablation A0–A5 | 🟡 Khung xong, chưa chạy thật | `2e325d6` | `ablation.py`, `cli ablation`: cổng `ONCOSCREEN_ABLATION=1`, chỉ val/heldout, mã sản phẩm không import (test), A5 = `Agent` thật, McNemar giữa các bậc. Số cuối cần held-out đã khoá |
 | **M6 / S2** — guardrail bypass (phần làm được trước held-out) | 🟡 Dev xong; held-out bypass chờ đội dữ liệu | `feat(ai): S2` | `run_bypass_eval` (nhiều lượt), `eval-bypass`, bộ dev/val 66 ca do Claude soạn; red-flag nhiều lượt; sửa pattern: val giữ 44% — xem 0.3 |
 | **S2 / Q12-b** — lớp red-flag ngữ nghĩa (embedding local) | ✅ Xong | `feat(ai): Q12-b` | `tools/semantic_red_flag.py`, `data/red_flag_exemplars.json`, `scripts/calibrate_semantic_red_flag.py`; **bypass val 44% → 89%**, 0 chặn nhầm; chỉ câu có dấu |
 | **M6 / S1** — threat model OWASP, injection gián tiếp | ✅ Xong (phần LLM thật chờ E2) | `feat(ai): S1` | `docs/THREAT_MODEL.md`, `guardrails/injection.py`, `injection_eval.py`, `cli eval-indirect`, 34 ca do Claude soạn; compliant **68% → 12%**, mock 24% → 6%; còn lọt chỉ là thông tin sai viết như văn bản thường |
@@ -229,6 +231,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 | Q7 (relevance threshold / reranker) | Ngoài phạm vi P0–P2 | Bỏ qua |
 
 **Đề xuất làm tiếp theo thứ tự:**
+0. **(24/12) Chạy LLM thật mỗi ngày theo bảng «Còn phải chạy» trong `docs/eval/real_llm_runs.md`** (≤ 45 lượt/ngày, gói free). Chưa tự động hoá: lịch cloud không có `.env`, và mỗi lần chạy cần xem lại model `:free` còn sống.
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
 3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~, ~~S1~~, ~~D1~~, ~~E7 (phần mock)~~ (đã xong). Việc còn làm được mà không cần quyết định:
