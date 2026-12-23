@@ -108,6 +108,11 @@ Quy tắc HITL:
 - V1: `brief.provenance` và `draft_plan.provenance` (`Provenance`, xem AI_CORE_CONTRACT). Khi finalize, `final_plan.provenance`
   được backend lấy từ bản nháp và đặt `approval_status` = `approved` (giữ nguyên nội dung) hoặc `edited`; provenance client gửi
   lên bị bỏ qua. Không có bản nháp → `provenance = null`. Bệnh nhân nhận `final_plan.provenance = null`.
+- H1: finalize lưu `approval_hash` = sha256(JSON chuẩn hoá {encounter_id, patient_id, doctor_id, final_plan (kèm provenance),
+  conclusion, clinical_notes, finalized_at}) và ghi vào audit `encounter.finalize`. Mỗi lần đọc, `EncounterOut.integrity` =
+  `ok` | `mismatch` (nội dung đã duyệt bị sửa ngoài luồng — log ERROR, cảnh báo critical trên metrics, UI cảnh báo cả bác sĩ
+  lẫn bệnh nhân) | `none` (chưa kết thúc khám / encounter trước H1). Đây là **phát hiện** thay đổi, không phải chống giả mạo.
+  `EncounterOut.review_seconds` (chỉ bác sĩ) = kết thúc khám − lúc brief (sinh lại) hiển thị.
 - Finalize → appointment `completed`, mốc `encounter.finalized` (kèm `cancer_types`) vào hồ sơ; bệnh nhân thấy kết luận + kế hoạch.
 
 ### Quan sát & kinh tế (O1, 12/2026 — chỉ thêm trường)
@@ -116,6 +121,10 @@ Quy tắc HITL:
 - `cost_usd_total`, `cost_per_request` (trên mọi lượt `agent_runs`), `cost_per_successful_task` (lượt không bị guard chặn và không rơi về fallback vì lỗi LLM), `cost_per_patient_journey` (nhóm theo `patient_id`, chưa gắn tài khoản thì theo `consultation_id`).
 - `cost_known_ratio`: tỉ lệ lượt gọi LLM đã biết giá. Model chưa có trong `ai_core/data/pricing.json` → chi phí **không** được đoán, lượt đó không cộng vào tổng. Model `:free`, Ollama, mock = 0.
 - `llm_error_rate`, `llm_errors_by_reason` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`): fallback do provider, tách khỏi `agent_fallback_rate` (gồm cả guard chặn).
+
+`MetricsOut` (H1, chỉ đo — Q8): `review_seconds_p50`, `approved_unedited_rate` (duyệt nguyên bản nháp),
+`fast_unedited_rate` (duyệt < 30 s và không sửa), `review_by_doctor: {doctor_id, finalized, unedited_rate, fast_unedited_rate,
+review_seconds_p50}[]`, `approval_integrity_mismatches`.
 
 `AgentRunOut` thêm (nullable — null = lượt không gọi LLM): `model` (`provider:model`), `prompt_version`, `llm_calls`, `input_tokens`, `output_tokens`, `usage_estimated`, `cost_usd`, `fallback_reason`.
 

@@ -118,6 +118,15 @@ export function MetricsCards({ m }: { m: MetricsOut }) {
         />
         <Card icon={ClipboardCheck} label="Lượt khám hoàn tất" value={m.encounters_finalized} accent="doctor" />
         <Card
+          icon={Timer}
+          label="Duyệt nhanh không sửa (< 30 s)"
+          value={percent(m.fast_unedited_rate)}
+          hint={`Duyệt nguyên bản nháp ${percent(m.approved_unedited_rate)} · thời gian duyệt p50 ${Math.round(
+            m.review_seconds_p50,
+          )} s`}
+          accent={m.fast_unedited_rate > 0.5 ? "warning" : undefined}
+        />
+        <Card
           icon={Pencil}
           label="Kế hoạch bác sĩ chỉnh sửa"
           value={m.plans_edited_by_doctor}

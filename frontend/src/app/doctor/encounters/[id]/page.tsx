@@ -378,6 +378,12 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
               )}
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-slate-800">Kế hoạch đã duyệt</h3>
+                {enc.integrity === "mismatch" && (
+                  <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                    Nội dung đã duyệt của lần khám này đã bị thay đổi ngoài quy trình (không khớp dấu kiểm). Không dùng
+                    kế hoạch này cho tới khi kiểm tra lại với quản trị hệ thống.
+                  </p>
+                )}
                 {enc.final_plan && enc.final_plan.items.length > 0 ? (
                   <PlanTable plan={enc.final_plan} tone="doctor" />
                 ) : (

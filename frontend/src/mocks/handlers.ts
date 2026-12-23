@@ -1187,6 +1187,11 @@ export const getMetrics = () =>
       llm_error_rate: 0,
       llm_errors_by_reason: {},
       alerts: [],
+      review_seconds_p50: 0,
+      approved_unedited_rate: 0,
+      fast_unedited_rate: 0,
+      review_by_doctor: [],
+      approval_integrity_mismatches: 0,
     };
   });
 

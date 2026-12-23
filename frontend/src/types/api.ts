@@ -328,6 +328,8 @@ export interface EncounterOut {
   created_at: string;
   reminders: ReminderOut[];
   disclaimer: string;
+  integrity?: "ok" | "mismatch" | "none"; // H1: mismatch = nội dung đã duyệt bị sửa ngoài luồng
+  review_seconds?: number | null; // H1: chỉ bác sĩ — từ lúc brief hiển thị tới khi kết thúc khám
 }
 export interface FinalizeEncounterIn {
   conclusion: string; // bắt buộc
@@ -425,6 +427,19 @@ export interface MetricsOut {
   llm_error_rate: number;
   llm_errors_by_reason: Partial<Record<LlmErrorType, number>>;
   alerts: AlertOut[];
+  // H1 — automation bias (chỉ đo) và toàn vẹn phê duyệt
+  review_seconds_p50: number;
+  approved_unedited_rate: number;
+  fast_unedited_rate: number; // duyệt < 30 s và không sửa
+  review_by_doctor: DoctorReviewOut[];
+  approval_integrity_mismatches: number;
+}
+export interface DoctorReviewOut {
+  doctor_id: string;
+  finalized: number;
+  unedited_rate: number;
+  fast_unedited_rate: number;
+  review_seconds_p50: number;
 }
 export interface AlertOut {
   code: string; // probe_<kind> | runs_<kind> | llm_error_rate_high | llm_error_rate_spike

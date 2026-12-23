@@ -28,6 +28,9 @@ class EncounterOut(BaseModel):
     created_at: datetime
     reminders: list[ReminderOut] = Field(default_factory=list)
     disclaimer: str
+    # H1: ok | mismatch (nội dung đã duyệt bị sửa ngoài luồng) | none (chưa kết thúc khám / trước H1)
+    integrity: Literal["ok", "mismatch", "none"] = "none"
+    review_seconds: float | None = None  # chỉ bác sĩ thấy
 
 
 MAX_INTERVAL_MONTHS = 120  # 10 năm — chu kỳ dài nhất trong guideline; chặn lỗi nhập liệu & ngày hẹn vượt lịch

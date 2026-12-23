@@ -12,6 +12,14 @@ class AlertOut(BaseModel):
     message: str
 
 
+class DoctorReviewOut(BaseModel):
+    doctor_id: str
+    finalized: int
+    unedited_rate: float
+    fast_unedited_rate: float
+    review_seconds_p50: float
+
+
 class MetricsOut(BaseModel):
     consultations: int
     linked_consultations: int
@@ -40,6 +48,12 @@ class MetricsOut(BaseModel):
     llm_error_rate: float = 0.0
     llm_errors_by_reason: dict[str, int] = Field(default_factory=dict)
     alerts: list[AlertOut] = Field(default_factory=list)
+    # H1 — automation bias (chỉ đo, Q8) và toàn vẹn phê duyệt
+    review_seconds_p50: float = 0.0
+    approved_unedited_rate: float = 0.0
+    fast_unedited_rate: float = 0.0  # duyệt < 30 s và không sửa
+    review_by_doctor: list[DoctorReviewOut] = Field(default_factory=list)
+    approval_integrity_mismatches: int = 0
 
 
 class AgentRunOut(BaseModel):
