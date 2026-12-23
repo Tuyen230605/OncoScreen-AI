@@ -1186,6 +1186,7 @@ export const getMetrics = () =>
       cost_per_patient_journey: 0,
       llm_error_rate: 0,
       llm_errors_by_reason: {},
+      alerts: [],
     };
   });
 

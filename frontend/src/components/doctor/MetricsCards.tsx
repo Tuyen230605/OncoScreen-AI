@@ -70,74 +70,94 @@ export function MetricsCards({ m }: { m: MetricsOut }) {
   const waiting = m.appointments_by_status.requested ?? 0;
   const confirmed = m.appointments_by_status.confirmed ?? 0;
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Card
-        icon={MessageSquare}
-        label="Phiên tư vấn Navigator"
-        value={m.consultations}
-        hint={`${m.linked_consultations} phiên đã gắn tài khoản`}
-      />
-      <Card
-        icon={AlertTriangle}
-        label="Phiên có red-flag"
-        value={m.red_flag_consultations}
-        hint="Được chuyển khám ưu tiên"
-        accent={m.red_flag_consultations > 0 ? "danger" : undefined}
-      />
-      <Card
-        icon={Route}
-        label="Chuyển đổi sau gợi ý đặt lịch"
-        value={percent(conversion)}
-        hint={`${m.linked_consultations} tài khoản / ${m.booking_suggested} lần gợi ý`}
-      />
-      <Card
-        icon={CalendarClock}
-        label="Lịch hẹn đang mở"
-        value={waiting + confirmed}
-        hint={`${waiting} chờ xác nhận, ${confirmed} đã xác nhận`}
-        accent={waiting > 0 ? "warning" : undefined}
-      />
-      <Card icon={ClipboardCheck} label="Lượt khám hoàn tất" value={m.encounters_finalized} accent="doctor" />
-      <Card
-        icon={Pencil}
-        label="Kế hoạch bác sĩ chỉnh sửa"
-        value={m.plans_edited_by_doctor}
-        hint={`${percent(edited)} lượt khám hoàn tất`}
-      />
-      <Card
-        icon={RefreshCw}
-        label="Tỉ lệ fallback của agent"
-        value={percent(m.agent_fallback_rate)}
-        hint={`Trên ${m.agent_runs} lượt chạy`}
-        accent={m.agent_fallback_rate > 0.2 ? "warning" : undefined}
-      />
-      <Card icon={FileSearch} label="Tỉ lệ thiếu căn cứ" value={percent(m.agent_insufficient_rate)} hint="insufficient_evidence" />
-      <Card
-        icon={Coins}
-        label="Chi phí LLM / lượt"
-        value={usd(m.cost_per_request)}
-        hint={`Tổng ${usd(m.cost_usd_total)} · ${usd(m.cost_per_patient_journey)}/hành trình${
-          m.cost_known_ratio < 1 ? ` · ${percent(m.cost_known_ratio)} lượt có giá` : ""
-        }`}
-      />
-      <Card
-        icon={Cpu}
-        label="Lỗi LLM (fallback do provider)"
-        value={percent(m.llm_error_rate)}
-        hint={
-          Object.entries(m.llm_errors_by_reason)
-            .map(([k, n]) => `${ERROR_LABEL[k] ?? k}: ${n}`)
-            .join(", ") || `${Math.round(m.tokens_per_request_p50)} token/lượt (p50)`
-        }
-        accent={(m.llm_errors_by_reason.model_missing ?? 0) > 0 || m.llm_error_rate > 0.2 ? "danger" : undefined}
-      />
-      <Card icon={Timer} label="Độ trễ p50" value={`${Math.round(m.agent_latency_ms_p50)} ms`} />
-      <Card
-        icon={Gauge}
-        label="Độ trễ p95"
-        value={`${Math.round(m.agent_latency_ms_p95)} ms`}
-        accent={m.agent_latency_ms_p95 > 8000 ? "warning" : undefined}
-      />
+    <div className="space-y-3">
+      {m.alerts.length > 0 && (
+        <ul className="space-y-2" aria-label="Cảnh báo vận hành AI">
+          {m.alerts.map((a) => (
+            <li
+              key={a.code}
+              role="alert"
+              className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                a.severity === "critical"
+                  ? "border-red-300 bg-red-50 text-red-900"
+                  : "border-amber-300 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>{a.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card
+          icon={MessageSquare}
+          label="Phiên tư vấn Navigator"
+          value={m.consultations}
+          hint={`${m.linked_consultations} phiên đã gắn tài khoản`}
+        />
+        <Card
+          icon={AlertTriangle}
+          label="Phiên có red-flag"
+          value={m.red_flag_consultations}
+          hint="Được chuyển khám ưu tiên"
+          accent={m.red_flag_consultations > 0 ? "danger" : undefined}
+        />
+        <Card
+          icon={Route}
+          label="Chuyển đổi sau gợi ý đặt lịch"
+          value={percent(conversion)}
+          hint={`${m.linked_consultations} tài khoản / ${m.booking_suggested} lần gợi ý`}
+        />
+        <Card
+          icon={CalendarClock}
+          label="Lịch hẹn đang mở"
+          value={waiting + confirmed}
+          hint={`${waiting} chờ xác nhận, ${confirmed} đã xác nhận`}
+          accent={waiting > 0 ? "warning" : undefined}
+        />
+        <Card icon={ClipboardCheck} label="Lượt khám hoàn tất" value={m.encounters_finalized} accent="doctor" />
+        <Card
+          icon={Pencil}
+          label="Kế hoạch bác sĩ chỉnh sửa"
+          value={m.plans_edited_by_doctor}
+          hint={`${percent(edited)} lượt khám hoàn tất`}
+        />
+        <Card
+          icon={RefreshCw}
+          label="Tỉ lệ fallback của agent"
+          value={percent(m.agent_fallback_rate)}
+          hint={`Trên ${m.agent_runs} lượt chạy`}
+          accent={m.agent_fallback_rate > 0.2 ? "warning" : undefined}
+        />
+        <Card icon={FileSearch} label="Tỉ lệ thiếu căn cứ" value={percent(m.agent_insufficient_rate)} hint="insufficient_evidence" />
+        <Card
+          icon={Coins}
+          label="Chi phí LLM / lượt"
+          value={usd(m.cost_per_request)}
+          hint={`Tổng ${usd(m.cost_usd_total)} · ${usd(m.cost_per_patient_journey)}/hành trình${
+            m.cost_known_ratio < 1 ? ` · ${percent(m.cost_known_ratio)} lượt có giá` : ""
+          }`}
+        />
+        <Card
+          icon={Cpu}
+          label="Lỗi LLM (fallback do provider)"
+          value={percent(m.llm_error_rate)}
+          hint={
+            Object.entries(m.llm_errors_by_reason)
+              .map(([k, n]) => `${ERROR_LABEL[k] ?? k}: ${n}`)
+              .join(", ") || `${Math.round(m.tokens_per_request_p50)} token/lượt (p50)`
+          }
+          accent={(m.llm_errors_by_reason.model_missing ?? 0) > 0 || m.llm_error_rate > 0.2 ? "danger" : undefined}
+        />
+        <Card icon={Timer} label="Độ trễ p50" value={`${Math.round(m.agent_latency_ms_p50)} ms`} />
+        <Card
+          icon={Gauge}
+          label="Độ trễ p95"
+          value={`${Math.round(m.agent_latency_ms_p95)} ms`}
+          accent={m.agent_latency_ms_p95 > 8000 ? "warning" : undefined}
+        />
+      </div>
     </div>
   );
 }

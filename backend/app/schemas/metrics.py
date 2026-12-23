@@ -6,6 +6,12 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+class AlertOut(BaseModel):
+    code: str
+    severity: str  # warning | critical
+    message: str
+
+
 class MetricsOut(BaseModel):
     consultations: int
     linked_consultations: int
@@ -33,6 +39,7 @@ class MetricsOut(BaseModel):
     # O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung.
     llm_error_rate: float = 0.0
     llm_errors_by_reason: dict[str, int] = Field(default_factory=dict)
+    alerts: list[AlertOut] = Field(default_factory=list)
 
 
 class AgentRunOut(BaseModel):

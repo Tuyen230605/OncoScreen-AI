@@ -123,6 +123,18 @@ Scheduler chuyển `scheduled → due` khi tới hạn và sinh lời nhắc. Ho
 ## 6. Health
 `GET /health` → `{ status:"ok", agent:"mock"|"real", db:"ok" }`
 
+`GET /health/llm` (O3, công khai, **không bao giờ tự gọi model**) →
+`{ status: "ok"|"degraded"|"down"|"mock"|"unknown", model, last_probe: {status, model, checked_at, error_kind, latency_ms}|null,
+recent: {window_minutes, runs, llm_attempts, llm_errors, errors_by_reason, error_rate, baseline_error_rate}, alerts: AlertOut[] }`.
+`POST /doctor/llm-probe` (bác sĩ) gọi model **một lần** (tốn 1 lượt quota), cache 1 giờ, trả cùng dạng. Backend cũng probe
+một lần lúc khởi động (`LLM_PROBE_ON_STARTUP`).
+
+`AlertOut = { code, severity: "warning"|"critical", message }` — cũng có trong `MetricsOut.alerts`. Mã:
+`probe_<kind>` (probe thất bại; `model_missing`/`auth_error` = critical), `runs_<kind>` (lượt gần đây rơi về câu mẫu vì
+model bị gỡ/sai khoá — critical), `llm_error_rate_high` (tỉ lệ lỗi LLM > 20% trong 60 phút, ≥ 5 lượt), `llm_error_rate_spike`
+(≥ 2× mức 24 giờ trước). Scheduler kiểm 5 phút/lần, cảnh báo mới → log `llm_alert` và webhook nếu đặt `ALERT_WEBHOOK_URL`
+(payload chỉ có code/severity/message).
+
 ## Ví dụ luồng FE
 ```
 (ẩn danh) POST /navigator/consultations → lưu {id, access_token} ở localStorage

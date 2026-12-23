@@ -408,6 +408,12 @@ export interface MetricsOut {
   // O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung
   llm_error_rate: number;
   llm_errors_by_reason: Partial<Record<LlmErrorType, number>>;
+  alerts: AlertOut[];
+}
+export interface AlertOut {
+  code: string; // probe_<kind> | runs_<kind> | llm_error_rate_high | llm_error_rate_spike
+  severity: "warning" | "critical";
+  message: string;
 }
 
 // ---------- chung
