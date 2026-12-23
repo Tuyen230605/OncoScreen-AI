@@ -100,3 +100,19 @@ def test_sqlite_dev_db_gets_new_nullable_columns(tmp_path, monkeypatch):
     assert {"cost_usd", "llm_calls", "fallback_reason", "model"} <= columns
     with engine.connect() as conn:
         assert conn.execute(text("SELECT agent FROM agent_runs")).scalar() == "navigator"
+
+
+def test_persisted_trace_has_no_conversation_text(client):
+    """O2: trace lưu ở agent_runs (bác sĩ xem) chỉ có metadata — không có câu người dùng hay câu trả lời."""
+    from tests.conftest import say, start_consultation
+
+    cid, headers = start_consultation(client)
+    message = "Tôi là nữ 45 tuổi, mẹ tôi bị ung thư vú. Tôi nên tầm soát gì?"
+    reply = say(client, cid, headers, message)["last_reply"]["reply"]
+    with SessionLocal() as db:
+        run = db.query(AgentRun).one()
+    for event in run.events:
+        for value in event.values():
+            if isinstance(value, str):
+                assert value not in message and "ung thư vú" not in value and value not in reply[:40]
+    assert run.llm_calls is None and run.cost_usd is None  # MockAgent: không gọi LLM, không ghi chi phí

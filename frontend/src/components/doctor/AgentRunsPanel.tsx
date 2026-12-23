@@ -22,6 +22,19 @@ function Flag({ children, tone }: { children: ReactNode; tone: "danger" | "warn"
   return <span className={`badge border ${cls}`}>{children}</span>;
 }
 
+/** Dòng tóm tắt O1/O2: model, phiên bản prompt, số lời gọi, token, chi phí — chỉ số, không nội dung. */
+function UsageLine({ r }: { r: AgentRunOut }) {
+  if (!r.llm_calls) return <p className="text-xs text-slate-500">Lượt này không gọi LLM.</p>;
+  const tokens = `${r.input_tokens ?? 0} vào / ${r.output_tokens ?? 0} ra token${r.usage_estimated ? " (ước lượng)" : ""}`;
+  const cost = r.cost_usd == null ? "chưa có giá" : `$${r.cost_usd.toFixed(5)}`;
+  return (
+    <p className="text-xs text-slate-600">
+      <span className="font-medium text-slate-800">{r.model ?? "không rõ model"}</span> · prompt {r.prompt_version ?? "?"} ·{" "}
+      {r.llm_calls} lời gọi · {tokens} · {cost}
+    </p>
+  );
+}
+
 /** Bảng observability: các lượt chạy agent (GET /doctor/agent-runs). */
 export function AgentRunsPanel() {
   const [agent, setAgent] = useState<AgentName | "">("");
@@ -114,7 +127,11 @@ export function AgentRunsPanel() {
                       {r.next_action && <Flag tone="neutral">{NEXT_ACTION_LABEL[r.next_action]}</Flag>}
                       {r.insufficient_evidence && <Flag tone="warn">Thiếu căn cứ</Flag>}
                       {r.guard_blocked && <Flag tone="warn">Guard chặn</Flag>}
-                      {r.generator === "template_fallback" && <Flag tone="warn">Fallback</Flag>}
+                      {r.generator === "template_fallback" && (
+                        <Flag tone={r.fallback_reason === "model_missing" ? "danger" : "warn"}>
+                          Fallback{r.fallback_reason ? `: ${r.fallback_reason}` : ""}
+                        </Flag>
+                      )}
                     </span>
                     <ChevronDown
                       className={`hidden h-4 w-4 text-slate-500 transition-transform lg:block ${expanded ? "rotate-180" : ""}`}
@@ -131,6 +148,7 @@ export function AgentRunsPanel() {
                           Xem hồ sơ bệnh nhân liên quan
                         </Link>
                       )}
+                      <UsageLine r={r} />
                       <TraceEvents events={r.events} />
                     </div>
                   )}
