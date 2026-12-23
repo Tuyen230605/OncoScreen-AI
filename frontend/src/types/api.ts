@@ -136,11 +136,24 @@ export interface PlanItem {
   sources: Source[];
   priority: number;
 }
+/** V1 — kết quả dựa trên gì. `approval_status` do backend đặt khi bác sĩ kết thúc khám. Bệnh nhân không thấy. */
+export interface Provenance {
+  evidence: string[]; // doc_id guideline đã dùng
+  rule_ids: string[];
+  rules_version: string;
+  prompt_version: string;
+  model: string;
+  index_version: string | null;
+  corpus_version: string | null;
+  index_stale: boolean | null;
+  approval_status: "draft" | "approved" | "edited";
+}
 export interface ScreeningPlan {
   items: PlanItem[];
   general_advice: string;
   generated_at: string;
   model: string;
+  provenance?: Provenance | null;
 }
 export interface EducationContent {
   cancer_type: CancerType;
@@ -297,6 +310,7 @@ export interface ClinicalBrief {
   model: string;
   trace_id: string;
   trace_events: TraceEvent[];
+  provenance?: Provenance | null;
 }
 export interface EncounterOut {
   id: string;

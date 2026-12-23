@@ -105,6 +105,9 @@ Quy tắc HITL:
 - Không gửi `final_plan` và `use_draft != false` → dùng `draft_plan` của Copilot. `final_plan: null` hoặc `use_draft=false` mà không gửi plan → kết thúc khám không lập kế hoạch (vẫn bắt buộc `conclusion`).
 - Plan gửi lên phải qua `validate_plan` (mỗi item có nguồn là tài liệu có trong kho guideline; không có ngôn ngữ chẩn đoán ở mọi trường văn bản) → vi phạm 400. `interval_months` tối đa 120 → vượt 422.
 - Plan khác bản nháp (kể cả bỏ bản nháp) → audit `plan.edit` (before/after). Reminder chỉ sinh cho item có `next_due`.
+- V1: `brief.provenance` và `draft_plan.provenance` (`Provenance`, xem AI_CORE_CONTRACT). Khi finalize, `final_plan.provenance`
+  được backend lấy từ bản nháp và đặt `approval_status` = `approved` (giữ nguyên nội dung) hoặc `edited`; provenance client gửi
+  lên bị bỏ qua. Không có bản nháp → `provenance = null`. Bệnh nhân nhận `final_plan.provenance = null`.
 - Finalize → appointment `completed`, mốc `encounter.finalized` (kèm `cancer_types`) vào hồ sơ; bệnh nhân thấy kết luận + kế hoạch.
 
 ### Quan sát & kinh tế (O1, 12/2026 — chỉ thêm trường)

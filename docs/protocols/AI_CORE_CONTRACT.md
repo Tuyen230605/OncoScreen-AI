@@ -72,6 +72,10 @@ Source         { doc_id, title, section?, excerpt, url? }      // Copilot: doc_i
 PlanItem       { cancer_type, method, start_age?, interval_months>0, next_due?, rationale, sources[≥1], priority 1–5 }
 ScreeningPlan  { items[≥1], general_advice, generated_at, model }
 QuestionAnswer { answer, sources, disclaimer, trace_id, insufficient_evidence, trace_events }
+Provenance     { evidence: doc_id[], rule_ids, rules_version, prompt_version, model, index_version?, corpus_version?,
+                 index_stale?, approval_status: "draft"|"approved"|"edited" }
+               // V1: có ở ClinicalBrief.provenance và ScreeningPlan.provenance (tuỳ chọn). Agent luôn trả "draft";
+               // backend đặt approved/edited khi bác sĩ kết thúc khám (lấy từ bản nháp, không tin client).
 TraceEvent     = dict[str, str|int|float|bool]   // {node, status, duration_ms, …thuộc tính}
 ```
 

@@ -207,6 +207,26 @@ class PlanItem(BaseModel):
     priority: int = Field(default=1, ge=1, le=5, description="1 = ưu tiên cao nhất")
 
 
+class Provenance(BaseModel):
+    """V1 — kết quả dựa trên gì: bằng chứng, luật + phiên bản, prompt, model, index, trạng thái duyệt.
+
+    Chỉ metadata (không có nội dung hồ sơ). `approval_status` do backend đặt lúc bác sĩ kết thúc khám,
+    không tin client.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence: list[str] = Field(default_factory=list, description="doc_id các tài liệu guideline đã dùng")
+    rule_ids: list[str] = Field(default_factory=list)
+    rules_version: str
+    prompt_version: str
+    model: str
+    index_version: str | None = None
+    corpus_version: str | None = None
+    index_stale: bool | None = Field(default=None, description="true = index cũ hơn kho guideline (quên ingest)")
+    approval_status: Literal["draft", "approved", "edited"] = "draft"
+
+
 class ScreeningPlan(BaseModel):
     """Kế hoạch theo dõi cá nhân. AI chỉ soạn nháp; chỉ có hiệu lực khi bác sĩ duyệt (S4)."""
 
@@ -216,6 +236,7 @@ class ScreeningPlan(BaseModel):
     general_advice: str = ""
     generated_at: datetime
     model: str = Field(description="tên model/agent đã sinh plan, vd. openai/gpt-5.4-mini | mock | doctor")
+    provenance: Provenance | None = None
 
 
 # --------------------------------------------------------------------------- Navigator (người dùng)
@@ -320,6 +341,7 @@ class ClinicalBrief(BaseModel):
     model: str
     trace_id: str
     trace_events: list[TraceEvent] = Field(default_factory=list)
+    provenance: Provenance | None = None
 
 
 # --------------------------------------------------------------------------- hỏi đáp & giáo dục
