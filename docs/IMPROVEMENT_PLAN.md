@@ -1,7 +1,8 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
-> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). **M0 xong; M1 phần code xong, held-out chưa khoá.** Tiến độ chi tiết và cách
-> tiếp tục: **mục 0** ngay bên dưới.
+> Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
+> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b).** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
+> cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
 > đã được kiểm lại trong source dưới đây.
@@ -21,10 +22,14 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 
 ---
 
-## 0. Tiến độ và cách tiếp tục (cập nhật 10/12/2026)
+## 0. Tiến độ và cách tiếp tục (cập nhật 23/12/2026)
 
-> Mục này để mở lại công việc sau. Mọi thứ dưới đây đã commit trên `feature/plan-execution-nov`, **chưa push** (8 commit
-> trước `origin`). Chi tiết từng hạng mục vẫn ở mục 2; thứ tự milestone ở mục 3.
+> Mục này để mở lại công việc sau. Mọi thứ dưới đây đã commit và push lên `origin/feature/plan-execution-nov`
+> (23/12/2026). Chi tiết từng hạng mục vẫn ở mục 2; thứ tự milestone ở mục 3.
+>
+> **Tóm tắt kết quả đến nay:** fault-injection 10 kiểu lỗi (R1), ngân sách thời gian 30 s/lượt, ngân sách ngữ cảnh giữ
+> 100% mốc an toàn và giảm 48% token ở hồ sơ 30 mốc (C1), phát hiện red-flag chỉ đạt 44% trên câu chưa thấy và nâng lên
+> 89% bằng lớp so khớp ngữ nghĩa local (S2, Q12-b). Chưa có số nào trên held-out độc lập, chưa có token/chi phí thật.
 
 ### 0.1 Trạng thái theo hạng mục
 
@@ -163,9 +168,13 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 **Đề xuất làm tiếp theo thứ tự:**
 1. Gửi bản giao việc cho đội dữ liệu (0.5) để held-out không chặn M5.
 2. Nếu Q5 đã có câu trả lời → M2 theo thứ tự O1 → O3 → O2.
-3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~ (đã xong). Việc còn làm được mà không cần quyết định: V1 (ghi 2 quy tắc engine đang áp
-   dụng vào `screening_rules.json` — cần chốt y khoa trước, xem 0.3 mục 1), S2 (test bypass guardrail: không dấu, đồng nghĩa,
-   nhiều lượt — dùng bộ dev, không đụng held-out). Các hạng mục còn lại đều chờ Q1/Q2/Q5 hoặc held-out.
+3. Nếu Q5 chưa có → ~~R1~~, ~~C1~~, ~~S2 (dev)~~, ~~Q12-b~~ (đã xong). Việc còn làm được mà không cần quyết định:
+   - V1: ghi 2 quy tắc engine đang áp dụng vào `screening_rules.json` — cần chốt y khoa trước (0.3 mục 1).
+   - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
+     hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.
+   - Đưa trạng thái lớp ngữ nghĩa (`detector_status()`) và tỉ lệ `llm_error_type` lên health/metrics — thuộc O3, cần Q5.
+4. Đội dữ liệu: ngoài T1–T4, cần soạn held-out **bypass** (≥ 60 ca, ≥ 15 nhiều lượt, đủ có dấu/không dấu) để có số
+   red-flag khách quan; khoá bằng `scripts/lock_heldout.py --add <file>:bypass`.
 
 ### 0.5 Việc chưa làm nhưng đã bàn
 
