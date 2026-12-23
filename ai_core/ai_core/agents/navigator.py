@@ -671,12 +671,11 @@ class NavigatorAgent:
         self, message: str, trace_id: str, deadline: float | None = None
     ) -> tuple[IntakeProfile | None, str | None]:
         """Trả `(hồ sơ trích xuất | None, nhãn lỗi LLM | None)`."""
-        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         try:
-            model = get_chat_model().with_structured_output(_ExtractedIntake)
-            raw = invoke_with_deadline(
-                model,
+            raw = invoke_structured(
+                _ExtractedIntake,
                 [
                     SystemMessage(content=INTAKE_EXTRACT_SYSTEM_PROMPT),
                     HumanMessage(content=message),
@@ -697,7 +696,7 @@ class NavigatorAgent:
 
     def _llm_reply(self, state: NavigatorState) -> tuple[tuple[str, list[Source]] | None, str, str | None]:
         """Trả `(bản nháp | None, kết quả guard, nhãn lỗi LLM | None)`."""
-        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         suggestions = state.get("suggestions", [])
         allowed = {src.doc_id: src for s in suggestions for src in s.sources}
@@ -723,10 +722,9 @@ class NavigatorAgent:
             message=state["message"],
         )
         try:
-            model = get_chat_model().with_structured_output(_DraftReply)
             draft = _DraftReply.model_validate(
-                invoke_with_deadline(
-                    model,
+                invoke_structured(
+                    _DraftReply,
                     [SystemMessage(content=NAVIGATOR_SYSTEM_PROMPT), HumanMessage(content=prompt)],
                     state.get("deadline"),
                 )

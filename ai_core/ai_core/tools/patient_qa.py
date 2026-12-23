@@ -19,6 +19,7 @@ from ai_core.prompts import PATIENT_QA_PROMPT, PATIENT_QA_SYSTEM_PROMPT
 from ai_core.schemas import QuestionAnswer, ScreeningPlan, Source
 from ai_core.text import fold
 from ai_core.tools.red_flag_detector import detect_red_flags, urgent_guidance
+from ai_core.usage import with_llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ def _fallback(trace_id: str, message: str = NO_ANSWER) -> QuestionAnswer:
     return QuestionAnswer(answer=message, disclaimer=DISCLAIMER_VI, trace_id=trace_id, insufficient_evidence=True)
 
 
+@with_llm_usage
 def answer_question(question: str, plan: ScreeningPlan | None, use_llm: bool = True) -> QuestionAnswer:
     trace_id = new_trace_id("qa")
     red_flag = detect_red_flags([], question)
@@ -72,13 +74,12 @@ def answer_question(question: str, plan: ScreeningPlan | None, use_llm: bool = T
         plan=plan_json,
         sources=json.dumps([s.model_dump(mode="json") for s in source_map.values()], ensure_ascii=False),
     )
-    from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline, turn_deadline
+    from ai_core.llm import classify_llm_error, invoke_structured, turn_deadline
 
     try:
-        model = get_chat_model().with_structured_output(AnswerDraft)
         draft = AnswerDraft.model_validate(
-            invoke_with_deadline(
-                model,
+            invoke_structured(
+                AnswerDraft,
                 [SystemMessage(content=PATIENT_QA_SYSTEM_PROMPT), HumanMessage(content=prompt)],
                 turn_deadline(),
             )

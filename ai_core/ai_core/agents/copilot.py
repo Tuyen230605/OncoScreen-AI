@@ -54,6 +54,7 @@ from ai_core.schemas import (
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
 from ai_core.tools.red_flag_detector import codes_from_text, result_for_codes
+from ai_core.usage import with_llm_usage
 
 logger = logging.getLogger(__name__)
 AGENT = "copilot"
@@ -280,13 +281,12 @@ class ClinicalCopilot:
             suggestions=suggestions_json,
             gaps="\n".join(state.get("gaps", [])) or "không",
         )
-        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         try:
-            model = get_chat_model().with_structured_output(_BriefDraft)
             draft = _BriefDraft.model_validate(
-                invoke_with_deadline(
-                    model,
+                invoke_structured(
+                    _BriefDraft,
                     [SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)],
                     state.get("deadline"),
                 )
@@ -382,6 +382,7 @@ class ClinicalCopilot:
 
     # ------------------------------------------------------------------ hỏi đáp
 
+    @with_llm_usage
     def ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
         trace_id = new_trace_id("copilot")
         if is_out_of_scope_request(question):
@@ -410,7 +411,7 @@ class ClinicalCopilot:
         fallback = self._extractive_answer(ranked, trace_id, events)
         if not self.use_llm or not ranked:
             return fallback
-        from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         # C1: mốc tầng 0 (cảnh báo, kết luận gần nhất, tiền sử) luôn có trong ngữ cảnh, dù BM25 không xếp hạng cao.
         safety_ids = select_events(record.events, max_optional=0).safety_ids
@@ -432,10 +433,9 @@ class ClinicalCopilot:
             history=json.dumps([t.model_dump() for t in clip_history(history)], ensure_ascii=False),
         )
         try:
-            model = get_chat_model().with_structured_output(_AnswerDraft)
             draft = _AnswerDraft.model_validate(
-                invoke_with_deadline(
-                    model,
+                invoke_structured(
+                    _AnswerDraft,
                     [SystemMessage(content=COPILOT_SYSTEM_PROMPT), HumanMessage(content=prompt)],
                     turn_deadline(),
                 )

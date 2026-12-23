@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "notes": "O1: giá USD / 1 triệu token theo `provider:model` hoặc `model`. Chỉ ghi giá đã kiểm trên trang của provider, kèm ngày kiểm (`checked_on`). Model `:free` (OpenRouter), provider ollama và mock luôn tính 0 (pricing.py). Model không có ở đây → cost_usd = null (chưa biết), không đoán giá. Đợt hiện tại dùng gói free (Q2, 23/12/2026) nên bảng để trống.",
+  "models": {}
+}

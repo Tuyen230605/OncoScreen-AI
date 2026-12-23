@@ -15,6 +15,7 @@ from time import monotonic
 from typing import Any
 
 from ai_core.schemas import TraceEvent
+from ai_core.usage import usage_scope
 
 logger = logging.getLogger("ai_core.trace")
 Sink = Callable[[str, str, TraceEvent], None]  # (agent, trace_id, event)
@@ -44,7 +45,8 @@ def traced(agent: str, name: str, fn: Callable[[dict], dict]) -> Callable[[dict]
     def run(state: dict) -> dict:
         start = monotonic()
         try:
-            output = fn(state)
+            with usage_scope() as usage:  # O1: node có gọi LLM → event mang token, model, chi phí
+                output = fn(state)
         except Exception as exc:
             event: TraceEvent = {
                 "node": name,
@@ -54,7 +56,7 @@ def traced(agent: str, name: str, fn: Callable[[dict], dict]) -> Callable[[dict]
             }
             emit(agent, state.get("trace_id", "?"), event)
             raise
-        attrs: dict[str, Any] = output.pop("trace_attrs", None) or {}
+        attrs: dict[str, Any] = {**(output.pop("trace_attrs", None) or {}), **usage.attrs()}
         event = {"node": name, "status": "ok", "duration_ms": round((monotonic() - start) * 1000)}
         event.update({k: v for k, v in attrs.items() if isinstance(v, (str, int, float, bool))})
         emit(agent, state.get("trace_id", "?"), event)

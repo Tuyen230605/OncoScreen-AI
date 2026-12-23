@@ -229,3 +229,56 @@ def get_chat_model() -> BaseChatModel:
 
 # Giữ tương thích với test/script gọi `get_chat_model.cache_clear()`
 get_chat_model.cache_clear = _build_chat_model.cache_clear  # type: ignore[attr-defined]
+
+
+def current_model() -> tuple[str, str]:
+    """(provider, model) đang dùng cho lời gọi hiện tại (tính cả ghi đè theo request)."""
+    override = _MODEL_OVERRIDE.get()
+    return override if override is not None else (settings.llm_provider.lower(), settings.llm_model)
+
+
+def _usage_from_raw(raw: Any) -> tuple[int, int] | None:
+    meta = getattr(raw, "usage_metadata", None) or {}
+    if "input_tokens" in meta and "output_tokens" in meta:
+        return int(meta["input_tokens"]), int(meta["output_tokens"])
+    return None
+
+
+def _estimate_tokens(text: str) -> int:
+    return max(1, len(text) // 3)
+
+
+def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | None) -> Any:
+    """O1: gọi model với structured output, ghi lượt gọi + token + chi phí vào `usage_scope` đang mở; trả kết quả parse.
+
+    Dùng `include_raw=True` để lấy `usage_metadata`. Provider không trả usage (một số model free, Ollama) hoặc model
+    giả trong test → token ước lượng theo ký tự, đánh dấu `usage_estimated`. Lỗi parse → ném lại để agent rơi về
+    câu trả lời mẫu như trước (`classify_llm_error` → `schema_error`).
+    """
+    from ai_core.pricing import cost_usd
+    from ai_core.usage import current_usage
+
+    model = get_chat_model()
+    try:
+        bound = model.with_structured_output(schema, include_raw=True)
+        with_raw = True
+    except TypeError:  # model giả trong test không nhận include_raw
+        bound, with_raw = model.with_structured_output(schema), False
+    out = invoke_with_deadline(bound, messages, deadline)
+    raw = None
+    if with_raw and isinstance(out, dict) and "parsed" in out and "raw" in out:
+        if out.get("parsing_error") is not None:
+            raise out["parsing_error"]
+        raw, out = out["raw"], out["parsed"]
+    usage = current_usage()
+    if usage is not None:
+        provider, name = current_model()
+        counted = _usage_from_raw(raw)
+        if counted is None:
+            prompt = "\n".join(str(getattr(m, "content", m)) for m in messages)
+            result = out.model_dump_json() if hasattr(out, "model_dump_json") else json.dumps(out, default=str)
+            counted, estimated = (_estimate_tokens(prompt), _estimate_tokens(result)), True
+        else:
+            estimated = False
+        usage.record(f"{provider}:{name}", counted[0], counted[1], estimated, cost_usd(provider, name, *counted))
+    return out
