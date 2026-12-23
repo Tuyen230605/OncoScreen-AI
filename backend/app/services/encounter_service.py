@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
 from datetime import UTC, date, datetime
 from time import monotonic
 
@@ -19,6 +22,40 @@ from app.schemas.auth import UserOut
 from app.schemas.encounter import CopilotAskIn, EncounterOut, FinalizeEncounterIn
 from app.services import agent_service, record_service, scheduler
 from app.services.appointment_service import services_by_code
+
+log = logging.getLogger(__name__)
+
+
+def approval_hash(e: Encounter) -> str:
+    """H1: sha256 của JSON chuẩn hoá nội dung đã duyệt (kế hoạch kèm provenance, kết luận, ghi chú, ai duyệt, khi nào).
+
+    Phát hiện sửa ngoài luồng (sửa thẳng DB, lỗi migration); không chống được người sửa cả dữ liệu lẫn hash — chống giả
+    mạo cần ký số với khoá ngoài DB (ngoài phạm vi).
+    """
+    finalized = e.finalized_at
+    if finalized is not None and finalized.tzinfo is None:
+        finalized = finalized.replace(tzinfo=UTC)
+    payload = {
+        "encounter_id": e.id,
+        "patient_id": e.patient_id,
+        "doctor_id": e.doctor_id,
+        "final_plan": e.final_plan,
+        "conclusion": e.conclusion,
+        "clinical_notes": e.clinical_notes,
+        "finalized_at": finalized.isoformat() if finalized else None,
+    }
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def integrity(e: Encounter) -> str:
+    """ok | mismatch | none (chưa kết thúc khám, hoặc encounter trước H1 không có hash)."""
+    if e.status != "finalized" or not e.approval_hash:
+        return "none"
+    if approval_hash(e) == e.approval_hash:
+        return "ok"
+    log.error("approval_integrity_mismatch encounter_id=%s", e.id)
+    return "mismatch"
 
 
 def to_out(db: Session, e: Encounter, viewer: User) -> EncounterOut:
@@ -44,6 +81,8 @@ def to_out(db: Session, e: Encounter, viewer: User) -> EncounterOut:
         created_at=e.created_at,
         reminders=[ReminderOut.model_validate(r) for r in reminders] if (is_doctor or finalized) else [],
         disclaimer=COPILOT_DISCLAIMER_VI if is_doctor else DISCLAIMER_VI,
+        integrity=integrity(e),
+        review_seconds=e.review_seconds if is_doctor else None,
     )
 
 
@@ -94,6 +133,7 @@ async def _generate_brief(db: Session, e: Encounter, a: Appointment) -> None:
     e.brief = brief.model_dump(mode="json")
     e.draft_plan = brief.draft_plan.model_dump(mode="json") if brief.draft_plan else None
     e.trace_id = brief.trace_id
+    e.brief_shown_at = datetime.now(UTC)  # H1: brief (sinh lại) trả về cho bác sĩ ngay sau bước này
 
 
 async def start(db: Session, doctor: User, appointment_id: str) -> EncounterOut:
@@ -209,6 +249,11 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
     e.clinical_notes = body.clinical_notes
     e.status = "finalized"
     e.finalized_at = datetime.now(UTC)
+    e.plan_edited = edited
+    if e.brief_shown_at is not None:
+        shown = e.brief_shown_at if e.brief_shown_at.tzinfo else e.brief_shown_at.replace(tzinfo=UTC)
+        e.review_seconds = round((e.finalized_at - shown).total_seconds(), 1)
+    e.approval_hash = approval_hash(e)
     reminders = scheduler.create_reminders_for_plan(db, e, final) if final else []
     a.status = "completed"
     cancer_types = sorted({item.cancer_type.value for item in final.items}) if final else []
@@ -227,7 +272,15 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
         ref_id=e.id,
         actor_id=doctor.id,
     )
-    db.add(AuditLog(actor_id=doctor.id, action="encounter.finalize", entity="encounter", entity_id=e.id))
+    db.add(
+        AuditLog(
+            actor_id=doctor.id,
+            action="encounter.finalize",
+            entity="encounter",
+            entity_id=e.id,
+            after={"approval_hash": e.approval_hash, "plan_edited": edited, "review_seconds": e.review_seconds},
+        )
+    )
     db.commit()
     db.refresh(e)
     return to_out(db, e, doctor)
