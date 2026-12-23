@@ -361,8 +361,26 @@ export interface AgentRunOut {
   insufficient_evidence: boolean;
   guard_blocked: boolean;
   events: TraceEvent[];
+  // O1 — gộp từ trace; null = lượt không gọi LLM hoặc chưa biết giá
+  model?: string | null;
+  prompt_version?: string | null;
+  llm_calls?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  usage_estimated?: boolean | null;
+  cost_usd?: number | null;
+  fallback_reason?: LlmErrorType | null;
   created_at: string;
 }
+export type LlmErrorType =
+  | "timeout"
+  | "rate_limited"
+  | "provider_down"
+  | "model_missing"
+  | "auth_error"
+  | "schema_error"
+  | "deadline"
+  | "unknown";
 export interface MetricsOut {
   consultations: number;
   linked_consultations: number;
@@ -376,6 +394,20 @@ export interface MetricsOut {
   agent_insufficient_rate: number;
   agent_latency_ms_p50: number;
   agent_latency_ms_p95: number;
+  // O1 — kinh tế (USD). Chỉ cộng lượt đã biết giá; cost_known_ratio = tỉ lệ lượt gọi LLM có giá
+  llm_runs: number;
+  llm_calls_per_request: number;
+  tokens_per_request_p50: number;
+  tokens_per_request_p95: number;
+  usage_estimated_ratio: number;
+  cost_usd_total: number;
+  cost_known_ratio: number;
+  cost_per_request: number;
+  cost_per_successful_task: number;
+  cost_per_patient_journey: number;
+  // O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung
+  llm_error_rate: number;
+  llm_errors_by_reason: Partial<Record<LlmErrorType, number>>;
 }
 
 // ---------- chung

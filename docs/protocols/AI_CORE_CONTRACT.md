@@ -80,6 +80,10 @@ TraceEvent     = dict[str, str|int|float|bool]   // {node, status, duration_ms, 
 5. `ClinicalBrief.draft_plan` có `next_due = null` cho mọi mục; `draft_plan = null` khi hồ sơ có red-flag.
 6. `disclaimer` luôn non-empty, tiếng Việt. Không có văn bản nào ra khỏi agent chứa ngôn ngữ chẩn đoán đã biết.
 7. `trace_events` chỉ chứa metadata (không chứa hồ sơ, câu trả lời, API key).
+   Node có gọi LLM mang thêm (O1): `llm_calls`, `input_tokens`, `output_tokens`, `usage_estimated` (true = ước lượng
+   theo ký tự vì provider không trả usage), `model` (`provider:model`), `prompt_version`, và `cost_usd` chỉ khi biết giá.
+   Lỗi LLM mang `llm_error_type` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`).
+   `ClinicalCopilot.ask`/`answer_patient_question` thêm một event `{node: "llm_usage", …}`.
 8. `MockAgent` và `Agent` cùng interface, cùng pipeline luật/RAG/guardrail — chỉ khác bước sinh văn bản.
 
 ## 4. Cấu hình (env)

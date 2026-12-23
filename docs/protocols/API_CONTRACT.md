@@ -107,6 +107,15 @@ Quy tắc HITL:
 - Plan khác bản nháp (kể cả bỏ bản nháp) → audit `plan.edit` (before/after). Reminder chỉ sinh cho item có `next_due`.
 - Finalize → appointment `completed`, mốc `encounter.finalized` (kèm `cancer_types`) vào hồ sơ; bệnh nhân thấy kết luận + kế hoạch.
 
+### Quan sát & kinh tế (O1, 12/2026 — chỉ thêm trường)
+`MetricsOut` ngoài các chỉ số vận hành cũ có thêm:
+- `llm_runs`, `llm_calls_per_request`, `tokens_per_request_p50/p95`, `usage_estimated_ratio` (tỉ lệ lượt mà token là ước lượng vì provider không trả `usage`).
+- `cost_usd_total`, `cost_per_request` (trên mọi lượt `agent_runs`), `cost_per_successful_task` (lượt không bị guard chặn và không rơi về fallback vì lỗi LLM), `cost_per_patient_journey` (nhóm theo `patient_id`, chưa gắn tài khoản thì theo `consultation_id`).
+- `cost_known_ratio`: tỉ lệ lượt gọi LLM đã biết giá. Model chưa có trong `ai_core/data/pricing.json` → chi phí **không** được đoán, lượt đó không cộng vào tổng. Model `:free`, Ollama, mock = 0.
+- `llm_error_rate`, `llm_errors_by_reason` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`): fallback do provider, tách khỏi `agent_fallback_rate` (gồm cả guard chặn).
+
+`AgentRunOut` thêm (nullable — null = lượt không gọi LLM): `model` (`provider:model`), `prompt_version`, `llm_calls`, `input_tokens`, `output_tokens`, `usage_estimated`, `cost_usd`, `fallback_reason`.
+
 ## 5. Reminders
 `ReminderOut = { id, encounter_id, patient_id, cancer_type, method, due_date, status, completed_at, message }`.
 Scheduler chuyển `scheduled → due` khi tới hạn và sinh lời nhắc. Hoàn thành → tạo chu kỳ kế tiếp theo `interval_months` của kế hoạch đã duyệt (không tạo trùng); ghi mốc `reminder.done`.

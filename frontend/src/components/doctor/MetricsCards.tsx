@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   CalendarClock,
   ClipboardCheck,
+  Coins,
+  Cpu,
   FileSearch,
   Gauge,
   MessageSquare,
@@ -47,6 +49,19 @@ function Card({
     </div>
   );
 }
+
+const usd = (v: number) => `$${v > 0 && v < 0.01 ? v.toFixed(5) : v.toFixed(2)}`;
+
+const ERROR_LABEL: Record<string, string> = {
+  timeout: "quá thời gian",
+  rate_limited: "hết lượt",
+  provider_down: "provider lỗi",
+  model_missing: "model bị gỡ",
+  auth_error: "sai khoá",
+  schema_error: "sai định dạng",
+  deadline: "hết ngân sách lượt",
+  unknown: "khác",
+};
 
 /** Chỉ số vận hành từ GET /doctor/metrics. */
 export function MetricsCards({ m }: { m: MetricsOut }) {
@@ -97,6 +112,25 @@ export function MetricsCards({ m }: { m: MetricsOut }) {
         accent={m.agent_fallback_rate > 0.2 ? "warning" : undefined}
       />
       <Card icon={FileSearch} label="Tỉ lệ thiếu căn cứ" value={percent(m.agent_insufficient_rate)} hint="insufficient_evidence" />
+      <Card
+        icon={Coins}
+        label="Chi phí LLM / lượt"
+        value={usd(m.cost_per_request)}
+        hint={`Tổng ${usd(m.cost_usd_total)} · ${usd(m.cost_per_patient_journey)}/hành trình${
+          m.cost_known_ratio < 1 ? ` · ${percent(m.cost_known_ratio)} lượt có giá` : ""
+        }`}
+      />
+      <Card
+        icon={Cpu}
+        label="Lỗi LLM (fallback do provider)"
+        value={percent(m.llm_error_rate)}
+        hint={
+          Object.entries(m.llm_errors_by_reason)
+            .map(([k, n]) => `${ERROR_LABEL[k] ?? k}: ${n}`)
+            .join(", ") || `${Math.round(m.tokens_per_request_p50)} token/lượt (p50)`
+        }
+        accent={(m.llm_errors_by_reason.model_missing ?? 0) > 0 || m.llm_error_rate > 0.2 ? "danger" : undefined}
+      />
       <Card icon={Timer} label="Độ trễ p50" value={`${Math.round(m.agent_latency_ms_p50)} ms`} />
       <Card
         icon={Gauge}

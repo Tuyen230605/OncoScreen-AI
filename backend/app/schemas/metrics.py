@@ -19,6 +19,20 @@ class MetricsOut(BaseModel):
     agent_insufficient_rate: float
     agent_latency_ms_p50: float
     agent_latency_ms_p95: float
+    # O1 — kinh tế. Chi phí chỉ cộng lượt đã biết giá; cost_known_ratio = tỉ lệ lượt gọi LLM có giá.
+    llm_runs: int = 0
+    llm_calls_per_request: float = 0.0
+    tokens_per_request_p50: float = 0.0
+    tokens_per_request_p95: float = 0.0
+    usage_estimated_ratio: float = 0.0
+    cost_usd_total: float = 0.0
+    cost_known_ratio: float = 1.0
+    cost_per_request: float = 0.0
+    cost_per_successful_task: float = 0.0
+    cost_per_patient_journey: float = 0.0
+    # O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung.
+    llm_error_rate: float = 0.0
+    llm_errors_by_reason: dict[str, int] = Field(default_factory=dict)
 
 
 class AgentRunOut(BaseModel):
@@ -33,6 +47,14 @@ class AgentRunOut(BaseModel):
     insufficient_evidence: bool
     guard_blocked: bool
     events: list[dict[str, Any]] = Field(default_factory=list)
+    model: str | None = None
+    prompt_version: str | None = None
+    llm_calls: int | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    usage_estimated: bool | None = None
+    cost_usd: float | None = None
+    fallback_reason: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
