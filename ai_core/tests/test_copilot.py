@@ -150,3 +150,22 @@ def test_copilot_qa_filters_guidelines_by_patient_gender():
     assert not {s.doc_id for s in answer.sources} & {"breast_uspstf_2024", "cervical_uspstf_2018", "cervical_who_2021"}
     female = ClinicalCopilot(use_llm=False, dense=False).ask("Guideline nhũ ảnh cho phụ nữ 45 tuổi?", _record(), [])
     assert "breast_uspstf_2024" in {s.doc_id for s in female.sources}
+
+
+def test_brief_and_draft_plan_carry_provenance():
+    """V1: brief/kế hoạch nháp ghi luật + phiên bản, prompt, model, index; agent luôn trả 'draft'."""
+    from ai_core.versions import versions
+
+    brief = MockAgent().build_brief(_record())
+    snap = versions()
+    prov, plan_prov = brief.provenance, brief.draft_plan.provenance
+    assert prov.rule_ids == [s.rule_id for s in brief.guideline_suggestions]
+    assert prov.rules_version == snap["rules_version"] and prov.prompt_version == snap["prompt_version"]
+    assert prov.model == brief.model and prov.approval_status == "draft"
+    assert plan_prov.evidence == list(dict.fromkeys(src.doc_id for it in brief.draft_plan.items for src in it.sources))
+    assert set(plan_prov.evidence) <= set(prov.evidence)
+
+
+def test_red_flag_brief_has_provenance_but_no_plan():
+    brief = MockAgent().build_brief(_record(reason_for_visit="Đi ngoài ra máu 2 tuần nay"))
+    assert brief.draft_plan is None and brief.provenance is not None

@@ -154,3 +154,11 @@ def test_scheduler_check_alerts_runs_without_model(real_mode, monkeypatch):
     _fake_preflight(monkeypatch, None, calls)
     _runs(["model_missing"] + [None] * 9)
     assert scheduler.check_alerts() == 1 and not calls
+
+
+def test_stale_index_raises_warning(monkeypatch):
+    """V1: quên chạy lại ingest sau khi sửa guideline → cảnh báo (kể cả ở chế độ mock: RAG vẫn dùng index)."""
+    monkeypatch.setattr(llm_health, "_index_stale", lambda: True)
+    with SessionLocal() as db:
+        alerts = llm_health.compute_alerts(db)
+    assert [a["code"] for a in alerts] == ["index_stale"] and alerts[0]["severity"] == "warning"

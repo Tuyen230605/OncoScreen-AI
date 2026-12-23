@@ -145,6 +145,13 @@ def recent_window(db: Session, minutes: int | None = None) -> dict:
     }
 
 
+def _index_stale() -> bool:
+    """V1: index_version ≠ corpus_version (đọc từ ai_core.versions, có cache). Không có index → không cảnh báo."""
+    from ai_core.versions import versions
+
+    return versions().get("index_stale") is True
+
+
 def compute_alerts(db: Session) -> list[dict]:
     window = recent_window(db)
     alerts: list[dict] = []
@@ -166,6 +173,14 @@ def compute_alerts(db: Session) -> list[dict]:
                 "severity": "critical",
                 "message": f"{window['errors_by_reason'][kind]} lượt trong {window['window_minutes']} phút qua "
                 f"rơi về câu mẫu vì {kind}.",
+            }
+        )
+    if _index_stale():
+        alerts.append(
+            {
+                "code": "index_stale",
+                "severity": "warning",
+                "message": "Index truy xuất cũ hơn kho guideline (chưa chạy lại ingest): trích dẫn có thể theo bản cũ.",
             }
         )
     attempts, rate, base = window["llm_attempts"], window["error_rate"], window["baseline_error_rate"]

@@ -44,6 +44,7 @@ from ai_core.schemas import (
     IntakeProfile,
     PatientRecord,
     PlanItem,
+    Provenance,
     QuestionAnswer,
     RedFlag,
     RiskFactor,
@@ -55,6 +56,7 @@ from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
 from ai_core.tools.red_flag_detector import codes_from_text, result_for_codes
 from ai_core.usage import with_llm_usage
+from ai_core.versions import versions
 
 logger = logging.getLogger(__name__)
 AGENT = "copilot"
@@ -136,6 +138,10 @@ class ClinicalCopilot:
             ),
             config={"recursion_limit": GRAPH_RECURSION_LIMIT},
         )
+        provenance = self._provenance(state)
+        plan = state.get("draft_plan")
+        if plan is not None:
+            plan = plan.model_copy(update={"provenance": provenance.model_copy(update={"evidence": _plan_docs(plan)})})
         return ClinicalBrief(
             summary=state["summary"],
             key_facts=state.get("facts", []),
@@ -144,12 +150,28 @@ class ClinicalCopilot:
             guideline_suggestions=state.get("suggestions", []),
             questions_to_clarify=state.get("questions", []),
             data_gaps=state.get("gaps", []),
-            draft_plan=state.get("draft_plan"),
+            draft_plan=plan,
             disclaimer=COPILOT_DISCLAIMER_VI,
             generated_at=datetime.now(UTC),
             model=self.model_name,
             trace_id=state["trace_id"],
             trace_events=state.get("trace_events", []),
+            provenance=provenance,
+        )
+
+    def _provenance(self, state: CopilotState) -> Provenance:
+        snap = versions()
+        suggestions = state.get("suggestions", [])
+        docs = [src.doc_id for s in suggestions for src in s.sources] + [s.doc_id for s in state.get("sources", [])]
+        return Provenance(
+            evidence=list(dict.fromkeys(docs)),
+            rule_ids=[s.rule_id for s in suggestions],
+            rules_version=str(snap["rules_version"]),
+            prompt_version=str(snap["prompt_version"]),
+            model=self.model_name,
+            index_version=snap["index_version"] if isinstance(snap["index_version"], str) else None,
+            corpus_version=str(snap["corpus_version"]),
+            index_stale=snap["index_stale"] if isinstance(snap["index_stale"], bool) else None,
         )
 
     def _load_record(self, state: CopilotState) -> dict:
@@ -503,3 +525,7 @@ class ClinicalCopilot:
             trace_id=trace_id,
             trace_events=[*events, {"node": "respond", "status": "ok", "generator": "extractive"}],
         )
+
+
+def _plan_docs(plan: ScreeningPlan) -> list[str]:
+    return list(dict.fromkeys(src.doc_id for item in plan.items for src in item.sources))

@@ -8,7 +8,7 @@ from time import monotonic
 from ai_core.api import CANCER_LABEL_VI
 from ai_core.guardrails.disclaimer import COPILOT_DISCLAIMER_VI, DISCLAIMER_VI
 from ai_core.guardrails.safety import GuardrailViolation, validate_plan
-from ai_core.schemas import ClinicalBrief, QuestionAnswer, ScreeningPlan
+from ai_core.schemas import ClinicalBrief, Provenance, QuestionAnswer, ScreeningPlan
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -37,7 +37,7 @@ def to_out(db: Session, e: Encounter, viewer: User) -> EncounterOut:
         status=e.status,
         brief=e.brief if is_doctor else None,
         draft_plan=e.draft_plan if is_doctor else None,
-        final_plan=e.final_plan if (is_doctor or finalized) else None,
+        final_plan=e.final_plan if is_doctor else (_without_provenance(e.final_plan) if finalized else None),
         clinical_notes=e.clinical_notes if is_doctor else None,
         conclusion=e.conclusion if (is_doctor or finalized) else None,
         finalized_at=e.finalized_at,
@@ -45,6 +45,21 @@ def to_out(db: Session, e: Encounter, viewer: User) -> EncounterOut:
         reminders=[ReminderOut.model_validate(r) for r in reminders] if (is_doctor or finalized) else [],
         disclaimer=COPILOT_DISCLAIMER_VI if is_doctor else DISCLAIMER_VI,
     )
+
+
+def _without_provenance(plan: dict | None) -> dict | None:
+    """Bệnh nhân chỉ thấy nội dung kế hoạch đã duyệt; provenance (phiên bản luật/prompt/model) là dữ liệu vận hành."""
+    if not plan:
+        return plan
+    return {k: v for k, v in plan.items() if k != "provenance"}
+
+
+def _approved_provenance(draft: dict | None, edited: bool) -> Provenance | None:
+    """V1: provenance của kế hoạch cuối lấy từ bản nháp AI (không tin provenance client gửi) + trạng thái duyệt."""
+    source = (draft or {}).get("provenance")
+    if not source:
+        return None
+    return Provenance.model_validate(source).model_copy(update={"approval_status": "edited" if edited else "approved"})
 
 
 def _get_or_404(db: Session, encounter_id: str) -> Encounter:
@@ -173,8 +188,12 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
             validate_plan(final)  # bác sĩ sửa vẫn phải qua guardrail (nguồn, ngôn ngữ)
         except GuardrailViolation as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Kế hoạch vi phạm guardrail: {exc}") from exc
+    content = _without_provenance(final.model_dump(mode="json")) if final else None
+    edited = content != _without_provenance(e.draft_plan)
+    if final is not None:
+        final = final.model_copy(update={"provenance": _approved_provenance(e.draft_plan, edited)})
     final_json = final.model_dump(mode="json") if final else None
-    if final_json != e.draft_plan:  # R5: mọi khác biệt so với bản nháp (kể cả bỏ bản nháp) đều được kiểm toán
+    if edited:  # R5: mọi khác biệt nội dung so với bản nháp (kể cả bỏ bản nháp) đều được kiểm toán
         db.add(
             AuditLog(
                 actor_id=doctor.id,
