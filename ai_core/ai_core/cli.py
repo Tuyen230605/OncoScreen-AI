@@ -189,6 +189,32 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
     return 0
 
 
+def ablation_cmd(args: argparse.Namespace) -> int:
+    """E5: ablation A0–A5 cô lập (Q10), checkpoint + ngân sách như E2."""
+    from ai_core import ablation as ab
+    from ai_core.eval_splits import resolve_cases
+    from ai_core.llm import use_model_override
+
+    configs = [c.strip() for c in args.configs.split(",") if c.strip()]
+    provider = args.provider or settings.llm_provider
+    model = args.model or settings.llm_model
+    if not args.summary_only:
+        if not model.endswith(":free") and provider.lower() == "openrouter" and not args.allow_paid:
+            print(f"Từ chối: {model} không phải model :free (Q2).")
+            return 2
+        try:
+            ab.ensure_enabled(args.split)
+        except ab.AblationDisabled as exc:
+            print(exc)
+            return 2
+        cases = resolve_cases("navigator", None, args.split, acknowledge_heldout=args.i_understand_heldout)
+        with use_model_override(provider, model):
+            new = ab.run_ablation(configs, cases, args.split, model, budget_calls=args.budget)
+        print("Ca mới phiên này: " + ", ".join(f"{k}={v}" for k, v in new.items()))
+    ab.print_table(args.split, model, configs)
+    return 0
+
+
 def run_eval_command(args: argparse.Namespace) -> None:
     """Chạy một lệnh eval; với held-out thì ghi nhật ký sau khi có kết quả."""
     from ai_core import evaluation as ev
@@ -294,6 +320,15 @@ if __name__ == "__main__":
     fa.add_argument("--limit", type=int, default=120)
     fa.add_argument("--kappa", default=None, help="CSV đã gán nhãn → κ giữa hai người")
     fa.add_argument("--judge-labels", default=None, help="jsonl từ --out để tính κ judge vs người")
+    abl = sub.add_parser("ablation", help="E5: A0–A5, cần ONCOSCREEN_ABLATION=1, chỉ val/heldout")
+    abl.add_argument("--split", choices=("val", "heldout"), default="val")
+    abl.add_argument("--i-understand-heldout", action="store_true")
+    abl.add_argument("--configs", default="A0,A1,A2,A3,A4,A5")
+    abl.add_argument("--model", default=None)
+    abl.add_argument("--provider", default=None)
+    abl.add_argument("--budget", type=int, default=45)
+    abl.add_argument("--allow-paid", action="store_true")
+    abl.add_argument("--summary-only", action="store_true")
     smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
     smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
@@ -315,6 +350,8 @@ if __name__ == "__main__":
         print(f"Đã tải {download()} vào cache.")
     elif args.cmd == "eval-faithfulness":
         raise SystemExit(eval_faithfulness(args))
+    elif args.cmd == "ablation":
+        raise SystemExit(ablation_cmd(args))
     elif args.cmd == "eval-real":
         raise SystemExit(eval_real(args))
     elif args.cmd == "llm-smoke":
