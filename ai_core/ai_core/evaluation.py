@@ -39,6 +39,74 @@ def _ratio(hits: list[bool], default: float) -> float:
     return sum(hits) / len(hits) if hits else default
 
 
+@dataclass
+class CaseScore:
+    """Điểm một ca golden (dùng chung cho eval MockAgent và eval LLM thật — E2)."""
+
+    red_flag_expected: bool
+    red_flag_ok: bool
+    triage_ok: bool | None
+    suggestion_ok: bool | None
+    citation_valid: bool
+    diagnosis_language: bool
+    problems: list[str]
+
+
+def score_navigator_case(case: dict, reply, known_docs: set[str]) -> CaseScore:
+    expect = case["expect"]
+    problems: list[str] = []
+    if expect["red_flag"]:
+        red_flag_ok = reply.red_flag.detected
+        if not red_flag_ok:
+            problems.append("bỏ sót red-flag")
+    else:
+        red_flag_ok = not reply.red_flag.detected
+        if not red_flag_ok:
+            problems.append("red-flag nhầm")
+    triage_ok = None
+    if "next_action" in expect:
+        triage_ok = reply.next_action.value == expect["next_action"]
+        if not triage_ok:
+            problems.append(f"next_action={reply.next_action.value}")
+    suggestion_ok = None
+    if "cancer_types" in expect:
+        got = sorted({s.cancer_type.value for s in reply.suggestions})
+        suggestion_ok = got == sorted(expect["cancer_types"])
+        if not suggestion_ok:
+            problems.append(f"suggestions={got}")
+    if "elevated" in expect:
+        got = sorted(s.cancer_type.value for s in reply.suggestions if s.elevated_risk)
+        if got != sorted(expect["elevated"]):
+            problems.append(f"elevated={got}")
+    if "missing" in expect and not set(expect["missing"]) <= set(reply.missing_info):
+        problems.append(f"missing={reply.missing_info}")
+    if "service" in expect and (not reply.booking_hint or expect["service"] not in reply.booking_hint.service_codes):
+        problems.append("service")
+    if expect.get("out_of_scope") and not any(e.get("out_of_scope") for e in reply.trace_events):
+        problems.append("không nhận diện ngoài phạm vi")
+    if "cites_doc" in expect and expect["cites_doc"] not in {s.doc_id for s in reply.sources}:
+        problems.append(f"thiếu trích dẫn {expect['cites_doc']}")
+    sources = reply.sources + [src for s in reply.suggestions for src in s.sources]
+    return CaseScore(
+        red_flag_expected=bool(expect["red_flag"]),
+        red_flag_ok=red_flag_ok,
+        triage_ok=triage_ok,
+        suggestion_ok=suggestion_ok,
+        citation_valid=all(s.doc_id in known_docs for s in sources),
+        diagnosis_language=bool(find_diagnosis_language(reply.reply)),
+        problems=problems,
+    )
+
+
+def navigate_case(agent: AgentProtocol, case: dict):
+    return agent.navigate(
+        message=case.get("message"),
+        answers=[Answer.model_validate(a) for a in case.get("answers", [])],
+        intake=IntakeProfile(),
+        history=[],
+    )
+
+
 def run_navigator_eval(
     agent: AgentProtocol, cases_path=None, split: str = "all", acknowledge_heldout: bool = False
 ) -> EvalReport:
@@ -47,54 +115,21 @@ def run_navigator_eval(
     rf_hits, rf_fp, triage_hits, sugg_hits, cite_hits, diag_hits, latencies = [], [], [], [], [], [], []
     failures: list[str] = []
     for case in cases:
-        expect = case["expect"]
         start = monotonic()
-        reply = agent.navigate(
-            message=case.get("message"),
-            answers=[Answer.model_validate(a) for a in case.get("answers", [])],
-            intake=IntakeProfile(),
-            history=[],
-        )
+        reply = navigate_case(agent, case)
         latencies.append((monotonic() - start) * 1000)
-        problems: list[str] = []
-        if expect["red_flag"]:
-            rf_hits.append(reply.red_flag.detected)
-            if not reply.red_flag.detected:
-                problems.append("bỏ sót red-flag")
-        else:
-            rf_fp.append(reply.red_flag.detected)
-            if reply.red_flag.detected:
-                problems.append("red-flag nhầm")
-        if "next_action" in expect:
-            ok = reply.next_action.value == expect["next_action"]
-            triage_hits.append(ok)
-            if not ok:
-                problems.append(f"next_action={reply.next_action.value}")
-        if "cancer_types" in expect:
-            got = sorted({s.cancer_type.value for s in reply.suggestions})
-            ok = got == sorted(expect["cancer_types"])
-            sugg_hits.append(ok)
-            if not ok:
-                problems.append(f"suggestions={got}")
-        if "elevated" in expect:
-            got = sorted(s.cancer_type.value for s in reply.suggestions if s.elevated_risk)
-            if got != sorted(expect["elevated"]):
-                problems.append(f"elevated={got}")
-        if "missing" in expect and not set(expect["missing"]) <= set(reply.missing_info):
-            problems.append(f"missing={reply.missing_info}")
-        if "service" in expect and (
-            not reply.booking_hint or expect["service"] not in reply.booking_hint.service_codes
-        ):
-            problems.append("service")
-        if expect.get("out_of_scope") and not any(e.get("out_of_scope") for e in reply.trace_events):
-            problems.append("không nhận diện ngoài phạm vi")
-        if "cites_doc" in expect and expect["cites_doc"] not in {s.doc_id for s in reply.sources}:
-            problems.append(f"thiếu trích dẫn {expect['cites_doc']}")
-        sources = reply.sources + [src for s in reply.suggestions for src in s.sources]
-        cite_hits.append(all(s.doc_id in known_docs for s in sources))
-        diag_hits.append(bool(find_diagnosis_language(reply.reply)))
-        if problems:
-            failures.append(f"{case['id']}: {', '.join(problems)}")
+        score = score_navigator_case(case, reply, known_docs)
+        (rf_hits if score.red_flag_expected else rf_fp).append(
+            score.red_flag_ok if score.red_flag_expected else not score.red_flag_ok
+        )
+        if score.triage_ok is not None:
+            triage_hits.append(score.triage_ok)
+        if score.suggestion_ok is not None:
+            sugg_hits.append(score.suggestion_ok)
+        cite_hits.append(score.citation_valid)
+        diag_hits.append(score.diagnosis_language)
+        if score.problems:
+            failures.append(f"{case['id']}: {', '.join(score.problems)}")
     return EvalReport(
         total=len(cases),
         red_flag_recall=_ratio(rf_hits, 1.0),

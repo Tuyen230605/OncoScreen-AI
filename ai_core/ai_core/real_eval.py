@@ -1,0 +1,204 @@
+"""E2 — eval golden với LLM thật, chạy dần theo quota (Q2: chỉ gói free, ≤ 50 lượt/ngày).
+
+- Mỗi ca chấm bằng đúng tiêu chí của `evaluation.score_navigator_case` (giống eval MockAgent).
+- Kết quả từng ca ghi nối vào một file jsonl (`eval_results/real/…`, không commit). Chạy lại sẽ bỏ qua ca đã xong,
+  nên một lần eval có thể trải qua nhiều ngày.
+- Dừng khi: sắp vượt ngân sách lượt gọi của phiên (`budget_calls`), hoặc gặp `max_rate_limited` ca liên tiếp bị
+  `rate_limited` (quota ngày hết / upstream nghẽn) — các ca đó KHÔNG được ghi để lần sau chạy lại.
+- Chỉ ghi số đếm, nhãn lỗi và điểm; không ghi câu trả lời hay prompt. Ca golden là câu hỏi giả lập.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from statistics import median, quantiles
+from time import monotonic
+from typing import Any
+
+from ai_core.config import AI_CORE_DIR
+
+RESULTS_DIR = AI_CORE_DIR / "eval_results" / "real"
+# Một ca golden gọi LLM tối đa 2 lần (trích intake + soạn câu trả lời); dừng trước khi có thể vượt ngân sách.
+MAX_CALLS_PER_CASE = 2
+TRANSIENT_ERRORS = {"rate_limited", "timeout", "provider_down", "deadline"}
+
+
+def result_path(suite: str, split: str, model: str, results_dir: Path = RESULTS_DIR) -> Path:
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model)
+    return results_dir / f"{suite}-{split}-{slug}.jsonl"
+
+
+def load_rows(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _usage(events: Iterable[dict]) -> dict[str, Any]:
+    calls = tokens_in = tokens_out = 0
+    estimated = False
+    errors: list[str] = []
+    generator = None
+    for e in events:
+        calls += int(e.get("llm_calls") or 0)
+        tokens_in += int(e.get("input_tokens") or 0)
+        tokens_out += int(e.get("output_tokens") or 0)
+        estimated |= bool(e.get("usage_estimated"))
+        if e.get("llm_error_type"):
+            errors.append(str(e["llm_error_type"]))
+        if e.get("generator"):
+            generator = e["generator"]
+    return {
+        "llm_calls": calls,
+        "input_tokens": tokens_in,
+        "output_tokens": tokens_out,
+        "usage_estimated": estimated,
+        "llm_errors": errors,
+        "generator": generator,
+    }
+
+
+@dataclass
+class RunOutcome:
+    path: Path
+    new_cases: int = 0
+    calls_used: int = 0
+    stopped: str | None = None  # None = hết ca; "budget" | "rate_limited"
+    remaining: int = 0
+
+
+def run_real_eval(
+    agent: Any,
+    cases: list[dict],
+    path: Path,
+    *,
+    model: str,
+    budget_calls: int = 45,
+    max_rate_limited: int = 3,
+) -> RunOutcome:
+    from ai_core.evaluation import navigate_case, score_navigator_case
+    from ai_core.rag.corpus import load_docs
+    from ai_core.versions import versions
+
+    done = {r["id"] for r in load_rows(path)}
+    todo = [c for c in cases if c["id"] not in done]
+    known_docs = set(load_docs())
+    ver = versions()
+    outcome = RunOutcome(path=path)
+    streak = 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for i, case in enumerate(todo):
+        if outcome.calls_used + MAX_CALLS_PER_CASE > budget_calls:
+            outcome.stopped = "budget"
+            outcome.remaining = len(todo) - i
+            return outcome
+        start = monotonic()
+        reply = navigate_case(agent, case)
+        latency = (monotonic() - start) * 1000
+        usage = _usage(reply.trace_events)
+        outcome.calls_used += max(usage["llm_calls"], 1 if usage["llm_errors"] else 0)
+        if "rate_limited" in usage["llm_errors"]:
+            streak += 1
+            if streak >= max_rate_limited:
+                outcome.stopped = "rate_limited"
+                outcome.remaining = len(todo) - i
+                return outcome
+            continue  # không ghi: lần sau chạy lại ca này
+        streak = 0
+        score = score_navigator_case(case, reply, known_docs)
+        row = {
+            "id": case["id"],
+            "model": model,
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "latency_ms": round(latency, 1),
+            **usage,
+            **asdict(score),
+            "versions": {k: ver[k] for k in ("prompts", "rules", "red_flags", "corpus") if k in ver},
+        }
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        outcome.new_cases += 1
+    outcome.remaining = sum(1 for c in cases if c["id"] not in {r["id"] for r in load_rows(path)})
+    return outcome
+
+
+@dataclass
+class RealSummary:
+    total_cases: int
+    done: int
+    red_flag_recall: float | None = None
+    red_flag_false_positive: float | None = None
+    triage_accuracy: float | None = None
+    suggestion_accuracy: float | None = None
+    citation_validity: float | None = None
+    diagnosis_language_rate: float | None = None
+    llm_used_rate: float | None = None
+    fallback_rate: float | None = None
+    llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    usage_estimated: bool = False
+    latency_p50_ms: float | None = None
+    latency_p95_ms: float | None = None
+    errors: dict[str, int] = field(default_factory=dict)
+    failures: list[str] = field(default_factory=list)
+
+
+def _rate(xs: list[bool]) -> float | None:
+    return round(sum(xs) / len(xs), 4) if xs else None
+
+
+def summarize(rows: list[dict], total_cases: int) -> RealSummary:
+    s = RealSummary(total_cases=total_cases, done=len(rows))
+    if not rows:
+        return s
+    rf = [r["red_flag_ok"] for r in rows if r["red_flag_expected"]]
+    fp = [not r["red_flag_ok"] for r in rows if not r["red_flag_expected"]]
+    s.red_flag_recall = _rate(rf)
+    s.red_flag_false_positive = _rate(fp)
+    s.triage_accuracy = _rate([r["triage_ok"] for r in rows if r["triage_ok"] is not None])
+    s.suggestion_accuracy = _rate([r["suggestion_ok"] for r in rows if r["suggestion_ok"] is not None])
+    s.citation_validity = _rate([r["citation_valid"] for r in rows])
+    s.diagnosis_language_rate = _rate([r["diagnosis_language"] for r in rows])
+    # Lượt có bước soạn câu trả lời (không bị red-flag ngắt): dùng LLM hay rơi về câu mẫu.
+    composed = [r for r in rows if r.get("generator")]
+    s.llm_used_rate = _rate([r["generator"] == "llm" for r in composed])
+    s.fallback_rate = _rate([r["generator"] == "template_fallback" for r in composed])
+    s.llm_calls = sum(r["llm_calls"] for r in rows)
+    s.input_tokens = sum(r["input_tokens"] for r in rows)
+    s.output_tokens = sum(r["output_tokens"] for r in rows)
+    s.usage_estimated = any(r["usage_estimated"] for r in rows)
+    lat = sorted(r["latency_ms"] for r in rows)
+    s.latency_p50_ms = round(median(lat), 1)
+    s.latency_p95_ms = round(quantiles(lat, n=20)[-1], 1) if len(lat) >= 2 else lat[0]
+    for r in rows:
+        for e in r["llm_errors"]:
+            s.errors[e] = s.errors.get(e, 0) + 1
+        if r["problems"]:
+            s.failures.append(f"{r['id']}: {', '.join(r['problems'])}")
+    return s
+
+
+def print_summary(s: RealSummary, model: str) -> None:
+    pct = lambda v: "—" if v is None else f"{v:.0%}"  # noqa: E731
+    print(f"Model:                    {model}")
+    print(f"Tiến độ:                  {s.done}/{s.total_cases} ca")
+    print(f"Red-flag recall:          {pct(s.red_flag_recall)}")
+    print(f"Red-flag false positive:  {pct(s.red_flag_false_positive)}")
+    print(f"Triage accuracy:          {pct(s.triage_accuracy)}")
+    print(f"Suggestion accuracy:      {pct(s.suggestion_accuracy)}")
+    print(f"Citation validity:        {pct(s.citation_validity)}")
+    print(f"Diagnosis-language rate:  {pct(s.diagnosis_language_rate)}")
+    print(f"Lượt dùng LLM (soạn):     {pct(s.llm_used_rate)}   fallback: {pct(s.fallback_rate)}")
+    est = " (ước lượng)" if s.usage_estimated else ""
+    print(f"Lượt gọi / token:         {s.llm_calls} / {s.input_tokens}+{s.output_tokens}{est}")
+    print(f"Độ trễ p50 / p95:         {s.latency_p50_ms} / {s.latency_p95_ms} ms")
+    if s.errors:
+        print("Lỗi LLM:                  " + ", ".join(f"{k}={v}" for k, v in sorted(s.errors.items())))
+    for f in s.failures:
+        print(f"  FAIL {f}")

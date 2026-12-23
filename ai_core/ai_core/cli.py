@@ -11,6 +11,7 @@ python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardra
 python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
 python -m ai_core.cli llm-smoke [--mock]      # E7: preflight model + 10 ca dev với LLM thật (tốn API)
+python -m ai_core.cli eval-real --split dev --model google/gemma-4-31b-it:free [--budget 45]  # E2, checkpoint
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
@@ -108,6 +109,41 @@ def llm_smoke(mock: bool) -> int:
     return 0 if result.passed else 1
 
 
+def eval_real(args: argparse.Namespace) -> int:
+    """E2: golden với LLM thật, ghi tiến độ từng ca, dừng theo ngân sách lượt gọi (Q2: chỉ model :free)."""
+    from ai_core.eval_splits import resolve_cases
+    from ai_core.llm import use_model_override
+    from ai_core.llm_smoke import PreflightError, preflight
+    from ai_core.real_eval import load_rows, print_summary, result_path, run_real_eval, summarize
+
+    provider = args.provider or settings.llm_provider
+    model = args.model or settings.llm_model
+    if not model.endswith(":free") and not args.allow_paid and provider.lower() == "openrouter":
+        print(f"Từ chối: {model} không phải model :free (Q2: chỉ dùng gói free). Thêm --allow-paid nếu chắc chắn.")
+        return 2
+    cases = resolve_cases("navigator", None, args.split, acknowledge_heldout=args.i_understand_heldout)
+    path = result_path("navigator", args.split, model)
+    with use_model_override(provider, model):
+        if not args.summary_only:
+            try:
+                preflight()
+            except PreflightError as exc:
+                print(f"Preflight lỗi: {exc.kind} ({provider}/{model}) — chưa chạy ca nào, thử lại sau")
+                print_summary(summarize(load_rows(path), len(cases)), model)
+                return 1
+            outcome = run_real_eval(
+                get_agent(force_mock=False), cases, path, model=model, budget_calls=args.budget - 1
+            )
+            stop = {"budget": "hết ngân sách phiên", "rate_limited": "bị rate-limit liên tiếp"}.get(
+                outcome.stopped or "", "hết ca"
+            )
+            print(f"Phiên này: {outcome.new_cases} ca mới, ~{outcome.calls_used + 1} lượt gọi, dừng vì {stop}; "
+                  f"còn {outcome.remaining} ca. File: {path}")
+    print_summary(summarize(load_rows(path), len(cases)), model)
+    _print_versions()
+    return 0
+
+
 def run_eval_command(args: argparse.Namespace) -> None:
     """Chạy một lệnh eval; với held-out thì ghi nhật ký sau khi có kết quả."""
     from ai_core import evaluation as ev
@@ -195,6 +231,14 @@ if __name__ == "__main__":
         eval_cmds[name] = e
     for name in ("eval", "eval-redteam", "eval-bypass"):
         eval_cmds[name].add_argument("--real", action="store_true")
+    real = sub.add_parser("eval-real", help="E2: golden với LLM thật, chạy dần theo quota, có checkpoint")
+    real.add_argument("--split", choices=("dev", "val", "all", "heldout"), default="dev")
+    real.add_argument("--i-understand-heldout", action="store_true")
+    real.add_argument("--model", default=None, help="mặc định LLM_MODEL; với openrouter phải là model :free")
+    real.add_argument("--provider", default=None)
+    real.add_argument("--budget", type=int, default=45, help="trần lượt gọi API của phiên (gồm 1 lượt preflight)")
+    real.add_argument("--allow-paid", action="store_true")
+    real.add_argument("--summary-only", action="store_true", help="chỉ in tổng hợp từ file, không gọi API")
     smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
     smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")
     eval_cmds["eval-retrieval"].add_argument("--dense", action="store_true", help="bật vector search (cần đã ingest)")
@@ -214,6 +258,8 @@ if __name__ == "__main__":
         from ai_core.rag.rerank import download
 
         print(f"Đã tải {download()} vào cache.")
+    elif args.cmd == "eval-real":
+        raise SystemExit(eval_real(args))
     elif args.cmd == "llm-smoke":
         raise SystemExit(llm_smoke(args.mock))
     elif args.cmd == "bench-context":

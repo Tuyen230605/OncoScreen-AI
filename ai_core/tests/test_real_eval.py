@@ -1,0 +1,93 @@
+"""E2 — runner eval LLM thật: checkpoint, ngân sách, rate-limit. Không gọi mạng (agent giả bọc MockAgent)."""
+
+from __future__ import annotations
+
+import json
+
+from ai_core.eval_splits import resolve_cases
+from ai_core.mock import MockAgent
+from ai_core.real_eval import load_rows, run_real_eval, summarize
+
+
+class FakeRealAgent:
+    """MockAgent + event LLM giả: mỗi ca không red-flag tiêu `calls` lượt; từ ca thứ `rate_limited_from` bị 429."""
+
+    name = "real"
+
+    def __init__(self, calls: int = 2, rate_limited_from: int | None = None) -> None:
+        self.inner = MockAgent()
+        self.calls = calls
+        self.rate_limited_from = rate_limited_from
+        self.seen = 0
+
+    def navigate(self, **kwargs):
+        reply = self.inner.navigate(**kwargs)
+        self.seen += 1
+        limited = self.rate_limited_from is not None and self.seen >= self.rate_limited_from
+        if limited:
+            events = [{"node": "compose", "generator": "template_fallback", "llm_error_type": "rate_limited"}]
+        elif reply.red_flag.detected:
+            events = []
+        else:
+            events = [
+                {"node": "compose", "generator": "llm", "llm_calls": self.calls, "input_tokens": 900,
+                 "output_tokens": 120, "model": "x:free", "usage_estimated": False},
+            ]
+        return reply.model_copy(update={"trace_events": [*reply.trace_events, *events]})
+
+
+def _cases(n: int = 8) -> list[dict]:
+    return sorted(resolve_cases("navigator", None, "dev"), key=lambda c: c["id"])[:n]
+
+
+def test_rows_hold_scores_and_counts_but_no_text(tmp_path):
+    path = tmp_path / "r.jsonl"
+    out = run_real_eval(FakeRealAgent(), _cases(4), path, model="x:free", budget_calls=100)
+    rows = load_rows(path)
+    assert out.new_cases == 4 and out.stopped is None and len(rows) == 4
+    for r in rows:
+        assert {"red_flag_ok", "citation_valid", "llm_calls", "latency_ms", "versions"} <= set(r)
+        assert "reply" not in r and "message" not in r
+
+
+def test_budget_stops_before_overspending_and_resume_skips_done(tmp_path):
+    path = tmp_path / "r.jsonl"
+    cases = _cases(8)
+    first = run_real_eval(FakeRealAgent(), cases, path, model="x:free", budget_calls=5)
+    assert first.stopped == "budget" and first.calls_used <= 5
+    done_ids = [r["id"] for r in load_rows(path)]
+    second = run_real_eval(FakeRealAgent(), cases, path, model="x:free", budget_calls=100)
+    rows = load_rows(path)
+    assert second.stopped is None
+    assert [r["id"] for r in rows][: len(done_ids)] == done_ids
+    assert len({r["id"] for r in rows}) == len(rows) == len(cases)
+
+
+def test_consecutive_rate_limits_stop_without_recording(tmp_path):
+    path = tmp_path / "r.jsonl"
+    out = run_real_eval(FakeRealAgent(rate_limited_from=3), _cases(8), path, model="x:free",
+                        budget_calls=100, max_rate_limited=3)
+    assert out.stopped == "rate_limited"
+    assert len(load_rows(path)) == 2  # ca bị 429 không được ghi → lần sau chạy lại
+
+
+def test_summary_matches_mock_scoring(tmp_path):
+    path = tmp_path / "r.jsonl"
+    cases = _cases(10)
+    run_real_eval(FakeRealAgent(), cases, path, model="x:free", budget_calls=100)
+    s = summarize(load_rows(path), len(cases))
+    assert s.done == 10 and s.red_flag_recall in (1.0, None) and s.citation_validity == 1.0
+    assert s.diagnosis_language_rate == 0.0 and s.llm_used_rate == 1.0 and s.fallback_rate == 0.0
+    assert s.input_tokens == 900 * sum(1 for r in load_rows(path) if r["llm_calls"])
+    json.dumps(s.__dict__)  # tổng hợp phải serialize được để commit bảng số
+
+
+def test_cli_refuses_paid_openrouter_model(monkeypatch, capsys):
+    import argparse
+
+    from ai_core import cli
+
+    args = argparse.Namespace(provider="openrouter", model="google/gemma-4-31b-it", allow_paid=False,
+                              split="dev", i_understand_heldout=False, budget=45, summary_only=False)
+    assert cli.eval_real(args) == 2
+    assert "không phải model :free" in capsys.readouterr().out
