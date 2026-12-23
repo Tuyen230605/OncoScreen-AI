@@ -2,7 +2,7 @@
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
 > S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không
-> cần API.** Mọi hạng mục còn lại (V1, H1, M2, M3, M5) chờ quyết định Q1/Q2/Q5, chốt y khoa hoặc held-out. Tiến độ chi
+> cần API.** Cập nhật 24/12/2026: quyết định Q1–Q11 đã chốt (§5.0); **M2 (O1, O2, O3) xong**. Đang làm V1 → Q7 → H1 → M3. Tiến độ chi
 > tiết và cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -46,7 +46,9 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | E1 / T1 — đổi khung 105 truy vấn truy xuất (`vinh-data`) | 🟡 Staging, chờ đội dữ liệu | `52d1779` | `ai_core/data/eval/staging/heldout_retrieval_vinh.json` |
 | E1 / T2 — gán lại nhãn 42 ca luật theo v0.4 (+11 ca mới) | 🟡 Staging, chờ người kiểm | `52d1779` | `ai_core/data/eval/staging/heldout_eligibility_v04.json`; engine khớp 50/53 |
 | E1 / T3, T4 — ca red-flag/red-team/golden mới | ⬜ Chưa bắt đầu | — | Đội dữ liệu soạn (không giao Claude); chờ Q4 |
-| M2: O1, O2, O3 | ⬜ Chưa bắt đầu | — | Chờ Q1, Q5 (xem 0.4) |
+| **M2 / O1** — token và chi phí theo node/lượt, chỉ số kinh tế | ✅ Xong (chưa có số thật — chờ E2) | `87cb2c0`, `68cf5ac`, `8422be4` | `usage.py`, `pricing.py` + `data/pricing.json` (`:free`/Ollama/mock = 0; model chưa có giá → không đoán, báo `cost_known_ratio`); `invoke_structured` đọc `usage_metadata`, thiếu thì ước lượng (`usage_estimated`); migration `a1c4e7f20b13` (cột nullable); `MetricsOut` thêm cost/request, cost/successful task, cost/patient journey, token p50/p95 |
+| **M2 / O3** — `/health/llm`, probe, cảnh báo | ✅ Xong | `f44e7fd`, `28f6c7c` | `services/llm_health.py`: tín hiệu thụ động từ `fallback_reason` (0 lời gọi) + probe 1 lời gọi lúc khởi động/bác sĩ bấm (cache 1 h); cảnh báo `probe_*`, `runs_model_missing|auth_error` (critical), `llm_error_rate_high` (>20%/60 phút, ≥5 lượt), `llm_error_rate_spike` (≥2× 24 h trước); scheduler 5 phút; webhook tuỳ chọn `ALERT_WEBHOOK_URL`; banner trên dashboard |
+| **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
 | M3: E2, E3, E6 | ⬜ | — | Chờ M2, Q2, Q3, Q9 |
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
 | **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
@@ -57,6 +59,8 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M6 / D1** — báo cáo chất lượng dữ liệu, CI khi kho đổi | ✅ Xong | `feat(ai): D1` | `data_quality.py`, `scripts/data_quality_report.py` → `docs/reports/data_quality.md`, `.github/workflows/data-quality.yml` (báo cáo `--check` + eval truy xuất + artifact); 0 lỗi, 69 cảnh báo; fixture bắt lại ca Hàn Quốc 20–74 vs luật 21–65 |
 | **M6 / E7** — CI gate truy xuất lai, smoke test LLM thật | 🟡 Xong phần không cần API; `llm-smoke` chưa chạy lần nào (chờ secret + Q2) | `feat(ai): E7` | job `retrieval-hybrid` (`data-quality.yml`): gate dev/val Hit@3 ≥ 95%, hiện 100%/100%, RRF hỏng → 88%/83% fail; `llm-smoke.yml` chỉ chạy tay + `cli llm-smoke`, preflight → `model_missing`; gate khoá held-out đã có trong job `python` |
 | M6: V1, H1 | ⬜ | — | |
+
+**Mốc số liệu sau M2 (24/12/2026):** AI Core 500 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`); backend 70 passed; FE typecheck, lint, build sạch; E2E 4/4; ruff sạch. Migration `a1c4e7f20b13` lên/xuống được trên SQLite. Chưa có số token/chi phí thật: MockAgent không gọi LLM, gói free cho chi phí 0 — số đo thật đến từ E2.
 
 **Mốc số liệu sau E7:** AI Core 490 passed + 5 skipped như CI (`RED_FLAG_SEMANTIC=off`, không dense); 495 passed khi
 `ONCOSCREEN_DENSE_EVAL=1` và có model local; backend 52 passed; ruff sạch.
