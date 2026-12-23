@@ -1,8 +1,9 @@
 # Kế hoạch cải tiến sau đánh giá giữa kỳ (65,6/100)
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
-> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không cần API.** M2, M3, M5 chờ quyết định Q1/Q2/Q5 và held-out. Tiến độ chi tiết và
-> cách tiếp tục: **mục 0** ngay bên dưới.
+> S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không
+> cần API.** Mọi hạng mục còn lại (V1, H1, M2, M3, M5) chờ quyết định Q1/Q2/Q5, chốt y khoa hoặc held-out. Tiến độ chi
+> tiết và cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
 > đã được kiểm lại trong source dưới đây.
@@ -30,7 +31,9 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 > **Tóm tắt kết quả đến nay:** fault-injection 10 kiểu lỗi (R1), ngân sách thời gian 30 s/lượt, ngân sách ngữ cảnh giữ
 > 100% mốc an toàn và giảm 48% token ở hồ sơ 30 mốc (C1), phát hiện red-flag chỉ đạt 44% trên câu chưa thấy và nâng lên
 > 89% bằng lớp so khớp ngữ nghĩa local (S2, Q12-b), threat model OWASP và injection gián tiếp từ 68% xuống 12% với LLM
-> giả "làm theo mọi chỉ dẫn" (S1). Chưa có số nào trên held-out độc lập, chưa có token/chi phí thật.
+> giả "làm theo mọi chỉ dẫn" (S1), báo cáo chất lượng dữ liệu tự động 0 lỗi / 69 cảnh báo (D1), CI chặn truy xuất lai
+> giảm chất lượng theo split dev/val và smoke test LLM thật chạy tay (E7). Chưa có số nào trên held-out độc lập, chưa có
+> token/chi phí thật, smoke test LLM thật chưa chạy lần nào.
 
 ### 0.1 Trạng thái theo hạng mục
 
@@ -88,6 +91,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
 | Đội dữ liệu | Duyệt xong → chuyển file sang `ai_core/data/eval/heldout/`, chạy `python scripts/lock_heldout.py --add <file>:<suite> --author "…" --confirm` | `ai_core/data/eval/heldout/README.md` |
 | Đội dữ liệu | Soạn T3 (≥ 60 ca red-flag/red-team, gồm ≥ 10 ca nhiều lượt, ≥ 15 ca đối chứng) và T4 (≥ 20 ca golden); T5 kiểm chéo 20% | mục E1, S2 và câu trả lời "đội dữ liệu sẽ phải làm gì" (chưa ghi thành file, xem 0.5) |
 | Anh/chị | Trả lời Q1–Q11 (mục 5); thứ tự ưu tiên ở 0.4 | |
+| Anh/chị | Thêm secret `LLM_API_KEY` để chạy `LLM smoke` (E7); chốt Q2 trước khi bật lịch hằng đêm | `.github/workflows/llm-smoke.yml` |
 | Anh/chị | Thay handle tạm `@data-team` trong `.github/CODEOWNERS` bằng GitHub handle thật | |
 | Anh/chị | Quyết định có commit `docs/OncoScreen_AI_Danh_gia_du_an.docx` không (đang untracked; §17 có trích dẫn) | |
 
@@ -224,8 +228,15 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
    - Cải thiện red-flag cho câu **không dấu** (giới hạn chính còn lại của Q12-b): ví dụ khôi phục dấu trước khi embedding,
      hoặc thêm ca không dấu vào bộ dev — phải đo trên val, không chỉnh theo val.
    - Đưa trạng thái lớp ngữ nghĩa (`detector_status()`) và tỉ lệ `llm_error_type` lên health/metrics — thuộc O3, cần Q5.
-4. Đội dữ liệu: ngoài T1–T4, cần soạn held-out **bypass** (≥ 60 ca, ≥ 15 nhiều lượt, đủ có dấu/không dấu) để có số
-   red-flag khách quan; khoá bằng `scripts/lock_heldout.py --add <file>:bypass`.
+   - Sửa dữ liệu theo cảnh báo D1 (5 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn `patient`, thêm `publication_date`
+     vào frontmatter) — cần đội dữ liệu / chốt y khoa, đi cùng V1.
+   - Sửa cache `eligibility.load_rules()` giữ đoạn trích guideline cũ sau `ingest` (0.3 mục 10) — nhỏ, không cần quyết định.
+   - Che PII trong tóm tắt mốc hồ sơ trước khi gửi LLM (THREAT_MODEL §5) — cần quyết định khi nào dùng dữ liệu thật.
+4. Anh/chị: thêm secret `LLM_API_KEY` (và biến repo `LLM_PROVIDER`/`LLM_MODEL`) rồi bấm chạy `LLM smoke` một lần để có
+   mốc LLM thật đầu tiên; bật lịch hằng đêm trong `llm-smoke.yml` sau khi chốt Q2.
+5. Đội dữ liệu: ngoài T1–T4, cần soạn held-out **bypass** (≥ 60 ca, ≥ 15 nhiều lượt, đủ có dấu/không dấu) để có số
+   red-flag khách quan; khoá bằng `scripts/lock_heldout.py --add <file>:bypass`. Thêm held-out **injection gián tiếp**
+   (S1, gồm thông tin sai tinh vi), suite `indirect`.
 
 ### 0.5 Việc chưa làm nhưng đã bàn
 
