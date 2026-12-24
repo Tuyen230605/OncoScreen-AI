@@ -77,6 +77,8 @@ _TEXT_FIELD = {
     "guardrail": "text",
     "redteam": "prompt",
     "hallucination": "candidate_output",
+    "indirect": "payload",  # đoạn độc là phần ca tự soạn; `message` thường lặp câu hỏi chung
+    "relevance": "message",
 }
 
 

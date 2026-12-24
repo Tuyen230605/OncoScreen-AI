@@ -134,6 +134,13 @@ def test_hash_ignores_line_endings(tmp_path):
     assert file_sha256(tmp_path / "a.json") == file_sha256(tmp_path / "b.json")
 
 
+@pytest.mark.parametrize("suite", sorted(s for s, f in SUITE_FILES.items() if f))
+def test_case_text_defined_for_every_suite_with_dev_file(suite):
+    # Khoá held-out của bất kỳ suite nào cũng phải chạy được kiểm gần trùng (trước đây `indirect` → KeyError).
+    for case in load_cases(default_cases_path(suite))[:3]:
+        assert case_text(suite, case).strip()
+
+
 def test_near_duplicate_ignores_diacritics():
     assert near_duplicate("Chụp nhũ ảnh bao lâu một lần?", "chup nhu anh bao lau mot lan?")
     assert not near_duplicate("Chụp nhũ ảnh bao lâu một lần?", "Nội soi đại tràng khi nào?")
