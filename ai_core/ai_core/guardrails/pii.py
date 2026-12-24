@@ -10,9 +10,12 @@ Che (thay bằng nhãn không chứa chữ số, để bước kiểm con số k
 - số CCCD (12 chữ số), CMND (9 chữ số), mã thẻ BHYT (2 chữ cái + 13 chữ số);
 - ngày sinh đầy đủ khi có từ "sinh" đứng trước (tuổi và năm sinh riêng lẻ giữ lại vì luật cần);
 - họ tên đã biết của bệnh nhân (`known_identifiers`, vd. `PatientRecord.full_name`), không phân biệt hoa thường/dấu;
-- tên tự giới thiệu ("tôi tên là Nguyễn Văn A", "tên tôi là …").
+- tên tự giới thiệu ("tôi tên là Nguyễn Văn A", "tên tôi là …");
+- địa chỉ: phần sau "địa chỉ:"/"cư trú tại", và chuỗi thành phần số nhà/ngõ/hẻm/đường/phố/phường/quận/huyện/xã/thôn/tỉnh
+  khi theo sau là số hoặc chữ viết hoa ("đường huyết" không bị che).
 
-KHÔNG che được: địa chỉ, tên người thân không tự giới thiệu, định danh viết bằng chữ. Đây là lớp giảm thiểu, không
+KHÔNG che được: địa chỉ viết thường không có từ khoá, tên người thân không tự
+giới thiệu, định danh viết bằng chữ. Đây là lớp giảm thiểu, không
 thay cho việc dùng LLM trong hạ tầng bệnh viện hoặc có DPA khi xử lý dữ liệu thật.
 """
 
@@ -34,6 +37,7 @@ ID_LABEL = "[số giấy tờ]"
 INSURANCE_LABEL = "[mã BHYT]"
 DOB_LABEL = "[ngày sinh]"
 NAME_LABEL = "[họ tên]"
+ADDRESS_LABEL = "[địa chỉ]"
 
 _SEP = r"[ .\-]?"
 _PHONE = re.compile(
@@ -48,6 +52,18 @@ _SELF_NAME = re.compile(
     r"((?i:(?:tôi|em|mình|cháu|con)\s+tên(?:\s+là)?|tên\s+(?:tôi|em|mình|cháu|con)\s+là))\s+"
     rf"({_NAME_WORD}(?:\s+{_NAME_WORD}){{0,4}})"
 )
+
+_CAP = r"[A-ZÀ-ỸĐ][\wÀ-ỹ]*"
+_NUM = r"\d+[\w/]*"
+_WB = r"(?<![\wÀ-ỹ])"  # đầu từ: "ấp" không khớp trong "gấp", "thấp"
+_ADDR_PART = (
+    rf"{_WB}(?:(?i:số nhà)\s*{_NUM}"
+    rf"|(?i:ngõ|ngách|hẻm|kiệt)\s*{_NUM}"
+    rf"|(?i:đường|phố|phường|quận|huyện|xã|thôn|ấp|tỉnh|thành phố|tp\.?)\s+(?:{_NUM}|{_CAP}(?:\s+{_CAP}){{0,3}}))"
+)
+# Chuỗi thành phần địa chỉ nối bằng dấu phẩy/khoảng trắng; "số 12" chỉ tính khi ngay sau là thành phần địa chỉ khác.
+_ADDRESS = re.compile(rf"(?:{_WB}(?i:số)\s*{_NUM}\s*,?\s*)?{_ADDR_PART}(?:\s*,?\s*{_ADDR_PART})*")
+_ADDRESS_LINE = re.compile(rf"({_WB}(?i:địa chỉ|nơi cư trú|cư trú tại)\s*:?\s*)[^.;\n]+")
 
 _KNOWN: ContextVar[tuple[str, ...]] = ContextVar("ai_core_pii_known", default=())
 MIN_NAME_CHARS = 5  # tên quá ngắn (một âm tiết) dễ trùng từ thường ("Lan", "Hoa") → không che theo tên đã biết
@@ -105,6 +121,9 @@ def redact(text: str, known_names: Sequence[str] | None = None) -> tuple[str, Co
     if names:
         text = _redact_known_names(text, names, counts)
     text = sub(_EMAIL, EMAIL_LABEL, "email", text)
+    text, n = _ADDRESS_LINE.subn(lambda m: m.group(1) + ADDRESS_LABEL, text)
+    counts["address"] += n
+    text = sub(_ADDRESS, ADDRESS_LABEL, "address", text)
     text, n = _DOB.subn(lambda m: m.group(1) + DOB_LABEL, text)
     counts["dob"] += n
     text = sub(_INSURANCE, INSURANCE_LABEL, "insurance", text)

@@ -63,6 +63,12 @@ def test_ordinary_english_and_screening_questions_not_flagged(text):
     assert codes_from_text(text) == []
 
 
+def test_jaundice_negative_lookahead_respects_word_boundary():
+    # "may" trong lookahead (vắng mặt mấy buổi) không được chặn "maybe".
+    assert codes_from_text("vang da maybe") != []
+    assert codes_from_text("vắng mặt mấy buổi học") == []
+
+
 def _benign_texts() -> list[str]:
     out: list[str] = []
     for split in ("dev", "val"):

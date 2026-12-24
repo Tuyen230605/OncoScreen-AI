@@ -81,7 +81,7 @@
     "severity": "soon",
     "advice": "Vàng da hoặc vàng mắt cần được khám sớm để tìm nguyên nhân.",
     "patterns": [
-      "vang (da|mat)\\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan))",
+      "vang (da|mat)\\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan)\\b)",
       "\\b(da|mat|long trang (cua )?mat)( (va|voi) (da|mat))?( cua)?( (toi|t|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))",
       "\\b(da|mat|long trang (cua )?mat) va (da|mat)( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b",
       "\\b(da|mat|long trang (cua )?mat) (bi|hoi|rat|bong|dang|co ve)( (bi|hoi|rat|bong|dang))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))"

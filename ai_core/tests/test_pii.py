@@ -31,6 +31,10 @@ NOW = datetime(2026, 12, 1, tzinfo=UTC)
         ("sinh ngày 12/03/1970", "dob"),
         ("Tôi tên là Nguyễn Văn An", "name"),
         ("tên em là Lan", "name"),
+        ("nhà ở số 12 ngõ 34 đường Láng, phường Láng Thượng, quận Đống Đa", "address"),
+        ("địa chỉ: 45 Lê Lợi, Huế", "address"),
+        ("sống ở xã Tân Phú, huyện Đức Hòa, tỉnh Long An", "address"),
+        ("quận 3, TP. Hồ Chí Minh", "address"),
     ],
 )
 def test_detects_identifiers(text, kind):
@@ -46,11 +50,19 @@ def test_detects_identifiers(text, kind):
         "Phụ nữ 21–65 tuổi làm Pap mỗi 3 năm; 50-74 tuổi xét nghiệm FIT hằng năm",
         "hút 30 gói-năm, bỏ thuốc năm 2015, sinh năm 1970, 54 tuổi",
         "chi phí 1.500.000 đồng, lịch hẹn 15/01/2027",
+        "Đường huyết lúc đói 7 mmol/L, đường tiêu hoá bình thường",
+        "đi đường xa nên mệt, xét nghiệm số 2 lần",
+        "Phố cổ có nhiều quán",
         "Bác sĩ Lan khám lúc 9 giờ",  # tên một âm tiết không tự giới thiệu: giữ nguyên
     ],
 )
 def test_keeps_medical_numbers_and_ordinary_text(text):
     assert pii.redact(text) == (text, {})
+
+
+def test_address_is_masked_whole_and_keeps_following_sentence():
+    out, _ = pii.redact("Tôi ở số 12 ngõ 34 đường Láng, quận Đống Đa. Tôi bị ho kéo dài")
+    assert out == f"Tôi ở {pii.ADDRESS_LABEL}. Tôi bị ho kéo dài"
 
 
 def test_known_full_name_is_masked_case_and_diacritic_insensitive():
