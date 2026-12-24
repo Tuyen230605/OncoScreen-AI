@@ -1,4 +1,4 @@
-"""E2 — eval golden với LLM thật, chạy dần theo quota (Q2: chỉ gói free, ≤ 50 lượt/ngày).
+"""E2 — eval golden với LLM thật, chạy dần theo quota (mặc định LLM_MODEL; model :free giới hạn ≈ 50 lượt/ngày).
 
 - Mỗi ca chấm bằng đúng tiêu chí của `evaluation.score_navigator_case` (giống eval MockAgent).
 - Kết quả từng ca ghi nối vào một file jsonl (`eval_results/real/…`, không commit). Chạy lại sẽ bỏ qua ca đã xong,

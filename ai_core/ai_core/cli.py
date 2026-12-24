@@ -12,7 +12,7 @@ python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardra
 python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
 python -m ai_core.cli llm-smoke [--mock]      # E7: preflight model + 10 ca dev với LLM thật (tốn API)
-python -m ai_core.cli eval-real --split dev --model google/gemma-4-31b-it:free [--budget 45]  # E2, checkpoint
+python -m ai_core.cli eval-real --split dev [--model <model>] [--budget 45]  # E2, checkpoint, mặc định LLM_MODEL
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
@@ -111,7 +111,7 @@ def llm_smoke(mock: bool) -> int:
 
 
 def eval_real(args: argparse.Namespace) -> int:
-    """E2: golden với LLM thật, ghi tiến độ từng ca, dừng theo ngân sách lượt gọi (Q2: chỉ model :free)."""
+    """E2: golden với LLM thật, ghi tiến độ từng ca, dừng theo ngân sách lượt gọi (mặc định LLM_MODEL trong .env)."""
     from ai_core.eval_splits import resolve_cases
     from ai_core.llm import use_model_override
     from ai_core.llm_smoke import PreflightError, preflight
@@ -119,9 +119,9 @@ def eval_real(args: argparse.Namespace) -> int:
 
     provider = args.provider or settings.llm_provider
     model = args.model or settings.llm_model
-    if not model.endswith(":free") and not args.allow_paid and provider.lower() == "openrouter":
-        print(f"Từ chối: {model} không phải model :free (Q2: chỉ dùng gói free). Thêm --allow-paid nếu chắc chắn.")
-        return 2
+    if not model.endswith(":free") and provider.lower() == "openrouter":
+        # 24/12/2026: cho dùng model trả phí (LLM_MODEL hiện tại); --budget vẫn là trần lượt gọi của phiên.
+        print(f"Lưu ý: {model} không phải model :free — các lượt gọi có thể tính phí (trần --budget {args.budget}).")
     cases = resolve_cases("navigator", None, args.split, acknowledge_heldout=args.i_understand_heldout)
     path = result_path("navigator", args.split, model + (f"@{args.turn_budget:g}s" if args.turn_budget else ""))
     if args.turn_budget:
@@ -318,10 +318,10 @@ if __name__ == "__main__":
     real = sub.add_parser("eval-real", help="E2: golden với LLM thật, chạy dần theo quota, có checkpoint")
     real.add_argument("--split", choices=("dev", "val", "all", "heldout"), default="dev")
     real.add_argument("--i-understand-heldout", action="store_true")
-    real.add_argument("--model", default=None, help="mặc định LLM_MODEL; với openrouter phải là model :free")
+    real.add_argument("--model", default=None, help="mặc định LLM_MODEL trong .env")
     real.add_argument("--provider", default=None)
     real.add_argument("--budget", type=int, default=45, help="trần lượt gọi API của phiên (gồm 1 lượt preflight)")
-    real.add_argument("--allow-paid", action="store_true")
+    real.add_argument("--allow-paid", action="store_true", help="giữ cho tương thích, không còn tác dụng")
     real.add_argument("--turn-budget", type=float, default=None,
                       help="ghi đè hạn chót mỗi lượt (giây) chỉ cho lần eval này; kết quả ghi file riêng")
     real.add_argument("--summary-only", action="store_true", help="chỉ in tổng hợp từ file, không gọi API")

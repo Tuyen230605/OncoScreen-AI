@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from ai_core.eval_splits import resolve_cases
 from ai_core.mock import MockAgent
 from ai_core.real_eval import load_rows, run_real_eval, summarize
@@ -82,16 +84,22 @@ def test_summary_matches_mock_scoring(tmp_path):
     json.dumps(s.__dict__)  # tổng hợp phải serialize được để commit bảng số
 
 
-def test_cli_refuses_paid_openrouter_model(monkeypatch, capsys):
+def test_cli_accepts_paid_openrouter_model(monkeypatch, capsys):
     import argparse
 
     from ai_core import cli
 
+    def stop(*_a, **_k):
+        raise SystemExit("đã qua chốt model")
+
+    monkeypatch.setattr("ai_core.eval_splits.resolve_cases", stop)
     args = argparse.Namespace(provider="openrouter", model="google/gemma-4-31b-it", allow_paid=False,
                               split="dev", i_understand_heldout=False, budget=45, summary_only=False,
                               turn_budget=None)
-    assert cli.eval_real(args) == 2
-    assert "không phải model :free" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="đã qua chốt model"):
+        cli.eval_real(args)
+    out = capsys.readouterr().out
+    assert "không phải model :free" in out and "Từ chối" not in out
 
 
 def test_llm_answers_are_kept_separately_for_faithfulness(tmp_path):
