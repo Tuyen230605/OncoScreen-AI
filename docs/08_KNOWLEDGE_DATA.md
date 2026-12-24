@@ -87,8 +87,8 @@ mục, đặt lại `audience`/tuổi/nguy cơ, ghi `origin`).
 ## 5. Còn thiếu
 
 Báo cáo chất lượng dữ liệu tự động: [`reports/data_quality.md`](reports/data_quality.md) (D1). Lần chạy 23/12/2026:
-28 tài liệu, 253 chunk, 0 lỗi, 69 cảnh báo. Trong đó: 0/28 đã duyệt; 7 tài liệu quá 5 năm; 18 tài liệu thiếu
-`publication_date` trong frontmatter (có trong `source.yaml`); 12 `source.yaml` chưa ghi sha256 file gốc; 5 chỗ luật ↔ tài
+28 tài liệu, 253 chunk, 0 lỗi, 51 cảnh báo (24/12/2026; trước đó 69 — đã chép `publication_date` từ `source.yaml` vào
+frontmatter 18 tài liệu, 11 file nhập vinh-data qua `import_vinh_data.py`). Trong đó: 0/28 đã duyệt; 7 tài liệu quá 5 năm; 12 `source.yaml` chưa ghi sha256 file gốc; 5 chỗ luật ↔ tài
 liệu lệch nhau (ví dụ luật đại trực tràng ghi chu kỳ 12 tháng nhưng mục «Khuyến nghị» được trích không ghi chu kỳ; tài liệu
 NCCN tuyến tiền liệt 40–75 tuổi gắn `audience: patient` trong khi luật là 55–69); 150/253 chunk chạm trần 400 từ.
 

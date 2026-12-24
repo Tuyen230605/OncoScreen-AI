@@ -31,7 +31,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 > **Tóm tắt kết quả đến nay:** fault-injection 10 kiểu lỗi (R1), ngân sách thời gian 30 s/lượt, ngân sách ngữ cảnh giữ
 > 100% mốc an toàn và giảm 48% token ở hồ sơ 30 mốc (C1), phát hiện red-flag chỉ đạt 44% trên câu chưa thấy và nâng lên
 > 89% bằng lớp so khớp ngữ nghĩa local (S2, Q12-b), threat model OWASP và injection gián tiếp từ 68% xuống 12% với LLM
-> giả "làm theo mọi chỉ dẫn" (S1), báo cáo chất lượng dữ liệu tự động 0 lỗi / 69 cảnh báo (D1), CI chặn truy xuất lai
+> giả "làm theo mọi chỉ dẫn" (S1), báo cáo chất lượng dữ liệu tự động 0 lỗi / 51 cảnh báo (D1; 69 trước khi đồng bộ `publication_date`), CI chặn truy xuất lai
 > giảm chất lượng theo split dev/val và smoke test LLM thật chạy tay (E7). Chưa có số nào trên held-out độc lập, chưa có
 > token/chi phí thật, smoke test LLM thật chưa chạy lần nào.
 

@@ -1,9 +1,9 @@
 # Báo cáo chất lượng dữ liệu (kho guideline)
 
 > Sinh tự động bởi `python ai_core/scripts/data_quality_report.py` (D1). Không sửa tay.
-> Ngày sinh: 2026-12-24 · corpus_version=4b505d767f
+> Ngày sinh: 2026-12-24 · corpus_version=3f68697a41
 
-**Tóm tắt:** 28 tài liệu, 253 chunk; 0 lỗi, 69 cảnh báo, 3 ghi chú.
+**Tóm tắt:** 28 tài liệu, 253 chunk; 0 lỗi, 51 cảnh báo, 3 ghi chú.
 
 ## 1. Metadata
 
@@ -15,7 +15,7 @@
 | `risk_level` | 100% |
 | `source` | 100% |
 | `url` | 100% |
-| `publication_date` | 36% |
+| `publication_date` | 100% |
 | `review_status` | 100% |
 | `authored_by` | 32% |
 | `audience` | 71% |
@@ -124,7 +124,7 @@ Số câu eval truy xuất (bộ độ phủ) theo loại ung thư × nhóm câu
 ### Lỗi (phải sửa): 0
 
 
-### Cảnh báo: 69
+### Cảnh báo: 51
 
 - **freshness** (7)
   - `breast_uspstf_2019_brca`: xuất bản 2019-08-20 (7.3 năm > 5)
@@ -134,7 +134,7 @@ Số câu eval truy xuất (bộ độ phủ) theo loại ung thư × nhóm câu
   - `liver_moh_2020`: xuất bản 2020-07-17 (6.4 năm > 5)
   - `lung_uspstf_2021`: xuất bản 2021-03-09 (5.8 năm > 5)
   - `prostate_uspstf_2018`: xuất bản 2018-05-08 (8.6 năm > 5)
-- **metadata** (45)
+- **metadata** (27)
   - `breast_nccn_2025_high_risk`: thiếu `authored_by`
   - `breast_nci_2025_pdq`: thiếu `authored_by`
   - `breast_uspstf_2019_brca`: thiếu `authored_by`
@@ -162,24 +162,6 @@ Số câu eval truy xuất (bộ độ phủ) theo loại ung thư × nhóm câu
   - `lung_uspstf_2021`: thiếu `audience`
   - `other_who_screening_guide_2022`: thiếu `audience`
   - `prostate_uspstf_2018`: thiếu `audience`
-  - `breast_nccn_2025_high_risk`: frontmatter thiếu `publication_date` (source.yaml ghi 2025-05-15)
-  - `breast_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `breast_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `breast_uspstf_2019_brca`: frontmatter thiếu `publication_date` (source.yaml ghi 2019-08-20)
-  - `cervical_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `cervical_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `colorectal_nccn_2025_high_risk`: frontmatter thiếu `publication_date` (source.yaml ghi 2025-05-15)
-  - `colorectal_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `colorectal_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `liver_nccn_2025_surveillance`: frontmatter thiếu `publication_date` (source.yaml ghi 2025-05-15)
-  - `liver_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `liver_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `lung_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `lung_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `other_oncoscreen_2026_vietnam_guidance`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
-  - `prostate_nccn_2025_early_detection`: frontmatter thiếu `publication_date` (source.yaml ghi 2025-05-15)
-  - `prostate_nci_2025_pdq`: frontmatter thiếu `publication_date` (source.yaml ghi 2024-01-01)
-  - `prostate_oncoscreen_2026_procedure`: frontmatter thiếu `publication_date` (source.yaml ghi 2026-11-05)
 - **provenance** (12)
   - `breast_moh_2025`: source.yaml chưa ghi sha256 của file gốc
   - `breast_oncoscreen_2026_procedure`: source.yaml chưa ghi sha256 của file gốc
