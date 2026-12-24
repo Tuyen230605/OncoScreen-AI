@@ -173,12 +173,19 @@ def load_chunks(guidelines_dir: Path | None = None) -> tuple[Chunk, ...]:
     return tuple(out)
 
 
-def source_for(doc_id: str, section: str | None = None, max_chars: int = 800) -> Source:
-    """Nguồn trích dẫn cho một mục guideline; KeyError nếu doc/section không tồn tại (bộ luật cấu hình sai)."""
+def source_for(
+    doc_id: str, section: str | None = None, max_chars: int = 800, *, extra_sections: tuple[str, ...] = ()
+) -> Source:
+    """Nguồn trích dẫn cho một mục guideline; KeyError nếu doc/section không tồn tại (bộ luật cấu hình sai).
+
+    `extra_sections`: mục khác của CÙNG tài liệu, nối vào cùng một Source (nơi dùng gom nguồn theo doc_id, nên hai
+    Source cùng doc_id sẽ ghi đè nhau).
+    """
     doc = load_docs()[doc_id]
     if section is None:
         section = next(iter(doc.sections))
-    text = doc.sections[section]
+    text = "\n\n".join([doc.sections[section], *(f"{name}:\n{doc.sections[name]}" for name in extra_sections)])
+    section = "; ".join([section, *extra_sections])
     return Source(
         doc_id=doc_id, title=display_title(doc.meta, doc_id), section=section, excerpt=text[:max_chars],
         url=doc.meta.get("url"), review_status=review_status_of(doc.meta),

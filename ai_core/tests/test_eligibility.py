@@ -168,3 +168,40 @@ def test_text_extraction_reads_years_since_quit():
     assert "lung" in _types(intake)
     old = from_text(IntakeProfile(), "Tôi nam 60 tuổi, hút 30 gói-năm, cai thuốc 15 năm rồi")
     assert old.smoking is False and old.years_since_quit == 15 and "lung" not in _types(old)
+
+
+def test_rule_excerpt_proves_method_interval_and_start_age():
+    """Đoạn trích người dùng thấy phải chứng minh được điều luật nói, không chỉ trỏ đúng tài liệu (E2 lần 2)."""
+    import re
+
+    from ai_core.data_quality import _interval_texts
+    from ai_core.text import fold
+
+    alias = {"MRI": "cong huong tu"}
+    for rule in load_rules():
+        full = load_docs()[rule.doc_id].sections
+        excerpt = rule.source.excerpt
+        for name in (rule.section, *rule.extra_sections):
+            assert full[name] in excerpt, f"{rule.id}: mục «{name}» bị cắt khỏi đoạn trích"
+        text = fold(excerpt.replace("*", ""))
+        claims = re.findall(r"\b[A-Z]{3,}\b", rule.method) + re.findall(r"mỗi \d+ năm|[\d-]+ năm/lần", rule.method)
+        for claim in claims:
+            assert alias.get(claim, fold(claim)) in text, f"{rule.id}: đoạn trích không có «{claim}»"
+        if rule.interval_months:
+            assert any(t in text for t in _interval_texts(rule.interval_months)), f"{rule.id}: thiếu chu kỳ"
+        if rule.start_age:
+            assert str(rule.start_age) in re.findall(r"\d+", text), f"{rule.id}: thiếu tuổi bắt đầu"
+
+
+def test_liver_excerpt_defines_the_risk_groups_it_uses():
+    for rule in load_rules():
+        if rule.cancer_type == CancerType.liver:
+            assert "Nhóm nguy cơ cao:" in rule.source.excerpt and "Nhóm nguy cơ rất cao:" in rule.source.excerpt
+
+
+def test_one_source_per_document_so_sections_do_not_overwrite_each_other():
+    result = evaluate(IntakeProfile(age=55, gender=Gender.male, cirrhosis=True, hepatitis_b_or_c=True))
+    for s in result.suggestions:
+        assert len({src.doc_id for src in s.sources}) == len(s.sources)
+    colorectal = next(s for s in result.suggestions if s.cancer_type == CancerType.colorectal)
+    assert "Phương pháp & khoảng cách" in colorectal.sources[0].section

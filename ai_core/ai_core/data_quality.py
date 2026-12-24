@@ -171,23 +171,24 @@ def _rules_vs_docs(docs: dict[str, GuidelineDoc], report: QualityReport, rules: 
     for rule in rules:
         doc = docs.get(rule["doc_id"])
         cited.add(rule["doc_id"])
-        if doc is None or rule["section"] not in doc.sections:
+        cited_sections = [rule["section"], *rule.get("extra_sections", [])]
+        if doc is None or any(name not in doc.sections for name in cited_sections):
             report.add("error", "rule_source", rule["doc_id"], f"luật `{rule['id']}` trỏ tới mục không tồn tại")
             continue
-        text = fold(doc.sections[rule["section"]])
+        text = fold("\n".join(doc.sections[name] for name in cited_sections))
         numbers = set(re.findall(r"\d+", text))
         for key in ("min_age", "start_age"):
             value = rule.get(key)
             if value is not None and value > 18 and str(value) not in numbers:
                 report.add(
                     "warning", "rule_vs_doc", rule["doc_id"],
-                    f"luật `{rule['id']}`: {key}={value} không có trong mục «{rule['section']}»",
+                    f"luật `{rule['id']}`: {key}={value} không có trong mục «{'; '.join(cited_sections)}»",
                 )
         months = rule.get("interval_months")
         if months and not any(t in text for t in _interval_texts(int(months))):
             report.add(
                 "warning", "rule_vs_doc", rule["doc_id"],
-                f"luật `{rule['id']}`: chu kỳ {months} tháng không thấy trong mục «{rule['section']}»",
+                f"luật `{rule['id']}`: chu kỳ {months} tháng không thấy trong mục «{'; '.join(cited_sections)}»",
             )
     # (b) khoảng tuổi của luật mức nguy cơ trung bình theo loại ung thư
     envelope: dict[str, tuple[int, float]] = {}

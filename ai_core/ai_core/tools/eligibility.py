@@ -40,11 +40,12 @@ class Rule:
     interval_months: int | None
     applies_because: str
     family_note: str | None
+    extra_sections: tuple[str, ...] = ()  # mục khác cùng tài liệu, khi `section` chưa đủ chứng minh nhóm/chu kỳ
 
     @property
     def source(self) -> Source:
         """Đọc từ kho MỖI lần dùng (không cache trong luật): sau `ingest`, nguồn trích dẫn theo kho mới ngay."""
-        return source_for(self.doc_id, self.section)
+        return source_for(self.doc_id, self.section, extra_sections=self.extra_sections)
 
 
 @dataclass
@@ -74,9 +75,10 @@ def load_rules() -> tuple[Rule, ...]:
                 interval_months=r.get("interval_months"),
                 applies_because=r["applies_because"],
                 family_note=r.get("family_note"),
+                extra_sections=tuple(r.get("extra_sections", [])),
             )
         )
-        source_for(r["doc_id"], r["section"])  # luật trỏ sai doc/section → KeyError ngay khi nạp
+        _ = rules[-1].source  # luật trỏ sai doc/section → KeyError ngay khi nạp
         for req in r.get("requires", []):
             _requirement_met(req, IntakeProfile())  # requirement lạ → ValueError ngay khi nạp
     return tuple(rules)

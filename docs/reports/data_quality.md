@@ -3,7 +3,7 @@
 > Sinh tự động bởi `python ai_core/scripts/data_quality_report.py` (D1). Không sửa tay.
 > Ngày sinh: 2026-12-24 · corpus_version=3f68697a41
 
-**Tóm tắt:** 28 tài liệu, 253 chunk; 0 lỗi, 51 cảnh báo, 3 ghi chú.
+**Tóm tắt:** 28 tài liệu, 253 chunk; 0 lỗi, 50 cảnh báo, 3 ghi chú.
 
 ## 1. Metadata
 
@@ -124,7 +124,7 @@ Số câu eval truy xuất (bộ độ phủ) theo loại ung thư × nhóm câu
 ### Lỗi (phải sửa): 0
 
 
-### Cảnh báo: 51
+### Cảnh báo: 50
 
 - **freshness** (7)
   - `breast_uspstf_2019_brca`: xuất bản 2019-08-20 (7.3 năm > 5)
@@ -175,9 +175,8 @@ Số câu eval truy xuất (bộ độ phủ) theo loại ung thư × nhóm câu
   - `other_oncoscreen_2026_vietnam_guidance`: source.yaml chưa ghi sha256 của file gốc
   - `other_who_screening_guide_2022`: source.yaml chưa ghi sha256 của file gốc
   - `prostate_oncoscreen_2026_procedure`: source.yaml chưa ghi sha256 của file gốc
-- **rule_vs_doc** (5)
+- **rule_vs_doc** (4)
   - `breast_moh_2025`: luật `breast_moh_over_70_sdm`: min_age=71 không có trong mục «Lịch sàng lọc ung thư vú theo hướng dẫn của Bộ Y tế Việt Nam»
-  - `colorectal_uspstf_2021`: luật `colorectal_45_75`: chu kỳ 12 tháng không thấy trong mục «Khuyến nghị»
   - `breast_uspstf_2024`: khoảng tuổi tài liệu 40–74 khác luật 25–∞ (tài liệu audience=any cùng loại `breast`)
   - `cervical_who_2021`: khoảng tuổi tài liệu 25–∞ khác luật 21–65 (tài liệu audience=any cùng loại `cervical`)
   - `prostate_nccn_2025_early_detection`: khoảng tuổi tài liệu 40–75 khác luật 55–69 (tài liệu audience=patient cùng loại `prostate`)
