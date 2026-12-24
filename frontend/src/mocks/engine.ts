@@ -650,7 +650,7 @@ const FACT_KINDS = new Set([
 ]);
 
 export function recordSource(e: RecordEventOut): Source {
-  return { doc_id: `record:${e.id}`, title: "Hồ sơ bệnh nhân", section: e.kind, excerpt: e.summary, url: null };
+  return { doc_id: `record:${e.id}`, title: "Hồ sơ bệnh nhân", section: e.kind, excerpt: e.summary, url: null, review_status: null };
 }
 
 export interface BriefInput {

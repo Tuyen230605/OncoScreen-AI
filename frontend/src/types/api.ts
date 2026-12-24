@@ -92,12 +92,15 @@ export interface Answer {
 }
 
 // ---------- AI shared
+export type SourceReviewStatus = "draft" | "reviewed";
 export interface Source {
   doc_id: string; // guideline doc_id hoặc "record:<event_id>" (Copilot)
   title: string;
   section: string | null;
   excerpt: string;
   url: string | null;
+  /** E4: trạng thái bác sĩ duyệt của guideline (lấy từ kho); null với nguồn hồ sơ; thiếu ở dữ liệu lưu trước E4. */
+  review_status?: SourceReviewStatus | null;
 }
 export interface RedFlag {
   code: string;

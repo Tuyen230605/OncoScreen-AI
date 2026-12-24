@@ -68,7 +68,10 @@ ClinicalBrief  { summary, key_facts: BriefFact[], red_flags: RedFlag[], risk_fac
 
 ### Dùng chung
 ```
-Source         { doc_id, title, section?, excerpt, url? }      // Copilot: doc_id có thể là "record:<event_id>"
+Source         { doc_id, title, section?, excerpt, url?, review_status?: "draft"|"reviewed" }
+               // Copilot: doc_id có thể là "record:<event_id>" (khi đó review_status = null).
+               // E4: review_status lấy từ frontmatter guideline (chỉ "reviewed" đúng nguyên văn mới là đã duyệt, còn lại "draft");
+               // LLM không sinh trường này. Dữ liệu lưu trước E4 không có trường → coi như chưa thẩm định.
 PlanItem       { cancer_type, method, start_age?, interval_months>0, next_due?, rationale, sources[≥1], priority 1–5 }
 ScreeningPlan  { items[≥1], general_advice, generated_at, model }
 QuestionAnswer { answer, sources, disclaimer, trace_id, insufficient_evidence, trace_events }

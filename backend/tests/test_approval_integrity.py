@@ -90,3 +90,32 @@ def test_automation_bias_metrics(client, doctor):
     assert row["finalized"] == 2 and row["fast_unedited_rate"] == 0.5
     with SessionLocal() as db:
         assert db.get(Encounter, slow["id"]).review_seconds >= 600
+
+
+def test_source_review_status_comes_from_corpus_not_client(client, doctor):
+    """E4: client gửi `review_status: reviewed` cho nguồn → backend đặt lại theo kho (hiện mọi guideline là draft)."""
+    _, _, enc = _started_encounter(client, doctor)
+    plan = enc["draft_plan"]
+    assert plan and all(s["review_status"] == "draft" for it in plan["items"] for s in it["sources"])
+    for it in plan["items"]:
+        for s in it["sources"]:
+            s["review_status"] = "reviewed"
+    out = _finalize(client, doctor, enc, final_plan=plan)
+    assert all(s["review_status"] == "draft" for it in out["final_plan"]["items"] for s in it["sources"])
+    with SessionLocal() as db:
+        assert db.get(Encounter, enc["id"]).plan_edited is False  # chỉ đổi metadata, không phải nội dung
+
+
+def test_draft_saved_before_review_status_is_not_counted_as_edited(client, doctor):
+    _, _, enc = _started_encounter(client, doctor)
+    with SessionLocal() as db:  # bản nháp lưu trước E4: nguồn không có khoá review_status
+        e = db.get(Encounter, enc["id"])
+        legacy = {**e.draft_plan, "items": [
+            {**it, "sources": [{k: v for k, v in s.items() if k != "review_status"} for s in it["sources"]]}
+            for it in e.draft_plan["items"]
+        ]}
+        e.draft_plan = legacy
+        db.commit()
+    _finalize(client, doctor, enc)
+    with SessionLocal() as db:
+        assert db.get(Encounter, enc["id"]).plan_edited is False

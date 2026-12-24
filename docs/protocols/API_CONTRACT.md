@@ -108,6 +108,9 @@ Quy tắc HITL:
 - V1: `brief.provenance` và `draft_plan.provenance` (`Provenance`, xem AI_CORE_CONTRACT). Khi finalize, `final_plan.provenance`
   được backend lấy từ bản nháp và đặt `approval_status` = `approved` (giữ nguyên nội dung) hoặc `edited`; provenance client gửi
   lên bị bỏ qua. Không có bản nháp → `provenance = null`. Bệnh nhân nhận `final_plan.provenance = null`.
+- E4: mọi `Source` guideline (trong brief, kế hoạch, câu trả lời, nội dung giáo dục) có `review_status` = `draft` | `reviewed`
+  (`null` với nguồn `record:`). Khi finalize, backend đặt lại `review_status` của từng nguồn trong `final_plan` theo kho
+  guideline, không tin client; trường này không tính là bác sĩ sửa (`plan_edited`).
 - H1: finalize lưu `approval_hash` = sha256(JSON chuẩn hoá {encounter_id, patient_id, doctor_id, final_plan (kèm provenance),
   conclusion, clinical_notes, finalized_at}) và ghi vào audit `encounter.finalize`. Mỗi lần đọc, `EncounterOut.integrity` =
   `ok` | `mismatch` (nội dung đã duyệt bị sửa ngoài luồng — log ERROR, cảnh báo critical trên metrics, UI cảnh báo cả bác sĩ

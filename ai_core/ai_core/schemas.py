@@ -171,6 +171,11 @@ class Source(BaseModel):
     section: str | None = None
     excerpt: str = Field(min_length=1)
     url: str | None = None
+    review_status: Literal["draft", "reviewed"] | None = Field(
+        default=None,
+        description="E4: trạng thái bác sĩ duyệt của tài liệu guideline (lấy từ kho, không do LLM/client đặt); "
+        "null với nguồn hồ sơ `record:`",
+    )
 
 
 class RiskFactor(BaseModel):

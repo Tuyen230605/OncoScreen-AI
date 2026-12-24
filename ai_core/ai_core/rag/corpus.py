@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import frontmatter
 
@@ -35,6 +36,11 @@ def display_title(meta: dict, fallback: str = "") -> str:
     """
     title = str(meta.get("source", fallback))
     return f"{title} ({AI_SUMMARY_NOTICE})" if meta.get("authored_by") == "ai_summary" else title
+
+
+def review_status_of(meta: dict) -> Literal["draft", "reviewed"]:
+    """E4: chỉ `review_status: reviewed` trong frontmatter là đã duyệt; thiếu hoặc giá trị khác → `draft` (an toàn)."""
+    return "reviewed" if meta.get("review_status") == "reviewed" else "draft"
 
 
 @dataclass(frozen=True)
@@ -175,5 +181,11 @@ def source_for(doc_id: str, section: str | None = None, max_chars: int = 800) ->
     text = doc.sections[section]
     return Source(
         doc_id=doc_id, title=display_title(doc.meta, doc_id), section=section, excerpt=text[:max_chars],
-        url=doc.meta.get("url"),
+        url=doc.meta.get("url"), review_status=review_status_of(doc.meta),
     )
+
+
+def review_status_for(doc_id: str) -> Literal["draft", "reviewed"] | None:
+    """Trạng thái duyệt theo kho hiện tại; None với nguồn hồ sơ `record:` hoặc doc_id không có trong kho."""
+    doc = load_docs().get(doc_id)
+    return review_status_of(doc.meta) if doc else None

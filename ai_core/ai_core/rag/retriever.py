@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from ai_core.config import settings
-from ai_core.rag.corpus import Chunk, display_title, load_chunks
+from ai_core.rag.corpus import Chunk, display_title, load_chunks, review_status_of
 from ai_core.rag.lexical import BM25, tokenize
 from ai_core.schemas import CancerType, Gender, Source
 
@@ -262,6 +262,7 @@ def retrieve(
                 section=chunk.section,
                 excerpt=chunk.content[:800],
                 url=chunk.meta.get("url"),
+                review_status=review_status_of(chunk.meta),
             )
         )
         if len(sources) >= k:

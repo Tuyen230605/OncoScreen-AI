@@ -46,8 +46,11 @@ Lý do: nhóm không có bác sĩ thẩm định (task #10, BLOCKED từ 05/11/2
 
 - **UI:** mọi khối disclaimer (`frontend/src/components/Disclaimer.tsx`) có thêm dòng tĩnh *"Tài liệu hướng dẫn trong hệ thống
   chưa được bác sĩ thẩm định (đang ở trạng thái bản nháp); hệ thống chưa được kiểm định lâm sàng."* E2E kiểm dòng này ở cả 4 kịch bản.
-- **API:** disclaimer từ AI Core (`guardrails/disclaimer.py`) giữ nguyên. Nhãn "chưa thẩm định" cho **từng nguồn** cần đổi contract
-  (`Source.review_status`) và đang chờ quyết định (Q5 trong `IMPROVEMENT_PLAN.md`).
+- **API:** disclaimer từ AI Core (`guardrails/disclaimer.py`) giữ nguyên. Mỗi nguồn guideline mang `Source.review_status`
+  (`draft` | `reviewed`, lấy từ frontmatter; từ 24/12/2026, Q5). Khi kết thúc khám, backend đặt lại trường này theo kho,
+  không tin giá trị client gửi.
+- **UI từng nguồn:** `SourceList` gắn nhãn "Chưa thẩm định" cho mọi nguồn guideline chưa `reviewed` (kể cả dữ liệu cũ thiếu
+  trường), ở cả giao diện người dân và bác sĩ.
 - **Báo cáo:** chương "Kết quả & giới hạn" trích tài liệu này.
 
 ## 6. Điều kiện để gỡ giới hạn (ngoài phạm vi học phần)
