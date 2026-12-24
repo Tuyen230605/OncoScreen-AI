@@ -273,8 +273,8 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 
 | # | Việc | Hạng mục | Ghi chú |
 |---|---|---|---|
-| C-1 | Viết `docs/eval/HELDOUT_BRIEF.md`, bản giao việc cho đội dữ liệu (T1–T4, bypass, injection; nguyên tắc độc lập; phương án A của Q4) | E1 | Đã bàn ngày 10/12, chưa ghi thành file (0.5) |
-| C-2 | Thêm giá `google/gemma-4-31b-it` vào `data/pricing.json` (ghi ngày lấy giá) | O1 | Nếu chưa có giá, chi phí của model trả phí đang dùng bị báo là chưa biết (`cost_known_ratio`) |
+| ~~C-1~~ ✅ 24/12 | Viết `docs/eval/HELDOUT_BRIEF.md`, bản giao việc cho đội dữ liệu (T1–T4, bypass, injection; nguyên tắc độc lập; phương án A của Q4) | E1 | Đã bàn ngày 10/12, chưa ghi thành file (0.5) |
+| ~~C-2~~ ✅ 24/12 | Thêm giá `google/gemma-4-31b-it` vào `data/pricing.json` (ghi ngày lấy giá) | O1 | $0,20 / $0,40 cho 1 triệu token input / output, lấy từ API model của OpenRouter |
 | C-3 | Nhãn "chưa thẩm định" cho từng nguồn (`Source.review_status`) | E4 / Q5 | Contract: commit `contract(...)` riêng, đồng bộ 4 nơi |
 | C-4 | Đưa `detector_status()` của lớp red-flag ngữ nghĩa và tỉ lệ `llm_error_type` lên `/health/llm` / metrics | O3 / Q5 | |
 | C-5 | (Tuỳ chọn) bỏ chốt `:free` ở `cli ablation` giống `eval-real` | E5 | Chỉ làm nếu anh/chị muốn |
@@ -322,7 +322,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 ### 0.5 Việc chưa làm nhưng đã bàn
 
 - Bản giao việc cho đội dữ liệu (T1–T5, nguyên tắc độc lập, phân bổ ca T3) đã thống nhất trong hội thoại ngày 10/12 nhưng
-  **chưa ghi thành file**. Nếu cần gửi đi: tạo `docs/eval/HELDOUT_BRIEF.md` từ mục E1, S2 và `staging/README.md`.
+  **chưa ghi thành file**. → Đã viết `docs/eval/HELDOUT_BRIEF.md` (24/12/2026); kèm sửa `case_text` cho suite `indirect`/`relevance` (trước đó khoá held-out `indirect` sẽ làm test gần trùng lỗi `KeyError`).
 - Nguyên tắc đã chốt: Claude **không** soạn T3/T4 (red-flag, red-team, golden), vì Claude đã đọc code guardrail và cũng là
   bên sửa hệ thống. T1/T2 do Claude làm, và báo cáo ghi rõ mức độc lập của từng bộ (trường `author`).
 
