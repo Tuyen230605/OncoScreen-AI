@@ -79,7 +79,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 
 **Mốc số liệu sau red-flag không dấu (24/12/2026):** AI Core 555 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`, như CI); 556 passed + 4 skipped khi bật lớp ngữ nghĩa; backend 78 passed; ruff sạch. `eval-fold`: dev 100%, val 89% (trước 67%), báo nhầm dev 0 / val 1 (do luật, mặt/mắt). Eval cũ không đổi. Phiên bản red-flag ngữ nghĩa `f1853db8cc`.
 
-**Mốc số liệu sau công cụ E2/E3/E5 (24/12/2026):** AI Core 549 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`); backend 78 passed (không đổi); ruff sạch; eval MockAgent không đổi (golden 75 ca 100%). LLM thật lần đầu: 57/57 ca dev, Nemotron 3.5 `:free`, an toàn 100%, LLM soạn được 20%, quá hạn 30 s 49% (`docs/eval/real_llm_runs.md`). Cảnh báo: `LLM_MODEL` trong `.env` là model trả phí — đổi sang model `:free` (Q2).
+**Mốc số liệu sau công cụ E2/E3/E5 (24/12/2026):** AI Core 549 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`); backend 78 passed (không đổi); ruff sạch; eval MockAgent không đổi (golden 75 ca 100%). LLM thật lần đầu: 57/57 ca dev, Nemotron 3.5 `:free`, an toàn 100%, LLM soạn được 20%, quá hạn 30 s 49% (`docs/eval/real_llm_runs.md`). `LLM_MODEL` trong `.env` (`google/gemma-4-31b-it`, không phải `:free`) giữ nguyên theo quyết định 24/12/2026 — vẫn dùng được; lưu ý `eval-real` mặc định lấy `LLM_MODEL` nhưng chỉ nhận model `:free`, nên khi chạy phải truyền `--model <model>:free`.
 
 **Mốc số liệu sau V1 + Q7 + H1 (24/12/2026):** AI Core 527 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`); backend 78 passed; FE typecheck/lint/build sạch; E2E 4/4; migration `b5d2f8a91c07` lên/xuống được. Eval cũ không đổi (golden 75 ca, red-team, guardrail, bypass, truy xuất Hit@3 100%). `rules_version` đổi `0.4+…` → `0.5+7aa5602e`.
 
