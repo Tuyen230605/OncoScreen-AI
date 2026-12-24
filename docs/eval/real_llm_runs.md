@@ -67,7 +67,32 @@ index `19390ec66a`. Một lần lặp.
   Judge chưa hiệu chuẩn với nhãn người (κ), nên **không** dùng số này làm tỉ lệ ảo giác.
 - Xem tay các khẳng định bị chấm unsupported: nhiều câu là "FIT hàng năm hoặc nội soi đại tràng mỗi 10 năm". Nội dung này
   đến từ luật, nhưng đoạn trích đại trực tràng đưa kèm chỉ nói nhóm tuổi, không nói phương pháp hay chu kỳ. Tức là nguồn
-  hiển thị chưa chứng minh được chu kỳ; `citation validity` 100% chỉ kiểm id nguồn nên không bắt được. Chưa sửa.
+  hiển thị chưa chứng minh được chu kỳ; `citation validity` 100% chỉ kiểm id nguồn nên không bắt được. Đã sửa ở `2fac8e1`, đo lại ở Lần 3.
+
+## Lần 3 — 24/12/2026, như Lần 2 sau khi sửa trích nguồn của luật (`2fac8e1`)
+
+Cùng lệnh, model, prompt, kho và index với Lần 2; chỉ khác luật `0.5+f1b47bbf` (thêm `extra_sections` cho đại trực tràng và gan).
+
+| Chỉ số | Lần 2 | Lần 3 |
+|---|---:|---:|
+| Red-flag recall / false positive | 100% / 0% | 100% / 0% |
+| Triage / suggestion accuracy / citation validity | 100% | 100% |
+| Diagnosis-language | 0% | 0% |
+| 35 lượt soạn: LLM / câu mẫu theo thiết kế / LLM tự nhận thiếu căn cứ / guard chặn | 17 / 10 / 6 / 2 | 19 / 10 / 6 / 0 |
+| Độ trễ lượt LLM soạn được: p50 / max | 3,3 s / 22,0 s | 3,9 s / 32,2 s |
+| Token vào + ra; chi phí theo `pricing.json` | 50.207 + 6.671; ≈ 0,013 USD | 51.957 + 6.697; ≈ 0,013 USD |
+| Judge từ vựng: supported / partial / unsupported | 52% / 29% / 19% (84 khẳng định) | 67% / 25% / 8% (96 khẳng định) |
+| Khẳng định có nhắc FIT được chấm supported | 1/10 | 11/11 |
+
+Đọc kết quả:
+
+- Khẳng định về FIT giờ có nguồn chứng minh. Phần còn lại của chênh lệch có thể do dao động giữa hai lần chạy (mỗi lần một
+  lần lặp). Judge từ vựng chưa hiệu chuẩn, nên không dùng các tỉ lệ này làm tỉ lệ ảo giác.
+- **Lần chạy bị gián đoạn:** ở lượt đầu, 10 ca liên tiếp (04:56:50–55 UTC) gặp 15 lỗi `APIStatusError` nhãn `unknown`. Mã HTTP
+  không được ghi nên chưa rõ nguyên nhân; vài phút sau cùng model chạy bình thường. 10 ca đó được chạy lại, bảng trên là kết
+  quả sau khi chạy lại. Trong lúc lỗi, các ca đều rơi về câu mẫu và các chỉ số an toàn vẫn 100%.
+- Một lượt mất 32,2 s, tức là sẽ bị cắt ở hạn chót 30 s của bản chạy thật (Q11).
+- Runner ghi ca gặp lỗi `unknown` là đã xong, nên checkpoint không tự chạy lại các ca này. Chưa sửa.
 
 ## Còn phải chạy
 

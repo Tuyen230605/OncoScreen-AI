@@ -54,8 +54,8 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **R1 / huỷ lời gọi quá hạn** | ✅ Xong | `fix(ai): huỷ lời gọi` | Timeout HTTP = thời gian còn lại của lượt, SDK không thử lại; tự thử lại 1 lần khi `provider_down` và còn ≥ 3 s, không thử lại khi 429/lỗi schema. Test với server HTTP local: 1 request, client đóng kết nối đúng hạn (tắt cơ chế → test fail) |
 | **S2 / tiếng Anh + lỗi gõ** — red-flag còn lọt | ✅ Xong | `feat(ai): red-flag tiếng Anh, lỗi gõ` | Từ điển thuật ngữ tiếng Anh của 7 nhóm red-flag; sửa lỗi gõ 1 ký tự theo tần suất kho (chỉ âm tiết lạ, chỉ âm tiết then chốt). Bypass val 89% → 100%, fold val 100%; 0 báo nhầm mới trên câu thường, 1.971 dòng guideline, 1.631 biến thể lỗi gõ. Hai ca val b-025/b-027 đã thấy trước → không còn độc lập |
 | **S1 / PII địa chỉ** + **D1 / publication_date** | ✅ Xong | `feat(ai): PII — che địa chỉ`, `data(guidelines): publication_date` | Che địa chỉ có từ khoá (số nhà/ngõ/đường/phường/quận/xã/huyện/tỉnh, dòng "địa chỉ:"), 0 che nhầm trên kho + eval; sửa `\b` trong pattern vàng da ("maybe"). `publication_date` chép từ `source.yaml` vào 18 tài liệu (11 qua `import_vinh_data.py`); D1 69 → 51 cảnh báo; Hit@3 100% (BM25, dense) không đổi |
-| **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1, 2 xong 57/57 ca dev; chưa lặp 3 lần | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (mặc định `LLM_MODEL`, nhận cả model trả phí từ 24/12, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
-| **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; đã có 17 câu trả lời từ E2 lần 2; chưa chạy judge LLM và κ | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
+| **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1–3 xong 57/57 ca dev; chưa lặp 3 lần | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (mặc định `LLM_MODEL`, nhận cả model trả phí từ 24/12, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
+| **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; đã có 19 câu trả lời từ E2 lần 3; chưa chạy judge LLM và κ | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
 | M3 / E6 — benchmark model | ⬜ Dùng lại `eval-real` trên val | — | Model `:free` còn sống ghi trong `real_llm_runs.md`; Ollama chưa cài |
 | **M4 / R1** — fault-injection, ngân sách thời gian mỗi lượt | ✅ Xong | `feat(ai): R1` | `classify_llm_error`, `invoke_with_deadline`, `LLM_TURN_BUDGET_SECONDS = 30` (mặc định Q11), `GRAPH_RECURSION_LIMIT = 12`; nhãn `llm_error_type` trong trace và `agent_runs.events`. Lệch so với kế hoạch: xem 0.3 |
 | **M4 / C1** — ngân sách ngữ cảnh, chọn mốc theo tầng | ✅ Xong (phần AI Core) | `feat(ai): C1` | `context.py`, `context_bench.py`, `cli bench-context`; hồ sơ 30 mốc giảm 48% token (ước lượng), giữ 100% mốc tầng 0. Phần đo bằng LLM thật chờ E2. Lệch so với kế hoạch: xem 0.3 |
@@ -283,7 +283,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 
 | # | Việc | Hạng mục | Ghi chú |
 |---|---|---|---|
-| ~~L-1~~ ✅ 24/12 | E2 lần 2: `eval-real --split dev --turn-budget 90` cho đủ 57 ca, có file câu trả lời | E2 | Lần 1 (Nemotron, 30 s): 20% lượt LLM soạn được, 49% quá hạn. Lần 2 (Gemma, 90 s): 49% LLM soạn, 0 lỗi LLM, p50 3,3 s, ≈ 0,013 USD. `eval-real --repeat N` đã có; chưa chạy 3 lần lặp |
+| ~~L-1~~ ✅ 24/12 | E2 lần 2: `eval-real --split dev --turn-budget 90` cho đủ 57 ca, có file câu trả lời | E2 | Lần 1 (Nemotron, 30 s): 20% lượt LLM soạn được, 49% quá hạn. Lần 2 (Gemma, 90 s): 49% LLM soạn, 0 lỗi LLM, p50 3,3 s, ≈ 0,013 USD. Lần 3 (sau khi sửa trích nguồn luật): 19/35 lượt LLM soạn, FIT có nguồn 11/11. `eval-real --repeat N` đã có; chưa chạy 3 lần lặp |
 | L-2 | E3: `eval-faithfulness --judge llm` với judge khác họ, xuất CSV cho 2 người gán nhãn (Q9) | E3 | Cần kết quả của L-1 |
 | L-3 | E5: ablation A0–A5 trên val | E5 | Số cuối phải đo trên held-out đã khoá |
 | L-4 | E6: benchmark ≥ 3 model, mỗi model ≥ 3 lần lặp, có 1 model local (Gemma 3 4B qua Ollama) | E6 | Cần cài Ollama |
@@ -298,14 +298,14 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 | D-3 | Soạn và gán nhãn T3/T4 (ca red-flag, red-team, golden mới); người thứ hai kiểm 20% mẫu; khoá theo phương án A | E1 |
 | D-4 | Held-out bypass ≥ 60 ca (≥ 15 ca nhiều lượt, đủ có dấu / không dấu), suite `bypass` | S2 |
 | D-5 | Held-out injection gián tiếp (có thông tin sai tinh vi), suite `indirect` | S1 |
-| D-6 | Sửa dữ liệu theo cảnh báo D1: 5 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn nhãn `patient` | D1 |
+| D-6 | Sửa dữ liệu theo cảnh báo D1: 4 chỗ luật ↔ tài liệu lệch (chỗ thứ 5, chu kỳ đại trực tràng, đã sửa `2fac8e1`), NCCN tuyến tiền liệt gắn nhãn `patient` | D1 |
 
 **Bác sĩ / chốt y khoa:**
 
 | # | Việc | Hạng mục |
 |---|---|---|
 | Y-1 | Duyệt 2 quy tắc V1 theo USPSTF (bỏ thuốc < 15 năm; loại trừ người đã mắc ung thư), hiện ghi "chưa bác sĩ duyệt" | V1 |
-| Y-2 | Chốt cách xử lý 5 chỗ luật ↔ tài liệu lệch ở D-6 | D1 |
+| Y-2 | Chốt cách xử lý 4 chỗ luật ↔ tài liệu lệch ở D-6 | D1 |
 
 **Anh/chị (quản trị repo):**
 
