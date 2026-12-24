@@ -205,9 +205,9 @@ def ablation_cmd(args: argparse.Namespace) -> int:
     provider = args.provider or settings.llm_provider
     model = args.model or settings.llm_model
     if not args.summary_only:
-        if not model.endswith(":free") and provider.lower() == "openrouter" and not args.allow_paid:
-            print(f"Từ chối: {model} không phải model :free (Q2).")
-            return 2
+        if not model.endswith(":free") and provider.lower() == "openrouter":
+            # 24/12/2026 (C-5): như eval-real, cho dùng model trả phí; --budget vẫn là trần lượt gọi của phiên.
+            print(f"Lưu ý: {model} không phải model :free — có thể tính phí (trần --budget {args.budget}).")
         try:
             ab.ensure_enabled(args.split)
         except ab.AblationDisabled as exc:
@@ -339,10 +339,10 @@ if __name__ == "__main__":
     abl.add_argument("--split", choices=("val", "heldout"), default="val")
     abl.add_argument("--i-understand-heldout", action="store_true")
     abl.add_argument("--configs", default="A0,A1,A2,A3,A4,A5")
-    abl.add_argument("--model", default=None)
+    abl.add_argument("--model", default=None, help="mặc định LLM_MODEL trong .env")
     abl.add_argument("--provider", default=None)
     abl.add_argument("--budget", type=int, default=45)
-    abl.add_argument("--allow-paid", action="store_true")
+    abl.add_argument("--allow-paid", action="store_true", help="giữ cho tương thích, không còn tác dụng")
     abl.add_argument("--summary-only", action="store_true")
     smoke = sub.add_parser("llm-smoke", help="E7: preflight model + ~10 ca dev với LLM thật (tốn lượt gọi API)")
     smoke.add_argument("--mock", action="store_true", help="chạy bằng MockAgent, không gọi API (kiểm tra cấu hình)")

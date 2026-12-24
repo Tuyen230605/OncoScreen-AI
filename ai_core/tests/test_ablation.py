@@ -93,3 +93,17 @@ def test_mcnemar():
     assert ab.mcnemar([True] * 5, [True] * 5) == (0, 0, None)
     b01, b10, p = ab.mcnemar([False] * 8 + [True] * 2, [True] * 10)
     assert (b01, b10) == (8, 0) and p == pytest.approx(0.0078, abs=1e-4)
+
+
+def test_cli_accepts_paid_openrouter_model(monkeypatch, capsys):
+    """C-5: model trả phí không còn bị chặn (chỉ in nhắc chi phí); cổng ONCOSCREEN_ABLATION vẫn giữ nguyên."""
+    import argparse
+
+    from ai_core import cli
+
+    monkeypatch.delenv(ab.ENV_FLAG, raising=False)
+    args = argparse.Namespace(provider="openrouter", model="google/gemma-4-31b-it", allow_paid=False, split="val",
+                              i_understand_heldout=False, configs="A0", budget=45, summary_only=False)
+    assert cli.ablation_cmd(args) == 2  # dừng ở cổng môi trường, không phải ở chốt :free
+    out = capsys.readouterr().out
+    assert "không phải model :free" in out and "Từ chối" not in out and ab.ENV_FLAG in out
