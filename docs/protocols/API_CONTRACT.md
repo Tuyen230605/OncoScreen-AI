@@ -124,6 +124,7 @@ Quy tắc HITL:
 - `cost_usd_total`, `cost_per_request` (trên mọi lượt `agent_runs`), `cost_per_successful_task` (lượt không bị guard chặn và không rơi về fallback vì lỗi LLM), `cost_per_patient_journey` (nhóm theo `patient_id`, chưa gắn tài khoản thì theo `consultation_id`).
 - `cost_known_ratio`: tỉ lệ lượt gọi LLM đã biết giá. Model chưa có trong `ai_core/data/pricing.json` → chi phí **không** được đoán, lượt đó không cộng vào tổng. Model `:free`, Ollama, mock = 0.
 - `llm_error_rate`, `llm_errors_by_reason` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`): fallback do provider, tách khỏi `agent_fallback_rate` (gồm cả guard chặn).
+- `red_flag_semantic` (C-4): `off|not_loaded|on|unavailable`, trạng thái lớp red-flag ngữ nghĩa trong tiến trình backend.
 
 `MetricsOut` (H1, chỉ đo — Q8): `review_seconds_p50`, `approved_unedited_rate` (duyệt nguyên bản nháp),
 `fast_unedited_rate` (duyệt < 30 s và không sửa), `review_by_doctor: {doctor_id, finalized, unedited_rate, fast_unedited_rate,
@@ -140,14 +141,16 @@ Scheduler chuyển `scheduled → due` khi tới hạn và sinh lời nhắc. Ho
 
 `GET /health/llm` (O3, công khai, **không bao giờ tự gọi model**) →
 `{ status: "ok"|"degraded"|"down"|"mock"|"unknown", model, last_probe: {status, model, checked_at, error_kind, latency_ms}|null,
-recent: {window_minutes, runs, llm_attempts, llm_errors, errors_by_reason, error_rate, baseline_error_rate}, alerts: AlertOut[] }`.
+recent: {window_minutes, runs, llm_attempts, llm_errors, errors_by_reason, error_rate, baseline_error_rate}, alerts: AlertOut[],
+safety: {red_flag_semantic: "off"|"not_loaded"|"on"|"unavailable"} }`. `safety` có cả ở chế độ mock; đọc trạng thái không tải model.
 `POST /doctor/llm-probe` (bác sĩ) gọi model **một lần** (tốn 1 lượt quota), cache 1 giờ, trả cùng dạng. Backend cũng probe
 một lần lúc khởi động (`LLM_PROBE_ON_STARTUP`).
 
 `AlertOut = { code, severity: "warning"|"critical", message }` — cũng có trong `MetricsOut.alerts`. Mã:
 `probe_<kind>` (probe thất bại; `model_missing`/`auth_error` = critical), `runs_<kind>` (lượt gần đây rơi về câu mẫu vì
 model bị gỡ/sai khoá — critical), `llm_error_rate_high` (tỉ lệ lỗi LLM > 20% trong 60 phút, ≥ 5 lượt), `llm_error_rate_spike`
-(≥ 2× mức 24 giờ trước). Scheduler kiểm 5 phút/lần, cảnh báo mới → log `llm_alert` và webhook nếu đặt `ALERT_WEBHOOK_URL`
+(≥ 2× mức 24 giờ trước), `red_flag_semantic_unavailable` (warning — bật nhưng không nạp được model embedding, red-flag chỉ
+còn luật). Scheduler kiểm 5 phút/lần, cảnh báo mới → log `llm_alert` và webhook nếu đặt `ALERT_WEBHOOK_URL`
 (payload chỉ có code/severity/message).
 
 ## Ví dụ luồng FE

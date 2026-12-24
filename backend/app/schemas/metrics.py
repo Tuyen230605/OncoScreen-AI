@@ -47,6 +47,8 @@ class MetricsOut(BaseModel):
     # O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung.
     llm_error_rate: float = 0.0
     llm_errors_by_reason: dict[str, int] = Field(default_factory=dict)
+    # C-4: lớp red-flag ngữ nghĩa — off | not_loaded | on | unavailable (unavailable kèm cảnh báo)
+    red_flag_semantic: str | None = None
     alerts: list[AlertOut] = Field(default_factory=list)
     # H1 — automation bias (chỉ đo, Q8) và toàn vẹn phê duyệt
     review_seconds_p50: float = 0.0

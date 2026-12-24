@@ -1186,6 +1186,7 @@ export const getMetrics = () =>
       cost_per_patient_journey: 0,
       llm_error_rate: 0,
       llm_errors_by_reason: {},
+      red_flag_semantic: "on",
       alerts: [],
       review_seconds_p50: 0,
       approved_unedited_rate: 0,

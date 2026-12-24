@@ -152,9 +152,32 @@ def _index_stale() -> bool:
     return versions().get("index_stale") is True
 
 
+def red_flag_semantic_status() -> str:
+    """C-4: trạng thái lớp red-flag ngữ nghĩa trong tiến trình này: off | not_loaded | on | unavailable.
+
+    Không kích hoạt tải model. `unavailable` = bật nhưng không nạp được model embedding → red-flag chỉ còn luật.
+    """
+    try:
+        from ai_core.tools.semantic_red_flag import detector_status
+
+        return detector_status()
+    except Exception:  # noqa: BLE001 — health check không được làm sập app
+        log.exception("red_flag_semantic_status_failed")
+        return "unavailable"
+
+
 def compute_alerts(db: Session) -> list[dict]:
     window = recent_window(db)
     alerts: list[dict] = []
+    if red_flag_semantic_status() == "unavailable":
+        alerts.append(
+            {
+                "code": "red_flag_semantic_unavailable",
+                "severity": "warning",
+                "message": "Lớp phát hiện red-flag theo ngữ nghĩa không chạy được (thiếu model embedding local); "
+                "red-flag đang chỉ dựa vào luật, dễ lọt cách diễn đạt mới.",
+            }
+        )
     probe_result = _last_probe
     if probe_result and probe_result.status == "down":
         severity = "critical" if probe_result.error_kind in CRITICAL_KINDS else "warning"
@@ -232,7 +255,14 @@ def _post_webhook(alert: dict) -> None:
 def health(db: Session) -> dict:
     """Trạng thái công khai — không gọi model. `status`: ok | degraded | down | mock | unknown."""
     if settings.use_mock_agent:
-        return {"status": "mock", "model": "mock", "last_probe": None, "recent": recent_window(db), "alerts": []}
+        return {
+            "status": "mock",
+            "model": "mock",
+            "last_probe": None,
+            "recent": recent_window(db),
+            "alerts": [],
+            "safety": {"red_flag_semantic": red_flag_semantic_status()},
+        }
     alerts = compute_alerts(db)
     probe_result = _last_probe
     if any(a["severity"] == "critical" for a in alerts):
@@ -249,4 +279,5 @@ def health(db: Session) -> dict:
         "last_probe": asdict(probe_result) if probe_result else None,
         "recent": recent_window(db),
         "alerts": alerts,
+        "safety": {"red_flag_semantic": red_flag_semantic_status()},
     }

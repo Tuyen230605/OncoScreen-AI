@@ -13,6 +13,7 @@ import {
   Pencil,
   RefreshCw,
   Route,
+  ShieldAlert,
   Timer,
   type IconType,
 } from "@/components/icons";
@@ -51,6 +52,13 @@ function Card({
 }
 
 const usd = (v: number) => `$${v > 0 && v < 0.01 ? v.toFixed(5) : v.toFixed(2)}`;
+
+const SEMANTIC_LABEL: Record<string, string> = {
+  on: "Đang chạy",
+  not_loaded: "Chưa nạp",
+  off: "Đã tắt",
+  unavailable: "Không chạy được",
+};
 
 const ERROR_LABEL: Record<string, string> = {
   timeout: "quá thời gian",
@@ -159,6 +167,21 @@ export function MetricsCards({ m }: { m: MetricsOut }) {
           }
           accent={(m.llm_errors_by_reason.model_missing ?? 0) > 0 || m.llm_error_rate > 0.2 ? "danger" : undefined}
         />
+        {m.red_flag_semantic && (
+          <Card
+            icon={ShieldAlert}
+            label="Red-flag ngữ nghĩa"
+            value={SEMANTIC_LABEL[m.red_flag_semantic] ?? m.red_flag_semantic}
+            hint={
+              m.red_flag_semantic === "unavailable"
+                ? "Thiếu model embedding: red-flag chỉ còn luật"
+                : m.red_flag_semantic === "not_loaded"
+                  ? "Nạp ở lượt tư vấn đầu tiên"
+                  : "Lớp bổ sung cho luật red-flag"
+            }
+            accent={m.red_flag_semantic === "unavailable" ? "danger" : m.red_flag_semantic === "off" ? "warning" : undefined}
+          />
+        )}
         <Card icon={Timer} label="Độ trễ p50" value={`${Math.round(m.agent_latency_ms_p50)} ms`} />
         <Card
           icon={Gauge}

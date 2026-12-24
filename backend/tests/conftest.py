@@ -24,6 +24,13 @@ API = "/api/v1"
 
 
 @pytest.fixture(autouse=True)
+def _semantic_red_flag_status(monkeypatch):
+    # Trạng thái lớp red-flag ngữ nghĩa phụ thuộc test nào đã nạp model trước (CI không có model → "unavailable" → cảnh
+    # báo). Cố định "off" để test health/metrics không phụ thuộc thứ tự; test C-4 tự đặt giá trị khác.
+    monkeypatch.setattr("ai_core.tools.semantic_red_flag.detector_status", lambda: "off")
+
+
+@pytest.fixture(autouse=True)
 def _fresh_db():
     from app.services.navigator_service import create_limiter
 

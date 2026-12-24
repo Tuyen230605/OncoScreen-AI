@@ -130,6 +130,7 @@ def metrics(db: Session) -> MetricsOut:
         agent_latency_ms_p95=_percentile(latencies, 0.95),
         **_economics(db),
         **(review := _review(db)),
+        red_flag_semantic=llm_health.red_flag_semantic_status(),
         alerts=llm_health.compute_alerts(db) + _integrity_alerts(review["approval_integrity_mismatches"]),
     )
 

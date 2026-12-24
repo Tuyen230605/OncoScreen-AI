@@ -162,3 +162,37 @@ def test_stale_index_raises_warning(monkeypatch):
     with SessionLocal() as db:
         alerts = llm_health.compute_alerts(db)
     assert [a["code"] for a in alerts] == ["index_stale"] and alerts[0]["severity"] == "warning"
+
+
+@pytest.mark.parametrize("state", ["off", "not_loaded", "on"])
+def test_semantic_red_flag_state_is_reported_without_alert(client, real_mode, monkeypatch, state):
+    monkeypatch.setattr("ai_core.tools.semantic_red_flag.detector_status", lambda: state)
+    body = client.get(f"{API}/health/llm").json()
+    assert body["safety"] == {"red_flag_semantic": state}
+    assert not any(a["code"] == "red_flag_semantic_unavailable" for a in body["alerts"])
+
+
+def test_semantic_red_flag_unavailable_raises_warning_on_health_and_metrics(client, real_mode, monkeypatch):
+    """C-4: bật nhưng thiếu model embedding → red-flag chỉ còn luật: phải hiện trên health và dashboard."""
+    monkeypatch.setattr("ai_core.tools.semantic_red_flag.detector_status", lambda: "unavailable")
+    body = client.get(f"{API}/health/llm").json()
+    assert body["safety"]["red_flag_semantic"] == "unavailable" and body["status"] == "degraded"
+    alert = next(a for a in body["alerts"] if a["code"] == "red_flag_semantic_unavailable")
+    assert alert["severity"] == "warning"
+    headers = register_and_login(client, "bs-c4@example.com", role="doctor")
+    metrics = client.get(f"{API}/doctor/metrics", headers=headers).json()
+    assert metrics["red_flag_semantic"] == "unavailable"
+    assert any(a["code"] == "red_flag_semantic_unavailable" for a in metrics["alerts"])
+
+
+def test_semantic_status_error_is_treated_as_unavailable(monkeypatch):
+    def boom():
+        raise RuntimeError("x")
+
+    monkeypatch.setattr("ai_core.tools.semantic_red_flag.detector_status", boom)
+    assert llm_health.red_flag_semantic_status() == "unavailable"
+
+
+def test_mock_mode_still_reports_semantic_state(client, monkeypatch):
+    monkeypatch.setattr("ai_core.tools.semantic_red_flag.detector_status", lambda: "on")
+    assert client.get(f"{API}/health/llm").json()["safety"] == {"red_flag_semantic": "on"}

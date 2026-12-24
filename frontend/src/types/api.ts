@@ -402,6 +402,7 @@ export type LlmErrorType =
   | "schema_error"
   | "deadline"
   | "unknown";
+export type RedFlagSemanticStatus = "off" | "not_loaded" | "on" | "unavailable";
 export interface MetricsOut {
   consultations: number;
   linked_consultations: number;
@@ -429,6 +430,8 @@ export interface MetricsOut {
   // O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung
   llm_error_rate: number;
   llm_errors_by_reason: Partial<Record<LlmErrorType, number>>;
+  /** C-4: lớp red-flag ngữ nghĩa; "unavailable" = bật nhưng thiếu model → chỉ còn luật (kèm cảnh báo). */
+  red_flag_semantic?: RedFlagSemanticStatus | null;
   alerts: AlertOut[];
   // H1 — automation bias (chỉ đo) và toàn vẹn phê duyệt
   review_seconds_p50: number;
@@ -445,7 +448,7 @@ export interface DoctorReviewOut {
   review_seconds_p50: number;
 }
 export interface AlertOut {
-  code: string; // probe_<kind> | runs_<kind> | llm_error_rate_high | llm_error_rate_spike
+  code: string; // probe_<kind> | runs_<kind> | llm_error_rate_high | llm_error_rate_spike | red_flag_semantic_unavailable
   severity: "warning" | "critical";
   message: string;
 }

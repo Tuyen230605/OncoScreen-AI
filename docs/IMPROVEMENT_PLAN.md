@@ -275,8 +275,8 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 |---|---|---|---|
 | ~~C-1~~ ✅ 24/12 | Viết `docs/eval/HELDOUT_BRIEF.md`, bản giao việc cho đội dữ liệu (T1–T4, bypass, injection; nguyên tắc độc lập; phương án A của Q4) | E1 | Đã bàn ngày 10/12, chưa ghi thành file (0.5) |
 | ~~C-2~~ ✅ 24/12 | Thêm giá `google/gemma-4-31b-it` vào `data/pricing.json` (ghi ngày lấy giá) | O1 | $0,20 / $0,40 cho 1 triệu token input / output, lấy từ API model của OpenRouter |
-| C-3 | Nhãn "chưa thẩm định" cho từng nguồn (`Source.review_status`) | E4 / Q5 | Contract: commit `contract(...)` riêng, đồng bộ 4 nơi |
-| C-4 | Đưa `detector_status()` của lớp red-flag ngữ nghĩa và tỉ lệ `llm_error_type` lên `/health/llm` / metrics | O3 / Q5 | |
+| ~~C-3~~ ✅ 24/12 | Nhãn "chưa thẩm định" cho từng nguồn (`Source.review_status`) | E4 / Q5 | `contract(source)`: lấy từ frontmatter (chỉ `reviewed` nguyên văn); backend đặt lại khi finalize, không tin client, không tính là bác sĩ sửa; UI nhãn "Chưa thẩm định" |
+| ~~C-4~~ ✅ 24/12 | Đưa `detector_status()` của lớp red-flag ngữ nghĩa và tỉ lệ `llm_error_type` lên `/health/llm` / metrics | O3 / Q5 | Tỉ lệ `llm_error_type` đã có từ O3 (`fallback_reason` = `llm_error_type`; `errors_by_reason`, `llm_errors_by_reason`). Thêm `safety.red_flag_semantic` (health), `MetricsOut.red_flag_semantic`, cảnh báo `red_flag_semantic_unavailable`, thẻ trên dashboard |
 | C-5 | (Tuỳ chọn) bỏ chốt `:free` ở `cli ablation` giống `eval-real` | E5 | Chỉ làm nếu anh/chị muốn |
 
 **Claude chạy với LLM thật (cần quota/chi phí, chạy theo ngày, xem `docs/eval/real_llm_runs.md`):**
