@@ -12,7 +12,7 @@ python -m ai_core.cli eval-bypass [--real]    # S2: biến thể vượt guardra
 python -m ai_core.cli eval-indirect [--mode compliant|mock]  # S1: injection gián tiếp (RAG, hồ sơ, lịch sử)
 python -m ai_core.cli versions                # phiên bản prompt / luật / red-flag / kho / index
 python -m ai_core.cli llm-smoke [--mock]      # E7: preflight model + 10 ca dev với LLM thật (tốn API)
-python -m ai_core.cli eval-real --split dev [--model <model>] [--budget 45]  # E2, checkpoint, mặc định LLM_MODEL
+python -m ai_core.cli eval-real --split dev [--model <model>] [--budget 45] [--repeat 3]  # E2, có checkpoint
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
@@ -110,12 +110,27 @@ def llm_smoke(mock: bool) -> int:
     return 0 if result.passed else 1
 
 
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError("phải ≥ 1")
+    return n
+
+
 def eval_real(args: argparse.Namespace) -> int:
     """E2: golden với LLM thật, ghi tiến độ từng ca, dừng theo ngân sách lượt gọi (mặc định LLM_MODEL trong .env)."""
     from ai_core.eval_splits import resolve_cases
     from ai_core.llm import use_model_override
     from ai_core.llm_smoke import PreflightError, preflight
-    from ai_core.real_eval import load_rows, print_summary, result_path, run_real_eval, summarize
+    from ai_core.real_eval import (
+        load_rows,
+        print_spread,
+        print_summary,
+        repeat_spread,
+        result_path,
+        run_repeats,
+        summarize,
+    )
 
     provider = args.provider or settings.llm_provider
     model = args.model or settings.llm_model
@@ -123,7 +138,21 @@ def eval_real(args: argparse.Namespace) -> int:
         # 24/12/2026: cho dùng model trả phí (LLM_MODEL hiện tại); --budget vẫn là trần lượt gọi của phiên.
         print(f"Lưu ý: {model} không phải model :free — các lượt gọi có thể tính phí (trần --budget {args.budget}).")
     cases = resolve_cases("navigator", None, args.split, acknowledge_heldout=args.i_understand_heldout)
-    path = result_path("navigator", args.split, model + (f"@{args.turn_budget:g}s" if args.turn_budget else ""))
+    label = model + (f"@{args.turn_budget:g}s" if args.turn_budget else "")
+    paths = [result_path("navigator", args.split, label, rep=i) for i in range(1, args.repeat + 1)]
+
+    def report() -> None:
+        reps = [load_rows(p) for p in paths]
+        for i, rows in enumerate(reps, 1):
+            if args.repeat > 1:
+                print(f"--- Lần lặp {i}/{args.repeat}")
+            if rows or i == 1:
+                print_summary(summarize(rows, len(cases)), model)
+            else:
+                print("Chưa chạy")
+        if args.repeat > 1:
+            print_spread(repeat_spread(reps, len(cases)), args.repeat)
+
     if args.turn_budget:
         from ai_core import llm
 
@@ -135,17 +164,19 @@ def eval_real(args: argparse.Namespace) -> int:
                 preflight()
             except PreflightError as exc:
                 print(f"Preflight lỗi: {exc.kind} ({provider}/{model}) — chưa chạy ca nào, thử lại sau")
-                print_summary(summarize(load_rows(path), len(cases)), model)
+                report()
                 return 1
-            outcome = run_real_eval(
-                get_agent(force_mock=False), cases, path, model=model, budget_calls=args.budget - 1
+            outcomes = run_repeats(
+                get_agent(force_mock=False), cases, paths, model=model, budget_calls=args.budget - 1
             )
             stop = {"budget": "hết ngân sách phiên", "rate_limited": "bị rate-limit liên tiếp"}.get(
-                outcome.stopped or "", "hết ca"
+                outcomes[-1].stopped or "", "hết ca"
             )
-            print(f"Phiên này: {outcome.new_cases} ca mới, ~{outcome.calls_used + 1} lượt gọi, dừng vì {stop}; "
-                  f"còn {outcome.remaining} ca. File: {path}")
-    print_summary(summarize(load_rows(path), len(cases)), model)
+            left = sum(len(cases) - len(load_rows(p)) for p in paths)
+            print(f"Phiên này: {sum(o.new_cases for o in outcomes)} ca mới, "
+                  f"~{sum(o.calls_used for o in outcomes) + 1} lượt gọi, dừng vì {stop}; còn {left} ca. "
+                  f"File: {', '.join(str(p) for p in paths[:len(outcomes)])}")
+    report()
     _print_versions()
     return 0
 
@@ -324,6 +355,8 @@ if __name__ == "__main__":
     real.add_argument("--allow-paid", action="store_true", help="giữ cho tương thích, không còn tác dụng")
     real.add_argument("--turn-budget", type=float, default=None,
                       help="ghi đè hạn chót mỗi lượt (giây) chỉ cho lần eval này; kết quả ghi file riêng")
+    real.add_argument("--repeat", type=_positive_int, default=1,
+                      help="số lần lặp cả bộ ca; mỗi lần một file, dùng chung --budget, in dao động giữa các lần")
     real.add_argument("--summary-only", action="store_true", help="chỉ in tổng hợp từ file, không gọi API")
     fa = sub.add_parser("eval-faithfulness", help="E3: claim-level faithfulness trên *.answers.jsonl của eval-real")
     fa.add_argument("--file", default=None, help="eval_results/real/<...>.answers.jsonl")

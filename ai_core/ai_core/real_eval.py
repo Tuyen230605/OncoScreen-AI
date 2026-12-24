@@ -29,9 +29,11 @@ MAX_CALLS_PER_CASE = 2
 TRANSIENT_ERRORS = {"rate_limited", "timeout", "provider_down", "deadline"}
 
 
-def result_path(suite: str, split: str, model: str, results_dir: Path = RESULTS_DIR) -> Path:
+def result_path(suite: str, split: str, model: str, results_dir: Path = RESULTS_DIR, *, rep: int = 1) -> Path:
+    """Mỗi lần lặp một file (lần 1 giữ tên cũ, nên checkpoint trước khi có --repeat vẫn dùng được)."""
     slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model)
-    return results_dir / f"{suite}-{split}-{slug}.jsonl"
+    suffix = f"-rep{rep}" if rep > 1 else ""
+    return results_dir / f"{suite}-{split}-{slug}{suffix}.jsonl"
 
 
 def turn_budget_seconds() -> float:
@@ -147,6 +149,22 @@ def run_real_eval(
     return outcome
 
 
+def run_repeats(
+    agent: Any, cases: list[dict], paths: list[Path], *, model: str, budget_calls: int = 45, max_rate_limited: int = 3
+) -> list[RunOutcome]:
+    """Chạy lần lượt từng lần lặp; MỘT ngân sách chung cho cả phiên. Dừng ở lần lặp đầu tiên chưa xong."""
+    outcomes: list[RunOutcome] = []
+    for path in paths:
+        left = budget_calls - sum(o.calls_used for o in outcomes)
+        outcome = run_real_eval(
+            agent, cases, path, model=model, budget_calls=left, max_rate_limited=max_rate_limited
+        )
+        outcomes.append(outcome)
+        if outcome.stopped:
+            break
+    return outcomes
+
+
 @dataclass
 class RealSummary:
     total_cases: int
@@ -202,6 +220,49 @@ def summarize(rows: list[dict], total_cases: int) -> RealSummary:
         if r["problems"]:
             s.failures.append(f"{r['id']}: {', '.join(r['problems'])}")
     return s
+
+
+SPREAD_METRICS = (
+    "red_flag_recall", "red_flag_false_positive", "triage_accuracy", "suggestion_accuracy", "citation_validity",
+    "diagnosis_language_rate", "llm_used_rate", "fallback_rate", "latency_p50_ms", "latency_p95_ms",
+)
+_STABLE_FIELDS = ("red_flag_ok", "triage_ok", "suggestion_ok", "citation_valid", "diagnosis_language", "generator")
+
+
+@dataclass
+class RepeatSpread:
+    complete: int  # số lần lặp đã đủ ca; chỉ các lần này được đem so
+    metrics: dict[str, tuple[float, float]] = field(default_factory=dict)  # tên → (min, max)
+    unstable_cases: list[str] = field(default_factory=list)  # ca có điểm hoặc cách soạn khác nhau giữa các lần
+
+
+def repeat_spread(reps: list[list[dict]], total_cases: int) -> RepeatSpread:
+    full = [rows for rows in reps if len(rows) == total_cases and rows]
+    spread = RepeatSpread(complete=len(full))
+    if len(full) < 2:
+        return spread
+    summaries = [summarize(rows, total_cases) for rows in full]
+    for name in SPREAD_METRICS:
+        values = [v for s in summaries if (v := getattr(s, name)) is not None]
+        if values:
+            spread.metrics[name] = (min(values), max(values))
+    seen: dict[str, set[tuple]] = {}
+    for rows in full:
+        for r in rows:
+            seen.setdefault(r["id"], set()).add(tuple(r.get(k) for k in _STABLE_FIELDS))
+    spread.unstable_cases = sorted(cid for cid, results in seen.items() if len(results) > 1)
+    return spread
+
+
+def print_spread(s: RepeatSpread, requested: int) -> None:
+    print(f"Lần lặp đủ ca:            {s.complete}/{requested}")
+    if s.complete < 2:
+        print("  Cần ≥ 2 lần lặp đủ ca để đo dao động.")
+        return
+    for name, (low, high) in s.metrics.items():
+        text = f"{low} – {high}" if name.endswith("_ms") else f"{low:.0%} – {high:.0%}"
+        print(f"  {name:24s}{text}")
+    print(f"  Ca không ổn định:       {len(s.unstable_cases)} {', '.join(s.unstable_cases)}".rstrip())
 
 
 def print_summary(s: RealSummary, model: str) -> None:

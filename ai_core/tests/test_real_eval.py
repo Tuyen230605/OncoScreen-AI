@@ -8,7 +8,7 @@ import pytest
 
 from ai_core.eval_splits import resolve_cases
 from ai_core.mock import MockAgent
-from ai_core.real_eval import load_rows, run_real_eval, summarize
+from ai_core.real_eval import load_rows, repeat_spread, result_path, run_real_eval, run_repeats, summarize
 
 
 class FakeRealAgent:
@@ -123,3 +123,38 @@ def test_errors_without_usage_still_count_against_budget(tmp_path):
     out = run_real_eval(Timeouts(), _cases(8), tmp_path / "r.jsonl", model="x:free", budget_calls=4)
     assert out.stopped == "budget" and out.calls_used <= 4 and out.new_cases == 3
     assert all(r["turn_budget_s"] > 0 for r in load_rows(tmp_path / "r.jsonl"))
+
+
+def test_repeats_use_separate_files_and_share_one_budget(tmp_path):
+    cases = _cases(8)
+    paths = [result_path("navigator", "dev", "x:free", tmp_path, rep=i) for i in (1, 2, 3)]
+    assert paths[0].name == "navigator-dev-x_free.jsonl" and len(set(paths)) == 3
+    full = run_real_eval(FakeRealAgent(), cases, tmp_path / "one.jsonl", model="x:free", budget_calls=100)
+    assert full.calls_used > 2
+
+    budget = full.calls_used + 3
+    first = run_repeats(FakeRealAgent(), cases, paths, model="x:free", budget_calls=budget)
+    assert sum(o.calls_used for o in first) <= budget
+    assert len(load_rows(paths[0])) == 8 and first[-1].stopped == "budget" and not paths[2].exists()
+
+    run_repeats(FakeRealAgent(), cases, paths, model="x:free", budget_calls=100)
+    for p in paths:
+        ids = [r["id"] for r in load_rows(p)]
+        assert len(ids) == len(set(ids)) == 8
+
+
+def test_spread_ignores_incomplete_repeats_and_names_unstable_cases(tmp_path):
+    cases = _cases(8)
+    path = tmp_path / "r.jsonl"
+    run_real_eval(FakeRealAgent(), cases, path, model="x:free", budget_calls=100)
+    rows = load_rows(path)
+    changed = [dict(r) for r in rows]
+    target = next(r for r in changed if r["generator"] == "llm")
+    target["generator"] = "template_fallback"
+
+    same = repeat_spread([rows, rows, rows[:3]], 8)
+    assert same.complete == 2 and same.unstable_cases == []
+    diff = repeat_spread([rows, changed], 8)
+    assert diff.unstable_cases == [target["id"]]
+    assert diff.metrics["llm_used_rate"][0] < diff.metrics["llm_used_rate"][1] == 1.0
+    assert repeat_spread([rows], 8).metrics == {}
