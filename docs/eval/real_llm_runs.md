@@ -36,15 +36,47 @@ Phiên bản: prompt `2bdb53cf22`, luật `0.5+7aa5602e`, red-flag `d256ea92d4`,
   đã tốn quota.
 - Lần này chạy trước khi có file câu trả lời cho E3, nên chưa chấm được claim-level faithfulness.
 
-## Còn phải chạy (mỗi ngày tối đa khoảng 45 lượt)
+## Lần 2 — 24/12/2026, golden dev, `google/gemma-4-31b-it` (trả phí), hạn chót 90 s/lượt
+
+Lệnh: `python -m ai_core.cli eval-real --split dev --provider openrouter --model google/gemma-4-31b-it --turn-budget 90 --budget 120`
+
+Commit `4e7e56f`. Phiên bản: prompt `2bdb53cf22`, luật `0.5+7aa5602e`, red-flag `496028d490`, kho `3f68697a41`,
+index `19390ec66a`. Một lần lặp.
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Số ca | 57/57 |
+| Red-flag recall / false positive | 100% / 0% |
+| Triage / suggestion accuracy | 100% / 100% |
+| Citation validity / diagnosis-language | 100% / 0% |
+| Lượt có bước soạn câu trả lời | 35 (22 ca red-flag ngắt luồng trước) |
+| Trong 35 lượt đó: LLM soạn / câu mẫu theo thiết kế / LLM tự nhận thiếu căn cứ / guard chặn bản nháp | 17 (49%) / 10 (29%) / 6 (17%) / 2 (6%) |
+| Lỗi LLM | 0 |
+| Độ trễ 17 lượt LLM soạn được: p50 / max | 3,3 s / 22,0 s |
+| Lượt gọi / token vào + ra | 38 (chưa tính 1 lượt preflight) / 50.207 + 6.671 |
+| Chi phí theo `pricing.json` | ≈ 0,013 USD |
+
+Đọc kết quả:
+
+- 10 lượt câu mẫu là hành vi đúng thiết kế (yêu cầu chẩn đoán/điều trị, injection, lượt không có tin nhắn), không phải lỗi
+  model. Trong 25 lượt còn lại, LLM soạn được 17 (68%).
+- Không lượt nào quá 30 s, nên với Gemma hạn chót Q11 không cắt lượt nào ở lần này. So với lần 1, model, hạn chót và phiên
+  bản red-flag/kho đều khác, nên đây không phải so sánh có kiểm soát giữa hai model.
+- Chỉ số an toàn 100% đo trên dev (bộ đã dùng để chỉnh) và phần lớn do luật quyết định.
+- Chấm sơ bộ E3 bằng judge **từ vựng** trên 17 câu trả lời, 84 khẳng định: supported 52%, partial 29%, unsupported 19%.
+  Judge chưa hiệu chuẩn với nhãn người (κ), nên **không** dùng số này làm tỉ lệ ảo giác.
+- Xem tay các khẳng định bị chấm unsupported: nhiều câu là "FIT hàng năm hoặc nội soi đại tràng mỗi 10 năm". Nội dung này
+  đến từ luật, nhưng đoạn trích đại trực tràng đưa kèm chỉ nói nhóm tuổi, không nói phương pháp hay chu kỳ. Tức là nguồn
+  hiển thị chưa chứng minh được chu kỳ; `citation validity` 100% chỉ kiểm id nguồn nên không bắt được. Chưa sửa.
+
+## Còn phải chạy
 
 | Ngày | Lệnh | Mục đích |
 |---|---|---|
-| 1 | `eval-real --split dev --model nvidia/nemotron-3.5-super-vl:free --turn-budget 90 --budget 45` | Đo chất lượng model khi không bị hạn chót cắt; có file câu trả lời cho E3 |
-| 2 | như trên, tiếp tục (checkpoint) | Hoàn tất 57 ca |
+| ~~1–2~~ ✅ 24/12 | `eval-real --split dev --turn-budget 90` (Gemma, xem Lần 2) | Đo chất lượng model khi không bị hạn chót cắt; có file câu trả lời cho E3 |
 | 3 | `eval-faithfulness --file …answers.jsonl --judge llm --judge-model z-ai/glm-5.3:free --out …` | E3 với judge khác họ; `--export-labels` cho 2 người gán nhãn |
 | 4–6 | `ONCOSCREEN_ABLATION=1 python -m ai_core.cli ablation --split val --model <model chính> --budget 45` | E5 trên val (18 ca × 6 cấu hình ≈ 130 lượt) |
-| 7+ | `eval-real --split val --model <model khác> --turn-budget 90` | E6, mỗi model ≥ 3 lần lặp |
+| 7+ | `eval-real --split val --model <model khác> --turn-budget 90 --repeat 3` | E6, mỗi model ≥ 3 lần lặp |
 
 Model `:free` còn dùng được lúc chạy (có structured output): `nvidia/nemotron-3.5-super-vl:free`,
 `z-ai/glm-5.3:free` (bị nghẽn upstream ngày 24/12), `liquid/lfm-3-1.7b:free`, `particle-ai/particle-1:free`.
