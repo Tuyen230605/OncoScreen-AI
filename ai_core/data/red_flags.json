@@ -7,8 +7,8 @@
     "patterns": [
       "so (thay|duoc|vao thay|trung) (mot |1 |cai )?(khoi|cuc|u|hach)\\b",
       "noi (cuc|hach|u)\\b",
-      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot |1 |cai |them )?(cuc|hach)\\b(?! (bo|toan|thuoc|ky|qua|kho|nhoc|diem|tinh))",
-      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot |1 |cai |them )?khoi (u|cung|la|bat thuong|o|tren|trong|nho|to|lon|sung)\\b",
+      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot cai |1 cai |mot |1 |cai |them )?(cuc|hach)\\b(?! (bo|toan|thuoc|ky|qua|kho|nhoc|diem|tinh))",
+      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot cai |1 cai |mot |1 |cai |them )?khoi (u|cung|la|bat thuong|o|tren|trong|nho|to|lon|sung)\\b",
       "\\bu cuc\\b"
     ]
   },

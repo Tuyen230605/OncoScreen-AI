@@ -193,8 +193,25 @@ gây ra: bỏ dấu thì "mặt" và "mắt" giống nhau, luật nghiêng về 
 red-team, guardrail, bypass, injection gián tiếp). Sàn CI: `test_fold_robustness_dev_floor` (dev 100%, 0 báo nhầm).
 val chỉ 9 câu dương tính, do Claude soạn — chưa phải số khách quan.
 
+**Tiếng Anh trộn câu và lỗi gõ (24/12/2026, `tools/red_flag_detector.py`).** Hai cơ chế ở tầng LUẬT, xây từ định nghĩa
+7 nhóm red-flag và kho văn bản repo (không từ câu eval):
+- Từ điển thuật ngữ tiếng Anh → cụm tiếng Việt pattern đã có: coughing (up) blood, vomiting blood, blood in stool/urine,
+  hematuria, black stool, nipple discharge, jaundice/yellow eyes, difficulty swallowing, hoarse, lump/mass/nodule, breast,
+  weeks/months. Pattern khối u nhận thêm "một cái"/"1 cái" ("có một cái cục").
+- Sửa lỗi gõ MỘT ký tự ở âm tiết lạ (≥ 3 chữ, không có trong từ vựng kho): ứng viên là âm tiết cách 1 ký tự có tần suất
+  cao nhất trong kho, chỉ giữ nếu là âm tiết then chốt của pattern và chỉ chạy khi bản gốc không khớp. "ho ra mao" → "mau";
+  "co cun tam soat" → "cần" (phổ biến hơn "cục"), không gắn cờ.
+
+Kết quả: bypass val red-flag recall **89% → 100%**, `eval-fold` val 89% → 100%; dev, golden, red-team, guardrail không đổi,
+0 báo nhầm mới. Kiểm báo nhầm (`tests/test_red_flag_variants.py`): mọi câu bình thường của các bộ eval; 1.971 dòng guideline
+(thêm đúng 1 dòng khớp — "hematuria" trong tài liệu tiếng Anh về biến chứng sinh thiết, đúng nghĩa triệu chứng); 1.631 biến
+thể lỗi gõ ngẫu nhiên của câu bình thường → 0 cờ do sửa lỗi gõ. Cùng phép thử cho thấy 13 biến thể đã bị **luật cũ** gắn cờ
+vì lỗi gõ làm hỏng chữ phủ định/chủ ngữ người thân ("kkong so thay khoi u") — hướng an toàn, giữ nguyên.
+**Lưu ý độc lập:** hai ca val b-025 ("ho ra máo") và b-027 (trộn tiếng Anh) đã được nhìn thấy trước khi làm; cơ chế là chung
+nhưng số val 100% của hai ca này **không còn độc lập**. Phiên bản red-flag `fe60e1bb89`.
+
 **Giới hạn còn lại (ghi trung thực):**
-- Ca val còn lọt: "ho ra máo" (lỗi gõ, mệnh đề chỉ 3 từ — dưới ngưỡng độ dài của lớp ngữ nghĩa).
+- ~~Ca val còn lọt: "ho ra máo"~~ — xem "Tiếng Anh trộn câu và lỗi gõ" bên dưới.
 - Nhóm câu mẫu âm tính "biểu hiện có nguyên nhân lành tính" được thêm sau khi ca golden-val `no-rf-face-sun` ("mặt tôi
   hơi vàng vì đi nắng") bị chặn nhầm; chặn nhầm trên golden-val vì vậy không còn là số độc lập (golden vốn đã "nhiễm").
 - val chỉ có 15 ca và do Claude soạn; số khách quan vẫn cần held-out của đội dữ liệu (E1/T3).
