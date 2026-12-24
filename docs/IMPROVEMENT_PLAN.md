@@ -2,7 +2,7 @@
 
 > Trạng thái: **ĐÃ DUYỆT** (10/12/2026). Cập nhật 23/12/2026: **M0, V0, R1, C1 xong; E1 code xong (held-out chưa khoá);
 > S2 phần dev xong + lớp red-flag ngữ nghĩa (Q12-b); S1 xong phần MockAgent/LLM giả; D1 xong; E7 xong phần không
-> cần API.** Cập nhật 24/12/2026: quyết định Q1–Q11 đã chốt (§5.0); **M2 (O1, O2, O3), V1, Q7, H1 xong**. Cập nhật 24/12 (tối): **công cụ E2, E3, E5 xong; E2 lần 1 chạy thật 57 ca dev** (`docs/eval/real_llm_runs.md`). **Red-flag câu không dấu xong** (khôi phục dấu, val 67% → 89%). **Che PII trước khi gửi LLM xong** (`guardrails/pii.py`). Còn chạy dần theo quota free (E2 lần 2, E3 judge, E5, E6) và việc của đội dữ liệu. Tiến độ chi
+> cần API.** Cập nhật 24/12/2026: quyết định Q1–Q11 đã chốt (§5.0); **M2 (O1, O2, O3), V1, Q7, H1 xong**. Cập nhật 24/12 (tối): **công cụ E2, E3, E5 xong; E2 lần 1 chạy thật 57 ca dev** (`docs/eval/real_llm_runs.md`). **Red-flag câu không dấu xong** (khôi phục dấu, val 67% → 89%). **Che PII trước khi gửi LLM xong** (`guardrails/pii.py`). **Huỷ lời gọi LLM quá hạn xong** (timeout HTTP = thời gian còn lại). Còn chạy dần theo quota free (E2 lần 2, E3 judge, E5, E6) và việc của đội dữ liệu. Tiến độ chi
 > tiết và cách tiếp tục: **mục 0** ngay bên dưới.
 > Lập ngày 10/12/2026 trên nhánh `feature/plan-execution-nov` (HEAD `2b966d8`).
 > Nguồn đánh giá: `docs/OncoScreen_AI_Danh_gia_du_an.docx`. Người đánh giá chỉ đọc README và docs, nên mọi nhận định
@@ -66,6 +66,8 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M6 / V1** — đặc tả luật v0.5 + provenance | ✅ Xong | `181c35f`, `e03201c`, `b9f7b76`, `21d8d44` | Chốt y khoa theo USPSTF (chưa bác sĩ duyệt): `years_since_quit` (< 15 năm), loại trừ người đã mắc ung thư ở mục `exclusions`; thiếu số năm đã bỏ → hỏi thêm. `Provenance` trên brief/kế hoạch (evidence, rule_ids + rules_version, prompt, model, index/corpus, index_stale, approval_status do backend đặt); bệnh nhân không thấy; cảnh báo `index_stale`. T2 staging khớp 53/53 |
 | **Q7** — cổng liên quan + cross-encoder rerank | ✅ Xong | `0da943b` | Cổng luật `text.relevance_gate` (không có từ miền / vị trí ung thư ngoài kho → 0 nguồn): ca ngoài kho ra 0 nguồn **3% → 87% (dev), 90% (val)**, 0% ca trong kho mất nguồn. Cross-encoder `mMiniLMv2` local (`rag/rerank.py`) **mặc định tắt**: trên dev Hit@3 giữ 100%, độ phủ 33→31/36 ô, độ trễ 0,18→3,8 s; ngưỡng điểm cross-encoder chồng lấn (0 từ chối nhầm thì chỉ 3/30) → giữ cho ablation E5. 40 ca ngoài kho do Claude soạn (không độc lập) |
 | **M6 / H1** — approval_hash, automation bias | ✅ Xong | `1b31e96`, `4985394` | sha256 nội dung đã duyệt, `integrity` ok/mismatch/none (sửa thẳng DB → mismatch + cảnh báo critical + UI cảnh báo cả bệnh nhân); đo thời gian duyệt, tỉ lệ duyệt không sửa, duyệt < 30 s không sửa, theo bác sĩ. Bỏ endpoint `/verify` riêng: `integrity` có sẵn trong `EncounterOut`. Giới hạn: phát hiện, không chống giả mạo |
+
+**Mốc số liệu sau huỷ lời gọi quá hạn (24/12/2026):** AI Core 584 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`, như CI); backend 78 passed; ruff sạch. CI PR #20 tại `ee133de`: 5/5 xanh.
 
 **Mốc số liệu sau che PII (24/12/2026):** AI Core 578 passed + 5 skipped (`RED_FLAG_SEMANTIC=off`, như CI); backend 78 passed; ruff sạch; 0 che nhầm trên 11.619 dòng kho guideline + bộ eval; eval cũ không đổi (golden 100%, red-team 100%/0% chặn nhầm, injection gián tiếp 12%). CI PR #20 tại `d721879`: 5/5 xanh.
 
