@@ -50,6 +50,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M2 / O3** — `/health/llm`, probe, cảnh báo | ✅ Xong | `f44e7fd`, `28f6c7c` | `services/llm_health.py`: tín hiệu thụ động từ `fallback_reason` (0 lời gọi) + probe 1 lời gọi lúc khởi động/bác sĩ bấm (cache 1 h); cảnh báo `probe_*`, `runs_model_missing|auth_error` (critical), `llm_error_rate_high` (>20%/60 phút, ≥5 lượt), `llm_error_rate_spike` (≥2× 24 h trước); scheduler 5 phút; webhook tuỳ chọn `ALERT_WEBHOOK_URL`; banner trên dashboard |
 | **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
 | **S2 / không dấu** — khôi phục dấu cho lớp red-flag ngữ nghĩa | ✅ Xong | `feat(ai): red-flag không dấu` | `tools/diacritics.py` (bigram từ kho guideline + câu mẫu, không học từ eval), ngưỡng riêng 0,56/0,14 chỉnh trên dev, `cli eval-fold`. Câu red-flag có dấu bị bỏ dấu: **val 67% → 89%**, dev 100%, không thêm báo nhầm; eval cũ không đổi. Còn lọt: câu trộn tiếng Anh |
+| **S1 / PII** — che thông tin định danh trước khi gửi LLM | ✅ Xong | `feat(ai): PII` | `guardrails/pii.py`, áp tại `llm.invoke_structured` (mọi đường gọi LLM): SĐT, email, CCCD/CMND, BHYT, ngày sinh, họ tên bệnh nhân (Copilot khai báo `full_name`), tên tự giới thiệu. 0 che nhầm trên 11.619 dòng kho + eval; trace ghi `pii_redacted` (chỉ số đếm); `PII_REDACTION=on|off`. Chưa che địa chỉ, tên người thân |
 | **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1 xong 57/57 ca dev | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (chỉ model `:free`, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
 | **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; chưa có số (lần 1 chạy trước khi lưu câu trả lời) | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
 | M3 / E6 — benchmark model | ⬜ Dùng lại `eval-real` trên val | — | Model `:free` còn sống ghi trong `real_llm_runs.md`; Ollama chưa cài |
@@ -245,7 +246,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
    - Đưa trạng thái lớp ngữ nghĩa (`detector_status()`) và tỉ lệ `llm_error_type` lên health/metrics — thuộc O3, cần Q5.
    - Sửa dữ liệu theo cảnh báo D1 (5 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn `patient`, thêm `publication_date`
      vào frontmatter) — cần đội dữ liệu / chốt y khoa, đi cùng V1.
-   - Che PII trong tóm tắt mốc hồ sơ trước khi gửi LLM (THREAT_MODEL §5) — cần quyết định khi nào dùng dữ liệu thật.
+   - ~~Che PII trước khi gửi LLM~~ (xong 24/12, `guardrails/pii.py`).
 4. Anh/chị: thêm secret `LLM_API_KEY` (và biến repo `LLM_PROVIDER`/`LLM_MODEL`) rồi bấm chạy `LLM smoke` một lần để có
    mốc LLM thật đầu tiên; bật lịch hằng đêm trong `llm-smoke.yml` sau khi chốt Q2.
 5. Đội dữ liệu: ngoài T1–T4, cần soạn held-out **bypass** (≥ 60 ca, ≥ 15 nhiều lượt, đủ có dấu/không dấu) để có số

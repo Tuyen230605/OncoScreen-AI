@@ -255,9 +255,13 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
     giả trong test → token ước lượng theo ký tự, đánh dấu `usage_estimated`. Lỗi parse → ném lại để agent rơi về
     câu trả lời mẫu như trước (`classify_llm_error` → `schema_error`).
     """
+    from ai_core.guardrails.pii import redact_messages
     from ai_core.pricing import cost_usd
     from ai_core.usage import current_usage
 
+    redacted = 0
+    if settings.pii_redaction.lower() != "off":
+        messages, redacted = redact_messages(messages)
     model = get_chat_model()
     try:
         bound = model.with_structured_output(schema, include_raw=True)
@@ -281,4 +285,5 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
         else:
             estimated = False
         usage.record(f"{provider}:{name}", counted[0], counted[1], estimated, cost_usd(provider, name, *counted))
+        usage.pii_redacted += redacted
     return out

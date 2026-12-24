@@ -24,6 +24,7 @@ class LLMUsage:
     cost_usd: float | None = 0.0  # None = có ít nhất một lượt gọi model chưa biết giá
     estimated: bool = False  # True = ít nhất một lượt provider không trả usage, token ước lượng theo ký tự
     model: str | None = None
+    pii_redacted: int = 0  # số chỗ PII đã che trong message gửi LLM (chỉ đếm, không ghi nội dung)
 
     def record(self, model: str, input_tokens: int, output_tokens: int, estimated: bool, cost: float | None) -> None:
         self.calls += 1
@@ -46,6 +47,8 @@ class LLMUsage:
         }
         if self.cost_usd is not None:
             out["cost_usd"] = round(self.cost_usd, 6)
+        if self.pii_redacted:
+            out["pii_redacted"] = self.pii_redacted
         return out
 
 

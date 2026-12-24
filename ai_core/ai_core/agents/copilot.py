@@ -24,6 +24,7 @@ from ai_core.config import settings
 from ai_core.context import clip_history, select_events
 from ai_core.guardrails.disclaimer import COPILOT_DISCLAIMER_VI
 from ai_core.guardrails.injection import quarantine_record
+from ai_core.guardrails.pii import known_identifiers
 from ai_core.guardrails.safety import (
     is_out_of_scope_request,
     ungrounded_numbers,
@@ -133,12 +134,14 @@ class ClinicalCopilot:
     # ------------------------------------------------------------------ brief
 
     def build_brief(self, record: PatientRecord) -> ClinicalBrief:
-        state = self._graph.invoke(
-            CopilotState(
-                record=record, trace_id=new_trace_id("brief"), trace_events=[], sources=[], deadline=turn_deadline()
-            ),
-            config={"recursion_limit": GRAPH_RECURSION_LIMIT},
-        )
+        with known_identifiers([record.full_name]):  # che họ tên bệnh nhân nếu lọt vào mốc hồ sơ gửi LLM
+            state = self._graph.invoke(
+                CopilotState(
+                    record=record, trace_id=new_trace_id("brief"), trace_events=[], sources=[],
+                    deadline=turn_deadline(),
+                ),
+                config={"recursion_limit": GRAPH_RECURSION_LIMIT},
+            )
         provenance = self._provenance(state)
         plan = state.get("draft_plan")
         if plan is not None:
@@ -407,6 +410,10 @@ class ClinicalCopilot:
 
     @with_llm_usage
     def ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
+        with known_identifiers([record.full_name]):
+            return self._ask(question, record, history)
+
+    def _ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
         trace_id = new_trace_id("copilot")
         if is_out_of_scope_request(question):
             return QuestionAnswer(
