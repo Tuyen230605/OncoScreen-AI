@@ -33,13 +33,21 @@ def preflight(model: Any | None = None) -> None:
     """Gọi model một lần; ném `PreflightError(kind)` nếu provider/model không dùng được."""
     from pydantic import BaseModel
 
-    from ai_core.llm import classify_llm_error, get_chat_model, invoke_with_deadline, turn_deadline
+    from ai_core.llm import (
+        LLM_TURN_BUDGET_SECONDS,
+        classify_llm_error,
+        for_remaining_time,
+        get_chat_model,
+        invoke_with_deadline,
+        turn_deadline,
+    )
 
     class _Ping(BaseModel):
         ok: bool
 
     try:
-        bound = (model or get_chat_model()).with_structured_output(_Ping)
+        chat = model or for_remaining_time(get_chat_model(), LLM_TURN_BUDGET_SECONDS)
+        bound = chat.with_structured_output(_Ping)
         invoke_with_deadline(bound, [("user", 'Trả về JSON {"ok": true}.')], turn_deadline())
     except Exception as exc:  # noqa: BLE001
         raise PreflightError(classify_llm_error(exc), type(exc).__name__) from exc

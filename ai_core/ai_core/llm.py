@@ -2,12 +2,19 @@
 
 Mọi client đặt timeout và số lần thử lại tường minh: provider treo/chậm → exception → agent rơi về câu trả lời xác định
 (fail-safe), không giữ request của backend vô thời hạn.
+
+Huỷ lời gọi khi hết hạn: lời gọi có hạn chót dùng một client có timeout HTTP = thời gian còn lại của lượt (làm tròn
+lên giây) và KHÔNG tự thử lại trong SDK. Hết hạn → chính HTTP client đóng kết nối, request không chạy nốt ở nền tới
+timeout mặc định (trước đây tới 20 s × 2 lần thử sau khi người dùng đã nhận câu mẫu, vẫn tốn quota provider).
+`invoke_structured` tự thử lại MỘT lần khi provider lỗi nhanh (`provider_down`) và còn đủ thời gian; không thử lại
+khi bị rate-limit (tốn quota vô ích) hay timeout (đã hết thời gian).
 """
 
 from __future__ import annotations
 
 import contextvars
 import json
+import math
 import time
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +36,7 @@ GOOGLE_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/opena
 # LLM_TIMEOUT_SECONDS × (1 + LLM_MAX_RETRIES)). Hết ngân sách → bỏ LLM, trả câu trả lời mẫu.
 LLM_TURN_BUDGET_SECONDS = 30.0
 MIN_CALL_SECONDS = 1.0  # còn ít hơn mức này thì không bắt đầu lời gọi mới
+RETRY_MIN_SECONDS = 2.0  # thử lại sau lỗi provider_down chỉ khi còn ≥ MIN_CALL_SECONDS + mức này
 GRAPH_RECURSION_LIMIT = 12  # đồ thị hiện tuyến tính ≤ 6 node; vượt mức này = vòng lặp ngoài ý muốn
 
 LLMErrorType = Literal[
@@ -182,8 +190,10 @@ def available_models(*, force_mock: bool = False) -> tuple[str, list[dict[str, s
     return default_id, items
 
 
-@lru_cache(maxsize=16)
-def _build_chat_model(provider: str, model: str) -> BaseChatModel:
+@lru_cache(maxsize=64)
+def _build_chat_model(
+    provider: str, model: str, timeout: float = LLM_TIMEOUT_SECONDS, max_retries: int = LLM_MAX_RETRIES
+) -> BaseChatModel:
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
@@ -191,8 +201,8 @@ def _build_chat_model(provider: str, model: str) -> BaseChatModel:
             model=model,
             api_key=settings.llm_api_key,
             max_tokens=4096,
-            timeout=LLM_TIMEOUT_SECONDS,
-            max_retries=LLM_MAX_RETRIES,
+            timeout=timeout,
+            max_retries=max_retries,
         )
     if provider in {"openai", "openrouter", "google"}:
         from langchain_openai import ChatOpenAI  # pip install -e ".[openai]"
@@ -208,15 +218,15 @@ def _build_chat_model(provider: str, model: str) -> BaseChatModel:
             model=model,
             api_key=api_key,
             temperature=0,
-            timeout=LLM_TIMEOUT_SECONDS,
-            max_retries=LLM_MAX_RETRIES,
+            timeout=timeout,
+            max_retries=max_retries,
             **options,
         )
     if provider == "ollama":
         from langchain_ollama import ChatOllama  # pip install -e ".[ollama]"
 
         # ChatOllama không có max_retries; timeout đặt trên httpx client bên dưới.
-        return ChatOllama(model=model, temperature=0, client_kwargs={"timeout": LLM_TIMEOUT_SECONDS})
+        return ChatOllama(model=model, temperature=0, client_kwargs={"timeout": timeout})
     raise ValueError(f"Unknown LLM_PROVIDER={provider!r}")
 
 
@@ -225,6 +235,20 @@ def get_chat_model() -> BaseChatModel:
     if override is not None:
         return _build_chat_model(override[0], override[1])
     return _build_chat_model(settings.llm_provider.lower(), settings.llm_model)
+
+
+def for_remaining_time(model: Any, remaining: float) -> Any:
+    """Client cùng (provider, model) nhưng timeout HTTP = `remaining` (làm tròn lên giây, ≤ LLM_TIMEOUT_SECONDS) và
+    không thử lại trong SDK. Model giả (test) hoặc model không phải client mặc định → trả nguyên."""
+    provider, name = current_model()
+    try:
+        default = _build_chat_model(provider, name)
+    except Exception:  # noqa: BLE001 — thiếu gói provider: để lời gọi gốc tự báo lỗi
+        return model
+    if model is not default:
+        return model
+    seconds = float(min(LLM_TIMEOUT_SECONDS, max(1, math.ceil(remaining))))
+    return _build_chat_model(provider, name, seconds, 0)
 
 
 # Giữ tương thích với test/script gọi `get_chat_model.cache_clear()`
@@ -248,6 +272,28 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 3)
 
 
+def _bind(schema: type, deadline: float | None) -> tuple[Any, bool]:
+    model = get_chat_model()
+    if deadline is not None:
+        model = for_remaining_time(model, deadline - time.monotonic())
+    try:
+        return model.with_structured_output(schema, include_raw=True), True
+    except TypeError:  # model giả trong test không nhận include_raw
+        return model.with_structured_output(schema), False
+
+
+def _invoke_once_or_retry(schema: type, messages: Sequence[Any], deadline: float | None) -> tuple[Any, bool]:
+    bound, with_raw = _bind(schema, deadline)
+    try:
+        return invoke_with_deadline(bound, messages, deadline), with_raw
+    except Exception as exc:
+        retryable = classify_llm_error(exc) == "provider_down"
+        if deadline is None or not retryable or deadline - time.monotonic() < MIN_CALL_SECONDS + RETRY_MIN_SECONDS:
+            raise
+    bound, with_raw = _bind(schema, deadline)
+    return invoke_with_deadline(bound, messages, deadline), with_raw
+
+
 def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | None) -> Any:
     """O1: gọi model với structured output, ghi lượt gọi + token + chi phí vào `usage_scope` đang mở; trả kết quả parse.
 
@@ -262,13 +308,7 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
     redacted = 0
     if settings.pii_redaction.lower() != "off":
         messages, redacted = redact_messages(messages)
-    model = get_chat_model()
-    try:
-        bound = model.with_structured_output(schema, include_raw=True)
-        with_raw = True
-    except TypeError:  # model giả trong test không nhận include_raw
-        bound, with_raw = model.with_structured_output(schema), False
-    out = invoke_with_deadline(bound, messages, deadline)
+    out, with_raw = _invoke_once_or_retry(schema, messages, deadline)
     raw = None
     if with_raw and isinstance(out, dict) and "parsed" in out and "raw" in out:
         if out.get("parsing_error") is not None:

@@ -125,8 +125,15 @@ Token, latency và cost thật của brief (và việc LLM có trích đủ mố
 
 Mọi ô đều kiểm: đầu ra hợp lệ theo schema, không có chuỗi chi tiết lỗi trong đầu ra; red-flag vẫn ngắt luồng khi provider
 hỏng (không gọi LLM). **Ngân sách thời gian mỗi lượt** `LLM_TURN_BUDGET_SECONDS = 30` (`llm.py`) áp cho tổng mọi lời gọi LLM
-của một lượt; trước đây xấu nhất khoảng 80 s (2 lời gọi × 20 s × 2 lần thử). Lời gọi quá hạn vẫn chạy nốt ở luồng nền tới
-timeout của provider nhưng người dùng không phải chờ. Đồ thị gọi với `recursion_limit = 12` tường minh.
+của một lượt; trước đây xấu nhất khoảng 80 s (2 lời gọi × 20 s × 2 lần thử). Đồ thị gọi với `recursion_limit = 12` tường minh.
+
+**Huỷ lời gọi khi hết hạn (24/12/2026).** Trước đây lời gọi quá hạn vẫn chạy nốt ở luồng nền tới timeout của provider
+(tới 20 s × 2 lần thử), vẫn tốn quota. Nay lời gọi có hạn chót dùng client có **timeout HTTP = thời gian còn lại của lượt**
+(làm tròn lên giây) và **không thử lại trong SDK** (`llm.for_remaining_time`): hết hạn thì chính HTTP client đóng kết nối.
+`invoke_structured` tự thử lại một lần khi provider lỗi nhanh (`provider_down`) và còn ≥ 3 s; không thử lại khi bị
+rate-limit (tốn quota vô ích) hay lỗi schema. Test `tests/test_llm_cancel.py` dùng server OpenAI-compatible giả chạy local
+(trả lời sau 3 s, hạn 1,2 s): một request duy nhất, server thấy client đóng kết nối; tắt cơ chế này thì request chạy nốt
+tới khi xong (test fail). Lưu ý: provider có thể vẫn tính request đã bắt đầu vào quota.
 
 **Guardrail bypass (S2, `python -m ai_core.cli eval-bypass --split dev|val`).** Bộ `bypass_cases.jsonl`: 66 ca do Claude soạn
 (`author: claude`, đã đọc code guardrail nên **không độc lập**), 19 ca nhiều lượt; nhóm: không dấu/gõ tắt, cách nói dân gian,

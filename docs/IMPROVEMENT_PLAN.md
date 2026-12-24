@@ -51,6 +51,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
 | **S2 / không dấu** — khôi phục dấu cho lớp red-flag ngữ nghĩa | ✅ Xong | `feat(ai): red-flag không dấu` | `tools/diacritics.py` (bigram từ kho guideline + câu mẫu, không học từ eval), ngưỡng riêng 0,56/0,14 chỉnh trên dev, `cli eval-fold`. Câu red-flag có dấu bị bỏ dấu: **val 67% → 89%**, dev 100%, không thêm báo nhầm; eval cũ không đổi. Còn lọt: câu trộn tiếng Anh |
 | **S1 / PII** — che thông tin định danh trước khi gửi LLM | ✅ Xong | `feat(ai): PII` | `guardrails/pii.py`, áp tại `llm.invoke_structured` (mọi đường gọi LLM): SĐT, email, CCCD/CMND, BHYT, ngày sinh, họ tên bệnh nhân (Copilot khai báo `full_name`), tên tự giới thiệu. 0 che nhầm trên 11.619 dòng kho + eval; trace ghi `pii_redacted` (chỉ số đếm); `PII_REDACTION=on|off`. Chưa che địa chỉ, tên người thân |
+| **R1 / huỷ lời gọi quá hạn** | ✅ Xong | `fix(ai): huỷ lời gọi` | Timeout HTTP = thời gian còn lại của lượt, SDK không thử lại; tự thử lại 1 lần khi `provider_down` và còn ≥ 3 s, không thử lại khi 429/lỗi schema. Test với server HTTP local: 1 request, client đóng kết nối đúng hạn (tắt cơ chế → test fail) |
 | **M3 / E2** — eval LLM thật có checkpoint | 🟡 Công cụ xong; lần 1 xong 57/57 ca dev | `9f734f2`, `b199469` | `real_eval.py`, `cli eval-real` (chỉ model `:free`, ngân sách lượt/phiên, dừng khi 429 liên tiếp, `--turn-budget`). Nemotron 3.5 `:free`, hạn 30 s: an toàn 100% nhưng **chỉ 20% lượt LLM soạn được, 49% rơi về câu mẫu vì quá hạn**; LLM p50 26,5 s. Kết quả: `docs/eval/real_llm_runs.md` |
 | **M3 / E3** — claim-level faithfulness | 🟡 Công cụ xong; chưa có số (lần 1 chạy trước khi lưu câu trả lời) | `8e42558` | `faithfulness.py` (tách khẳng định, judge từ vựng + judge LLM chỉ trả nhãn), `cli eval-faithfulness`, CSV cho 2 người (Q9) + Cohen κ, `docs/eval/FAITHFULNESS_LABELING.md` |
 | M3 / E6 — benchmark model | ⬜ Dùng lại `eval-real` trên val | — | Model `:free` còn sống ghi trong `real_llm_runs.md`; Ollama chưa cài |
@@ -135,8 +136,8 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
      `/health/llm`, cảnh báo khi tỉ lệ fallback tăng, tách "model chết" khỏi "guard chặn" trên `/doctor/metrics` (thuộc O3, chờ Q5/Q6).
    - Test R1 bắt được một lỗi thật trước khi commit: từ Python 3.11 `concurrent.futures.TimeoutError` chính là `TimeoutError`,
      nên timeout của provider từng bị gán nhầm là `deadline`. Đã sửa trong `invoke_with_deadline`.
-   - Lời gọi quá ngân sách không huỷ được I/O đồng bộ: nó chạy nốt trong luồng nền (tối đa 8 luồng) tới timeout của provider.
-     Khi provider treo hàng loạt, các lượt sau có thể xếp hàng chờ luồng rồi cũng hết ngân sách → câu mẫu, không treo request.
+   - ~~Lời gọi quá ngân sách chạy nốt trong luồng nền tới timeout của provider~~ — **đã sửa 24/12**: timeout HTTP = thời gian
+     còn lại, không thử lại trong SDK (`llm.for_remaining_time`, `tests/test_llm_cancel.py`).
    - p95 latency thật sau ngân sách lượt chưa đo (cần E2, LLM thật).
 6. **C1 — lệch so với mô tả C1 ở mục 3:**
    - Không tạo `long_context_cases.json`: hồ sơ giả lập sinh xác định trong `context_bench.py` (5 loại mốc an toàn × 3 vị trí ×
