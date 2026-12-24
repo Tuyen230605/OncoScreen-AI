@@ -45,7 +45,7 @@ Nguyên tắc xuyên suốt, áp dụng cho mọi hạng mục:
 | **M1 / E1** — tách dev/val, khoá held-out | 🟡 Code xong, **chưa khoá file held-out nào** | `0b527ed` | `eval_splits.py`, `make_splits.py`, `lock_heldout.py`, `--split`, `HELDOUT_LOG.md`, `eval-eligibility` |
 | E1 / T1 — đổi khung 105 truy vấn truy xuất (`vinh-data`) | 🟡 Staging, chờ đội dữ liệu | `52d1779` | `ai_core/data/eval/staging/heldout_retrieval_vinh.json` |
 | E1 / T2 — gán lại nhãn 42 ca luật theo v0.4 (+11 ca mới) | 🟡 Staging, chờ người kiểm | `52d1779` | `ai_core/data/eval/staging/heldout_eligibility_v04.json`; engine khớp 50/53 |
-| E1 / T3, T4 — ca red-flag/red-team/golden mới | ⬜ Chưa bắt đầu | — | Đội dữ liệu soạn (không giao Claude); chờ Q4 |
+| E1 / T3, T4 — ca red-flag/red-team/golden mới | ⬜ Chưa bắt đầu | — | Đội dữ liệu soạn (không giao Claude); Q4 đã chốt 24/12 (phương án A) |
 | **M2 / O1** — token và chi phí theo node/lượt, chỉ số kinh tế | ✅ Xong (chưa có số thật — chờ E2) | `87cb2c0`, `68cf5ac`, `8422be4` | `usage.py`, `pricing.py` + `data/pricing.json` (`:free`/Ollama/mock = 0; model chưa có giá → không đoán, báo `cost_known_ratio`); `invoke_structured` đọc `usage_metadata`, thiếu thì ước lượng (`usage_estimated`); migration `a1c4e7f20b13` (cột nullable); `MetricsOut` thêm cost/request, cost/successful task, cost/patient journey, token p50/p95 |
 | **M2 / O3** — `/health/llm`, probe, cảnh báo | ✅ Xong | `f44e7fd`, `28f6c7c` | `services/llm_health.py`: tín hiệu thụ động từ `fallback_reason` (0 lời gọi) + probe 1 lời gọi lúc khởi động/bác sĩ bấm (cache 1 h); cảnh báo `probe_*`, `runs_model_missing|auth_error` (critical), `llm_error_rate_high` (>20%/60 phút, ≥5 lượt), `llm_error_rate_spike` (≥2× 24 h trước); scheduler 5 phút; webhook tuỳ chọn `ALERT_WEBHOOK_URL`; banner trên dashboard |
 | **M2 / O2** — trace có model/prompt/token/chi phí | ✅ Xong (mở rộng trace hiện có, Q1) | `b01189b` | Nhật ký agent hiện dòng usage + lý do fallback; test trace lưu không chứa nội dung hội thoại |
@@ -132,7 +132,7 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
    `edge-26`, `edge-34`, `edge-35`.
 2. **Bộ truy xuất của `vinh-data` lệch phân bố:** 88/89 câu tiếng Việt viết không dấu. Nếu không bổ sung câu có dấu,
    held-out truy xuất chỉ đo được trường hợp gõ không dấu.
-3. **Nguồn của T1/T2 đã công khai trong repo từ PR #11**, nên mã hoá (Q4-B) chỉ có ý nghĩa với ca mới của T3/T4.
+3. **Nguồn của T1/T2 đã công khai trong repo từ PR #11**, nên mã hoá (Q4-B) chỉ có ý nghĩa với ca mới của T3/T4. → Q4 chốt phương án A, không mã hoá.
 4. **Lệch so với kế hoạch:**
    - Sàn CI vẫn đo trên `all` (= dev ∪ val), không phải chỉ `dev`, để không bỏ 25% ca khỏi bảo vệ chống thoái lui.
    - Guardrail chỉ có 8/44 ca ở val (18%) do tầng quá nhỏ; giữ nguyên để split ổn định theo id.
@@ -755,7 +755,7 @@ Mọi bảng ghi rõ: split, ngày chạy, commit, model, số ca, số lần l�
 | Q1 | **Mở rộng trace hiện có** (`observability.py` + `agent_runs`), không dùng Langfuse | O2 không thêm hạ tầng; trace ở lại DB nội bộ |
 | Q2 | **Chỉ dùng gói free** OpenRouter (≤ 50 lượt/ngày) | E2/E5/E6 chạy rải theo ngày, có checkpoint để chạy tiếp; ablation và benchmark thu nhỏ số ca; `llm-smoke` hằng đêm vẫn tắt (mỗi lần ~13 lượt) |
 | Q3 | **Model `:free` trên OpenRouter + Gemma 3 4B qua Ollama local**; judge là model `:free` khác họ | Kiểm danh sách model `:free` còn sống trước mỗi đợt (preflight E7) |
-| Q4 | Chưa hỏi lại; giữ phương án A (văn bản thường + hash + CODEOWNERS + log) cho T1/T2 | — |
+| Q4 | **Chốt 24/12/2026: phương án A cho cả T1–T4** (văn bản thường + sha256 trong `LOCK.json` + CODEOWNERS + `HELDOUT_LOG.md`), không mã hoá nhãn; **đội dữ liệu soạn và gán nhãn** T3/T4, người thứ hai kiểm 20% mẫu | Mở E1/T3, T4; Claude không soạn ca held-out |
 | Q5 | **Cho phép đổi contract**: chỉ THÊM trường tuỳ chọn, mỗi thay đổi một commit `contract(...)` đồng bộ 4 nơi + docs | Mở O1 (metrics), O3 (`/health/llm`), V1 (provenance), H1 (hash duyệt) |
 | Q6 | Cảnh báo qua log + dashboard; webhook tuỳ chọn qua biến môi trường | O3 |
 | Q7 | **Làm cả relevance threshold và cross-encoder reranker** (local) | Ngưỡng và reranker chọn trên dev, đo trên val; reranker là một cấu hình trong ablation |
