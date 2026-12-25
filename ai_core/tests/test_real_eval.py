@@ -240,3 +240,20 @@ def test_consecutive_provider_errors_stop_the_session(tmp_path, track):
     path = tmp_path / "r.jsonl"
     out = _run(ErrorAgent({c["id"] for c in cases}), cases, path)
     assert out.stopped == "provider_error" and out.deferred == 3 and not load_rows(path)
+
+
+def test_rows_record_versions_and_mixed_versions_are_refused(tmp_path, monkeypatch):
+    """Hàng kết quả phải ghi phiên bản (trước 25/12 luôn rỗng do sai tên khoá); chạy tiếp vào file của phiên bản khác
+    bị từ chối, để không trộn số và không bỏ sót ca cần đo lại sau khi sửa luật."""
+    from ai_core import real_eval
+
+    path = tmp_path / "r.jsonl"
+    run_real_eval(FakeRealAgent(), _cases(3), path, model="x:free", budget_calls=100)
+    rows = load_rows(path)
+    assert all(r["versions"]["rules_version"] and r["versions"]["prompt_version"] for r in rows)
+
+    changed = {**real_eval.current_versions(), "rules_version": "0.9+deadbeef"}
+    monkeypatch.setattr(real_eval, "current_versions", lambda ver=None: changed)
+    with pytest.raises(real_eval.VersionMismatch):
+        run_real_eval(FakeRealAgent(), _cases(5), path, model="x:free", budget_calls=100)
+    assert len(load_rows(path)) == 3

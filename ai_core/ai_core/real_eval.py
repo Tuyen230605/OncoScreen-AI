@@ -86,6 +86,35 @@ TRANSIENT_ERRORS = frozenset({"rate_limited", "provider_down", "unknown"})
 MAX_TRANSIENT_ATTEMPTS = 3  # ca đã lỗi tạm thời 2 lần → lần thứ 3 ghi kèm nhãn lỗi, không tốn quota mãi
 
 
+# Phiên bản ghi vào mỗi hàng kết quả; file chỉ được chứa MỘT phiên bản (kiểm khi chạy tiếp).
+VERSION_KEYS = ("prompt_version", "rules_version", "red_flags_version", "red_flag_semantic_version", "corpus_version")
+
+
+class VersionMismatch(RuntimeError):
+    """File checkpoint chứa kết quả của phiên bản prompt/luật/red-flag/kho khác phiên bản đang chạy."""
+
+
+def current_versions(ver: dict | None = None) -> dict:
+    if ver is None:
+        from ai_core.versions import versions
+
+        ver = versions()
+    return {k: ver[k] for k in VERSION_KEYS if k in ver}
+
+
+def ensure_single_version(path: Path, row_versions: dict | None = None) -> None:
+    """Trộn hai phiên bản trong một file → số đo vô nghĩa và checkpoint bỏ sót ca cần đo lại. Hàng cũ không ghi phiên
+    bản (trước 25/12/2026) không kiểm được nên bỏ qua."""
+    row_versions = current_versions() if row_versions is None else row_versions
+    stale = sorted({json.dumps(r["versions"], sort_keys=True) for r in load_rows(path) if r.get("versions")}
+                   - {json.dumps(row_versions, sort_keys=True)})
+    if stale:
+        raise VersionMismatch(
+            f"{path.name} chứa kết quả của phiên bản khác ({stale[0]}); hiện tại {row_versions}. "
+            "Đổi tên file cũ (vd. thêm -runN-rules<hash>) rồi chạy lại."
+        )
+
+
 def retries_path(path: Path) -> Path:
     return path.with_name(path.stem + ".retries.json")
 
@@ -116,13 +145,14 @@ def run_real_eval(
 ) -> RunOutcome:
     from ai_core.evaluation import navigate_case, score_navigator_case
     from ai_core.rag.corpus import load_docs
-    from ai_core.versions import versions
 
-    done = {r["id"] for r in load_rows(path)}
+    existing = load_rows(path)
+    row_versions = current_versions()
+    ensure_single_version(path, row_versions)
+    done = {r["id"] for r in existing}
     retries = _load_retries(path)
     todo = [c for c in cases if c["id"] not in done]
     known_docs = set(load_docs())
-    ver = versions()
     outcome = RunOutcome(path=path)
     streak = 0
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,7 +190,7 @@ def run_real_eval(
             "turn_budget_s": turn_budget_seconds(),
             **usage,
             **asdict(score),
-            "versions": {k: ver[k] for k in ("prompts", "rules", "red_flags", "corpus") if k in ver},
+            "versions": row_versions,
         }
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")

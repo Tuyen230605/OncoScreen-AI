@@ -160,15 +160,27 @@ def eval_real(args: argparse.Namespace) -> int:
         llm.LLM_TURN_BUDGET_SECONDS = float(args.turn_budget)
     with use_model_override(provider, model):
         if not args.summary_only:
+            from ai_core.real_eval import VersionMismatch, ensure_single_version
+
+            try:
+                for p in paths:  # kiểm TRƯỚC preflight để không tốn request khi file thuộc phiên bản khác
+                    ensure_single_version(p)
+            except VersionMismatch as exc:
+                print(f"Dừng: {exc}")
+                return 1
             try:
                 preflight()
             except PreflightError as exc:
                 print(f"Preflight lỗi: {exc.kind} ({provider}/{model}) — chưa chạy ca nào, thử lại sau")
                 report()
                 return 1
-            outcomes = run_repeats(
-                get_agent(force_mock=False), cases, paths, model=model, budget_calls=args.budget - 1
-            )
+            try:
+                outcomes = run_repeats(
+                    get_agent(force_mock=False), cases, paths, model=model, budget_calls=args.budget - 1
+                )
+            except VersionMismatch as exc:
+                print(f"Dừng: {exc}")
+                return 1
             stop = {
                 "budget": "hết ngân sách phiên",
                 "rate_limited": "bị rate-limit liên tiếp",

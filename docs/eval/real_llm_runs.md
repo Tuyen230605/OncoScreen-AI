@@ -96,7 +96,7 @@ Cùng lệnh, model, prompt, kho và index với Lần 2; chỉ khác luật `0.
 
 ## E3 lần 1 — 25/12/2026, judge LLM trên 19 câu trả lời của Lần 3
 
-Lệnh: `python -m ai_core.cli eval-faithfulness --file eval_results/real/navigator-dev-google_gemma-4-31b-it_90s.answers.jsonl --judge llm --judge-model nvidia/nemotron-3.5-super-vl:free --budget 44 --out …`
+Lệnh: `python -m ai_core.cli eval-faithfulness --file eval_results/real/navigator-dev-google_gemma-4-31b-it_90s-run3-rulesf1b47bbf.answers.jsonl --judge llm --judge-model nvidia/nemotron-3.5-super-vl:free --budget 44 --out …`
 
 Judge `nvidia/nemotron-3.5-super-vl:free` (khác họ với Gemma, model sinh câu trả lời). Thử `z-ai/glm-5.3:free` trước: 3 lần
 gọi đều `rate_limited` (upstream nghẽn; tài khoản chưa hết lượt ngày), nên runner dừng sau 3 lỗi liên tiếp. Tổng hôm nay:
