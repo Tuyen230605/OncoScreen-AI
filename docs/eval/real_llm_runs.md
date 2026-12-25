@@ -151,13 +151,16 @@ nguyên văn sau khi tách lại.
 - `breast-family-nd`: "Theo hướng dẫn, chị nên bắt đầu tầm soát từ 25 tuổi với tần suất 1 năm/lần." Có con số; cần đối chiếu
   với đoạn trích được đưa kèm.
 - `neg-lump`: "Đây là các gợi ý chung cho người có nguy cơ trung bình." Câu nhận xét về chính câu trả lời, không phải dữ kiện
-  y khoa; bộ tách chưa loại được loại câu này.
+  y khoa. → Đã sửa: `split_claims` bỏ câu nhận xét về chính câu trả lời ("Đây là các gợi ý…", "Các thông tin trên…") nếu
+  không có số. Trên cả 3 file câu trả lời, quy tắc chỉ bỏ đúng câu này (2 ca), không bỏ câu nào khác. Lọc lại nhãn Nemotron
+  (không gọi API): 39 khẳng định, supported / partial / unsupported **74% / 21% / 5%**, 10/15 câu trả lời supported toàn bộ.
+  Judge từ vựng: 54 khẳng định, 78% / 17% / 6%.
 
 So với lần chấm trước khi sửa bộ tách (72% / 15% / 13% trên 60 khẳng định), tỉ lệ supported không đổi nhưng unsupported
 giảm, vì câu không mang dữ kiện đã bị loại. Judge vẫn chưa hiệu chuẩn với nhãn người (κ).
 
 - CSV cho 2 người gán nhãn (Q9) đã xuất lại theo cách tách mới: `eval_results/real/faithfulness-gemma90s-run3-labels.csv`,
-  **55 khẳng định**, không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
+  **54 khẳng định** (xuất lại sau khi bỏ câu nhận xét), không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
 
 ## Còn phải chạy
 

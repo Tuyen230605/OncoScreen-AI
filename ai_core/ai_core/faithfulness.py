@@ -40,6 +40,9 @@ _ADVICE = re.compile(
 )
 # Không phải khẳng định: lời chào đầu câu (cắt bỏ rồi xét phần còn lại) và câu xã giao không có dữ kiện.
 _GREETING = re.compile(r"^(xin )?chao( ban| anh| chi| bac| co| chu| em| ong| ba)?\s*[,!.]\s*")
+# Câu nhận xét về chính câu trả lời ("Đây là các gợi ý chung…", "Các thông tin trên…") — không phải dữ kiện y khoa.
+_META_NOUN = r"(cac |nhung )?(goi y|thong tin|khuyen nghi|noi dung|lua chon)"
+_META = re.compile(rf"^(day|tren day|do) la {_META_NOUN}\b|^{_META_NOUN} (chung|tren|nay|do)\b")
 _PLEASANTRY = re.compile(r"\b(la dieu rat tich cuc|rat tich cuc|cam on (ban|anh|chi|bac)|rat vui duoc)\b")
 _WORD = re.compile(r"[a-z0-9]+")
 LEXICAL_SUPPORTED = 0.6
@@ -55,7 +58,8 @@ class Claim:
 
 def split_claims(answer: str) -> list[Claim]:
     """Tách câu trả lời thành khẳng định. Bỏ: câu < 4 từ, câu kết thúc bằng ":" (tiêu đề / câu dẫn danh sách, không phải
-    khẳng định đứng riêng), lời chào đầu câu, câu xã giao. Câu hỏi và lời khuyên đi khám → `advice` (không chấm)."""
+    khẳng định đứng riêng), lời chào đầu câu, câu xã giao, câu nhận xét về chính câu trả lời (không có số). Câu hỏi và
+    lời khuyên đi khám → `advice` (không chấm)."""
     claims: list[Claim] = []
     for raw in _SPLIT.split((answer or "").replace("**", "")):
         text = raw.strip(" -*•\t")
@@ -66,6 +70,8 @@ def split_claims(answer: str) -> list[Claim]:
         if greeting and len(folded) == len(text):  # cùng độ dài (văn bản NFC) → cắt cùng vị trí trên bản gốc
             text = text[greeting.end():].strip()
         if len(text.split()) < 4 or _PLEASANTRY.search(fold(text)):
+            continue
+        if _META.match(fold(text)) and not re.search(r"\d", text):  # câu có số (nguồn, năm) vẫn phải kiểm
             continue
         folded = fold(text)
         is_question = text.endswith("?")

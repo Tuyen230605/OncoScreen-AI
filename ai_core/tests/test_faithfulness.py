@@ -158,3 +158,18 @@ def test_request_budget_counts_real_requests_and_never_overshoots():
 
     report, _ = fa.score_answers(_answers(30), judge, max_requests=10, requests_used=lambda: sent[0])
     assert sent[0] <= 10 and report.judge_calls + report.not_judged == 30 and report.judge_calls >= 6
+
+
+@pytest.mark.parametrize(
+    ("sentence", "kept"),
+    [
+        ("Đây là các gợi ý chung cho người có nguy cơ trung bình.", False),
+        ("Các thông tin trên dành cho người chưa có triệu chứng.", False),
+        ("Những khuyến nghị này áp dụng cho người nguy cơ trung bình.", False),
+        ("Các gợi ý trên dựa theo hướng dẫn USPSTF 2024.", True),  # có số: nguồn/năm vẫn phải kiểm
+        ("Khuyến nghị tầm soát ung thư đại trực tràng bằng xét nghiệm FIT.", True),  # dữ kiện, không phải nhận xét
+        ("Thông tin về phương pháp chụp nhũ ảnh được Bộ Y tế ban hành.", True),
+    ],
+)
+def test_split_drops_comments_about_the_answer_itself(sentence, kept):
+    assert bool(fa.split_claims(sentence)) is kept
