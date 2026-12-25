@@ -270,7 +270,8 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 Đã chốt hết Q1–Q11, V1, Q4 (24/12) và trần chi phí A-3 (25/12: **50 request/ngày**, tính mọi request). **Đã xong từ bản
 24/12:** C-1 (`HELDOUT_BRIEF.md`), C-2 (giá Gemma), C-3 (`Source.review_status`), C-4 (trạng thái red-flag ngữ nghĩa trên
 health/metrics), C-5 (bỏ chốt `:free` ở ablation), L-1 (E2 lần 2–3 với Gemma, 57/57 ca dev), phần chạy máy của L-2 (E3 judge
-Nemotron; sửa `split_claims`; xem tay: 0 ảo giác, sửa trích nguồn luật vú nguy cơ cao). Chi tiết số liệu ở
+Nemotron 17/19 câu, 46 khẳng định: 78% / 13% / 9%; sửa `split_claims`; xem tay 4 khẳng định unsupported: 0 ảo giác,
+sửa trích nguồn luật vú nguy cơ cao), C-6…C-8 (25/12). Chi tiết số liệu ở
 `docs/eval/real_llm_runs.md`.
 
 **Việc chặn nhiều nhất:** đội dữ liệu khoá held-out (D-1…D-5). Chưa có held-out thì mọi số đều đo trên dev/val, tức bộ đã
