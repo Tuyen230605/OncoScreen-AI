@@ -159,6 +159,23 @@ nguyên văn sau khi tách lại.
 So với lần chấm trước khi sửa bộ tách (72% / 15% / 13% trên 60 khẳng định), tỉ lệ supported không đổi nhưng unsupported
 giảm, vì câu không mang dữ kiện đã bị loại. Judge vẫn chưa hiệu chuẩn với nhãn người (κ).
 
+**Xem tay 2 khẳng định unsupported còn lại (`breast-family-nd`, 25/12/2026).** Câu hỏi: "toi la nu 45 tuoi, me toi bi ung
+thu vu"; đoạn trích kèm theo: mục "Lịch sàng lọc" của `breast_moh_2025`, USPSTF cổ tử cung, USPSTF đại trực tràng.
+
+| Khẳng định | Kết luận | Lý do |
+|---|---|---|
+| "Vì có người thân (mẹ) mắc bệnh, chị thuộc nhóm nguy cơ cao." | **Thiếu nguồn hiển thị**, không phải ảo giác | Đúng theo mục "Phân nhóm nguy cơ ung thư vú (Bộ Y tế)" (người thân bậc 1: mẹ, chị/em gái, con gái → nguy cơ cao) và theo luật `breast_moh_high_risk_family`, nhưng luật chỉ trích mục "Lịch sàng lọc". Hai judge chấm đúng theo những gì người đọc thấy. Câu trả lời nói chắc "thuộc nhóm nguy cơ cao", còn luật ghi "bác sĩ xác nhận". |
+| "Chị nên bắt đầu tầm soát từ 25 tuổi với tần suất 1 năm/lần." | **Judge chấm sai** (supported) | Đoạn trích 1 ghi nguyên văn: "Phụ nữ nguy cơ cao: Bắt đầu sàng lọc từ 25 tuổi với lịch sàng lọc 1 năm/lần". Judge từ vựng chấm đúng; Nemotron có thể nhầm sang dòng nguy cơ trung bình ngay trên ("Từ 25 đến 39 tuổi … 1-3 năm/lần"). |
+
+Hệ quả:
+
+- Trong 39 khẳng định Nemotron chấm, số ảo giác thật xác nhận bằng tay là **0**; 2 khẳng định unsupported gồm 1 lỗi thiếu nguồn
+  hiển thị và 1 lỗi judge. Judge cho cả unsupported giả, nên cần κ với nhãn người trước khi dùng tỉ lệ.
+- Đã sửa thiếu nguồn: luật `breast_moh_high_risk_family` thêm `extra_sections: ["Phân nhóm nguy cơ ung thư vú (Bộ Y tế)"]`
+  (luật `0.5+0af84934`). Mục này dài 884 ký tự nên `source_for` đổi: giới hạn 800 ký tự áp cho từng mục thay cho cả đoạn,
+  và đoạn trích của luật lấy trọn các mục được trích. Chỉ đoạn trích của luật này thay đổi (1.451 ký tự); eval mock không
+  đổi (golden 75 ca 100%). Chưa đo lại với LLM thật.
+
 - CSV cho 2 người gán nhãn (Q9) đã xuất lại theo cách tách mới: `eval_results/real/faithfulness-gemma90s-run3-labels.csv`,
   **54 khẳng định** (xuất lại sau khi bỏ câu nhận xét), không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
 
