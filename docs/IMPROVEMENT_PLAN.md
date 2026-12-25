@@ -280,9 +280,9 @@ dùng để chỉnh hệ thống.
 
 | # | Việc | Hạng mục | Ghi chú |
 |---|---|---|---|
-| C-6 | `eval-real` ghi ca gặp lỗi `unknown` là đã xong, nên checkpoint không tự chạy lại | E2 | Phát hiện ở Lần 3 (10 ca lỗi liên tiếp phải chạy lại tay). Chỉ ghi ca khi có kết quả thật; ca lỗi provider chạy lại ở phiên sau |
-| C-7 | Ghi mã HTTP (không ghi nội dung) cho lỗi `APIStatusError` đang bị gộp vào nhãn `unknown` | R1 / E2 | 15 lỗi `unknown` ở Lần 3 không rõ nguyên nhân |
-| C-8 | `eval-faithfulness` chấm tiếp các câu judge lỗi/chưa chấm thay vì chấm lại cả file | E3 | Lần chấm lại thứ hai: 4/19 câu quá hạn, phải chạy lại toàn bộ (19 request) |
+| ~~C-6~~ ✅ 25/12 | `eval-real` ghi ca gặp lỗi `unknown` là đã xong, nên checkpoint không tự chạy lại | E2 | Ca lỗi tạm thời (`rate_limited`/`provider_down`/`unknown`) không ghi, chạy lại phiên sau; lỗi 2 lần thì lần 3 ghi kèm nhãn (`*.retries.json`); 3 ca lỗi liên tiếp → dừng phiên (`provider_error`). `timeout`/`deadline` vẫn ghi |
+| ~~C-7~~ ✅ 25/12 | Ghi mã HTTP (không ghi nội dung) cho lỗi `APIStatusError` đang bị gộp vào nhãn `unknown` | R1 / E2 | `llm_error_status` + `llm_error_class` trên event lỗi của mọi node (qua `usage_scope`), cả Copilot ask / hỏi đáp kế hoạch; hàng `eval-real` có `llm_error_statuses` |
+| ~~C-8~~ ✅ 25/12 | `eval-faithfulness` chấm tiếp các câu judge lỗi/chưa chấm thay vì chấm lại cả file | E3 | `--resume`: dùng lại nhãn khi danh sách khẳng định không đổi. Thử trên file Lần 3 (`--budget 0`): 0 request, dùng lại 14 câu, còn 5 câu cần chấm (≈ 5 request thay vì 19) |
 
 **Claude chạy với LLM thật (≤ 50 request/ngày; ước tính số request để xếp lịch):**
 
