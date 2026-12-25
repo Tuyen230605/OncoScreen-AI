@@ -96,6 +96,13 @@ def available_models(*, force_mock: bool = False) -> tuple[str, list[dict[str, s
 
 @lru_cache(maxsize=16)
 def _build_chat_model(provider: str, model: str) -> BaseChatModel:
+    from ai_core.langfuse_tracing import langchain_callbacks
+    from ai_core.tokens import USAGE_CALLBACK
+
+    # Callback Langfuse gắn một lần lúc tạo model: mọi lời gọi LLM thành `generation` lồng dưới node đang chạy
+    # (prompt, output, token, độ trễ). Rỗng khi chưa cấu hình Langfuse.
+    # UsageCallback luôn gắn: cộng token thật của từng lời gọi vào lượt đang chạy (ai_core/tokens.py).
+    callbacks = [USAGE_CALLBACK, *langchain_callbacks()]
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
@@ -105,6 +112,7 @@ def _build_chat_model(provider: str, model: str) -> BaseChatModel:
             max_tokens=4096,
             timeout=LLM_TIMEOUT_SECONDS,
             max_retries=LLM_MAX_RETRIES,
+            callbacks=callbacks,
         )
     if provider in {"openai", "openrouter", "google"}:
         from langchain_openai import ChatOpenAI  # pip install -e ".[openai]"
@@ -122,14 +130,44 @@ def _build_chat_model(provider: str, model: str) -> BaseChatModel:
             temperature=0,
             timeout=LLM_TIMEOUT_SECONDS,
             max_retries=LLM_MAX_RETRIES,
+            callbacks=callbacks,
             **options,
         )
     if provider == "ollama":
         from langchain_ollama import ChatOllama  # pip install -e ".[ollama]"
 
         # ChatOllama không có max_retries; timeout đặt trên httpx client bên dưới.
-        return ChatOllama(model=model, temperature=0, client_kwargs={"timeout": LLM_TIMEOUT_SECONDS})
+        return ChatOllama(
+            model=model, temperature=0, client_kwargs={"timeout": LLM_TIMEOUT_SECONDS}, callbacks=callbacks
+        )
     raise ValueError(f"Unknown LLM_PROVIDER={provider!r}")
+
+
+def current_model_id() -> str:
+    """`provider:model` dùng cho lời gọi hiện tại (tính cả ghi đè theo request)."""
+    provider, model = _MODEL_OVERRIDE.get() or (settings.llm_provider.lower(), settings.llm_model)
+    return f"{provider}:{model}"
+
+
+def health_check() -> dict[str, str | float | bool]:
+    """Gọi thử model hiện tại bằng một prompt rất ngắn, không chứa dữ liệu người dùng.
+
+    Sự cố thực tế (29/11/2026): model `:free` bị gỡ khỏi OpenRouter → mọi lượt rơi về câu mẫu mà không ai biết.
+    Chạy `python -m ai_core.cli health` trước khi demo/eval.
+    """
+    from time import monotonic
+
+    from langchain_core.messages import HumanMessage
+
+    start = monotonic()
+    result: dict[str, str | float | bool] = {"model": current_model_id()}
+    try:
+        reply = get_chat_model().invoke([HumanMessage(content="Trả lời đúng một từ: OK")])
+        result["ok"] = bool(str(getattr(reply, "content", "")).strip())
+    except Exception as exc:  # noqa: BLE001 — báo lỗi dạng dữ liệu
+        result.update(ok=False, error_type=type(exc).__name__, error=str(exc)[:200])
+    result["latency_ms"] = round((monotonic() - start) * 1000, 1)
+    return result
 
 
 def get_chat_model() -> BaseChatModel:

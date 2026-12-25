@@ -115,6 +115,9 @@ export function AgentRunsPanel() {
                       {r.insufficient_evidence && <Flag tone="warn">Thiếu căn cứ</Flag>}
                       {r.guard_blocked && <Flag tone="warn">Guard chặn</Flag>}
                       {r.generator === "template_fallback" && <Flag tone="warn">Fallback</Flag>}
+                      {r.diagnosis?.needs_attention && r.diagnosis.reason && (
+                        <Flag tone="warn">{r.diagnosis.reason}</Flag>
+                      )}
                     </span>
                     <ChevronDown
                       className={`hidden h-4 w-4 text-slate-500 transition-transform lg:block ${expanded ? "rotate-180" : ""}`}
@@ -130,6 +133,33 @@ export function AgentRunsPanel() {
                         >
                           Xem hồ sơ bệnh nhân liên quan
                         </Link>
+                      )}
+                      {r.diagnosis && (r.diagnosis.needs_attention || r.diagnosis.bottleneck) && (
+                        <div className="rounded-md border border-amber-200 bg-amber-50/60 p-2 text-xs text-slate-800">
+                          <p>
+                            <span className="font-semibold">Kết cục:</span> {r.diagnosis.outcome}
+                            {r.diagnosis.stage && (
+                              <>
+                                {" "}· <span className="font-semibold">bước</span> <code>{r.diagnosis.stage}</code>
+                              </>
+                            )}
+                            {r.diagnosis.bottleneck && (
+                              <>
+                                {" "}· chậm nhất: <code>{r.diagnosis.bottleneck}</code> (
+                                {Math.round(r.diagnosis.bottleneck_share * 100)}%)
+                              </>
+                            )}
+                          </p>
+                          {r.diagnosis.component && (
+                            <p>
+                              <span className="font-semibold">Cần sửa ở:</span> {r.diagnosis.component}
+                            </p>
+                          )}
+                          {r.diagnosis.hint && <p className="text-slate-600">{r.diagnosis.hint}</p>}
+                          {r.diagnosis.warnings.map((w) => (
+                            <p key={w} className="text-amber-800">⚠ {w}</p>
+                          ))}
+                        </div>
                       )}
                       <TraceEvents events={r.events} />
                     </div>

@@ -11,6 +11,7 @@ if not _test_db.startswith("sqlite") and not _test_db.rsplit("/", 1)[-1].split("
     raise RuntimeError("TEST_DATABASE_URL phải trỏ tới DB riêng có đuôi _test: mỗi test sẽ drop toàn bộ bảng")
 os.environ["DATABASE_URL"] = _test_db
 os.environ["USE_MOCK_AGENT"] = "true"
+os.environ["LANGFUSE_ENABLED"] = "false"  # test không gửi trace lên Langfuse thật
 # Ngoài SQLite, backend từ chối SECRET_KEY ngắn hơn 32 ký tự (app.config.check_secret_key)
 os.environ["SECRET_KEY"] = "test" if _test_db.startswith("sqlite") else "t" * 48
 
@@ -25,8 +26,10 @@ API = "/api/v1"
 
 @pytest.fixture(autouse=True)
 def _fresh_db():
+    from app.api.v1.auth import login_fail_limiter
     from app.services.navigator_service import create_limiter
 
+    login_fail_limiter.reset()
     create_limiter.reset()  # limiter nằm trong bộ nhớ tiến trình: mỗi test bắt đầu với bộ đếm sạch
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)

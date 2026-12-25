@@ -1,0 +1,51 @@
+{
+  "versions": {
+    "prompt_version": "85e609fdd14a",
+    "rules_version": "0.4+c20d6c4a46fe",
+    "kb_version": "8d432b6df96e"
+  },
+  "model": "openrouter:google/gemma-4-31b-it",
+  "retrieval": {
+    "bm25": {
+      "hit_at_3": 1.0,
+      "top1": 1.0,
+      "mrr": 0.947,
+      "recall_at_3": 0.864,
+      "ndcg_at_3": 0.855,
+      "term_coverage": 0.9537037037037037,
+      "forbidden": 0.0,
+      "latency_ms": 7.7
+    },
+    "dense": {
+      "hit_at_3": 0.7727272727272727,
+      "top1": 1.0,
+      "mrr": 0.758,
+      "recall_at_3": 0.686,
+      "ndcg_at_3": 0.662,
+      "term_coverage": 0.75,
+      "forbidden": 0.0,
+      "latency_ms": 70.9
+    },
+    "hybrid_rrf_k60_equal": {
+      "hit_at_3": 0.8636363636363636,
+      "top1": 1.0,
+      "mrr": 0.803,
+      "recall_at_3": 0.773,
+      "ndcg_at_3": 0.725,
+      "term_coverage": 0.9166666666666666,
+      "forbidden": 0.0,
+      "latency_ms": 29.6
+    },
+    "hybrid_weighted (production)": {
+      "hit_at_3": 1.0,
+      "top1": 1.0,
+      "mrr": 0.864,
+      "recall_at_3": 0.864,
+      "ndcg_at_3": 0.793,
+      "term_coverage": 0.9722222222222222,
+      "forbidden": 0.0,
+      "latency_ms": 29.0
+    }
+  },
+  "system": []
+}

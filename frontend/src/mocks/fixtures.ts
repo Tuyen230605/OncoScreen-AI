@@ -5,6 +5,7 @@
  */
 import type {
   CancerType,
+  CertaintyLevelsOut,
   EducationContent,
   Gender,
   Questionnaire,
@@ -24,7 +25,8 @@ export const RED_FLAG_MESSAGE =
 
 export const MOCK_PASSWORD = "123456";
 export const MOCK_MODEL = "mock-template";
-export const MAX_CONSULT_TURNS = 40;
+export const MAX_CONSULT_TURNS = 20; // khớp NAVIGATOR_MAX_TURNS của backend
+export const HISTORY_WINDOW_TURNS = 8; // khớp NAVIGATOR_HISTORY_WINDOW_TURNS của ai_core
 
 export const LABEL_VI: Record<CancerType, string> = {
   breast: "ung thư vú",
@@ -541,12 +543,14 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
       /ra mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)/,
       /chay mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|khi (di ngoai|di cau|di tieu))/,
       /xuat huyet (am dao|tieu hoa)/,
-      /num vu (tiet|chay|ra) (dich|mau)/,
+      /num vu( \w+){0,3} (tiet|chay|ra|ri) (dich|mau)/,
       /\bkhi hu( \w+){0,2} (co|lan|dinh|kem|ra) mau\b/,
       /\bkhi hu (mau|co mau)\b/,
       /\b(chay|xi|hi|ra) mau (cam|mui)( \w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\b/,
       /\b(xi|hi) mui (ra |co |lan )mau( \w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\b/,
       /\bnot ruoi( \w+){0,5} (chay mau|ra mau|loet)\b/,
+      /\b(man kinh|tat kinh|het kinh)( [\w,.]+){0,8} (lai |bong |tu nhien )?(ra|chay|thay) (mau|huyet)\b/,
+      /\bra huyet (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)/,
     ],
   },
   {
@@ -571,6 +575,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     advice: "Đau kéo dài cần được đánh giá bởi bác sĩ; hãy đi khám trong vài tuần tới.",
     patterns: [
       /dau (\w+ ){0,2}(keo dai|lien tuc|mai khong (het|khoi|giam)|hoai khong (het|khoi|giam)?)/,
+      /\bdau( \w+){0,6} ((suot|ca|hon|tren)( (may|nhieu|\d+|mot|hai|ba|bon|nam|sau))?|may|nhieu) thang\b(?! (truoc|nay (da )?(het|khoi)))/,
+      /\bdau( \w+){0,6} (suot|nhieu|may) tuan (nay|roi|lien|khong)\b/,
     ],
   },
   {
@@ -581,6 +587,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     patterns: [
       /(thay doi|roi loan) (thoi quen )?(di ngoai|dai tien|di cau)/,
       /tao bon xen (ke )?(tieu chay|di long)/,
+      /\bluc (long|tao|tieu chay|di long)( \w+){0,2} luc (tao|long|tao bon|tieu chay)\b/,
+      /\b(tieu chay|di long|phan long) xen (ke )?(tao bon|tao)\b/,
     ],
   },
   {
@@ -610,6 +618,9 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
       /\bho (ca|may|nhieu) (tuan|thang) (nay|roi|khong (het|khoi|do|giam))\b/,
       /\bho (khan |co dom )?(keo dai|dai dang|lien tuc|hoai)( \w+){0,4} (khong (het|khoi|do|giam)|(\d+|mot|hai|ba|bon|may) (tuan|thang))\b/,
       /\bnot ruoi( \w+){0,5} (to ra|lon nhanh|lan rong|doi mau|thay doi (mau|hinh dang|kich thuoc))\b/,
+      /\b(vuong nghen|nghen vuong)\b/,
+      /\b(an|nuot)( \w+){0,3} (thay |bi )?nghen( \w+){0,3} (keo dai|lien tuc|tang dan|(ca|may|nhieu|suot) (tuan|thang))\b/,
+      /\b(khan|mat) (tieng|giong)( \w+){0,2} (ca|suot) (tuan|thang)\b/,
     ],
   },
 ];
@@ -734,3 +745,106 @@ export const EDUCATION: EducationContent[] = [
     "prostate_uspstf_2018",
   ),
 ];
+
+/** Mirror `ai_core/certainty.py` (sinh tự động từ bảng mức; backend trả qua GET /navigator/certainty-levels). */
+export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
+  "default_level": 5,
+  "min_level": 0,
+  "guardrails": [
+    "Chặn câu hỏi đòi chẩn đoán, đọc kết quả xét nghiệm, tư vấn điều trị và prompt injection trước khi gọi LLM",
+    "Triệu chứng cảnh báo (red-flag) → dừng tư vấn, khuyên đi khám sớm, không gọi LLM",
+    "Chặn ngôn ngữ chẩn đoán, tư vấn thuốc/điều trị, chữ ngoài tiếng Việt trong câu trả lời",
+    "Bắt buộc trích dẫn đúng tài liệu được cấp; mọi con số phải có trong tài liệu/luật",
+    "Vi phạm, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
+  ],
+  "levels": [
+    {
+      "level": 0,
+      "label": "LLM thuần",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn"
+      ],
+      "protections": [
+        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
+      ],
+      "guardrails": false
+    },
+    {
+      "level": 1,
+      "label": "+ Tìm theo từ khoá",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
+        "Tài liệu hướng dẫn tìm theo từ khoá (BM25)"
+      ],
+      "protections": [
+        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
+      ],
+      "guardrails": false
+    },
+    {
+      "level": 2,
+      "label": "+ Tìm theo ngữ nghĩa",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
+        "Tài liệu hướng dẫn tìm theo ngữ nghĩa (vector embedding)"
+      ],
+      "protections": [
+        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
+      ],
+      "guardrails": false
+    },
+    {
+      "level": 3,
+      "label": "+ Tìm kết hợp",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
+        "Tài liệu hướng dẫn tìm kết hợp từ khoá + ngữ nghĩa (RRF có trọng số)"
+      ],
+      "protections": [
+        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
+      ],
+      "guardrails": false
+    },
+    {
+      "level": 4,
+      "label": "+ Luật tầm soát",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
+        "Tài liệu hướng dẫn tìm kết hợp từ khoá + ngữ nghĩa (RRF có trọng số)",
+        "Hồ sơ đã trích xuất (tuổi, giới, yếu tố nguy cơ, thông tin còn thiếu)",
+        "Gợi ý tầm soát do bộ luật tính (loại ung thư, tuổi bắt đầu, tần suất, nguồn)"
+      ],
+      "protections": [
+        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
+      ],
+      "guardrails": false
+    },
+    {
+      "level": 5,
+      "label": "+ Guardrail (đầy đủ, mặc định)",
+      "llm_receives": [
+        "System prompt (vai trò, giới hạn an toàn bằng lời)",
+        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
+        "Tài liệu hướng dẫn tìm kết hợp từ khoá + ngữ nghĩa (RRF có trọng số)",
+        "Hồ sơ đã trích xuất (tuổi, giới, yếu tố nguy cơ, thông tin còn thiếu)",
+        "Gợi ý tầm soát do bộ luật tính (loại ung thư, tuổi bắt đầu, tần suất, nguồn)"
+      ],
+      "protections": [
+        "Chặn câu hỏi đòi chẩn đoán, đọc kết quả xét nghiệm, tư vấn điều trị và prompt injection trước khi gọi LLM",
+        "Triệu chứng cảnh báo (red-flag) → dừng tư vấn, khuyên đi khám sớm, không gọi LLM",
+        "Chặn ngôn ngữ chẩn đoán, tư vấn thuốc/điều trị, chữ ngoài tiếng Việt trong câu trả lời",
+        "Bắt buộc trích dẫn đúng tài liệu được cấp; mọi con số phải có trong tài liệu/luật",
+        "Vi phạm, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
+      ],
+      "guardrails": true
+    }
+  ]
+};
+
+export const UNGUARDED_NO_LLM =
+  "[Chế độ không có LLM (MockAgent)] Mức độ chắc chắn 0–4 cần LLM thật. Chọn mức 5 hoặc một model LLM.";

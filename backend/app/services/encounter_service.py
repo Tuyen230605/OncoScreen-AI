@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
 from datetime import UTC, date, datetime
 from time import monotonic
 
@@ -20,11 +23,45 @@ from app.schemas.encounter import CopilotAskIn, EncounterOut, FinalizeEncounterI
 from app.services import agent_service, record_service, scheduler
 from app.services.appointment_service import services_by_code
 
+log = logging.getLogger(__name__)
+
+
+def approval_digest(final_plan: dict | None, conclusion: str | None) -> str:
+    """Dấu vân tay nội dung bác sĩ đã duyệt (kế hoạch + kết luận), JSON chuẩn hoá → sha256."""
+    canonical = json.dumps({"final_plan": final_plan, "conclusion": conclusion}, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def approval_intact(db: Session, e: Encounter) -> bool:
+    """Approval integrity: nội dung hiện tại có đúng là nội dung bác sĩ đã duyệt không.
+
+    Không có bản ghi dấu vân tay (lần khám kết thúc trước khi có cơ chế này) → coi là hợp lệ."""
+    if e.status != "finalized":
+        return True
+    entry = db.scalars(
+        select(AuditLog)
+        .where(AuditLog.entity_id == e.id, AuditLog.action == "encounter.finalize")
+        .order_by(AuditLog.created_at.desc())
+    ).first()
+    expected = (entry.after or {}).get("approval_sha256") if entry else None
+    return expected is None or expected == approval_digest(e.final_plan, e.conclusion)
+
+
+def _require_intact(db: Session, e: Encounter) -> None:
+    if not approval_intact(db, e):
+        log.error("approval_integrity_violation encounter_id=%s", e.id)
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Kế hoạch không khớp với bản bác sĩ đã duyệt; vui lòng liên hệ bệnh viện để được kiểm tra lại.",
+        )
+
 
 def to_out(db: Session, e: Encounter, viewer: User) -> EncounterOut:
     """★ Quy tắc lộ dữ liệu: bệnh nhân KHÔNG thấy brief/draft/clinical_notes; kết quả chỉ hiện khi finalized."""
     is_doctor = viewer.role == "doctor"
     finalized = e.status == "finalized"
+    if finalized and not is_doctor:
+        _require_intact(db, e)  # bệnh nhân không bao giờ nhận kế hoạch đã bị sửa sau khi duyệt
     patient = db.get(User, e.patient_id)
     doctor = db.get(User, e.doctor_id) if e.doctor_id else None
     reminders = db.scalars(select(Reminder).where(Reminder.encounter_id == e.id).order_by(Reminder.due_date)).all()
@@ -65,7 +102,7 @@ async def _generate_brief(db: Session, e: Encounter, a: Appointment) -> None:
     reason = a.reason or services_by_code().get(a.service_code, {}).get("name")
     record = record_service.build_ai_record(db, patient, reason)
     started = monotonic()
-    brief: ClinicalBrief = await agent_service.build_brief(record)
+    brief: ClinicalBrief = await agent_service.build_brief(record, session_id=f"encounter-{e.id}")
     agent_service.record_run(
         db,
         "copilot",
@@ -136,7 +173,7 @@ async def ask_copilot(db: Session, doctor: User, encounter_id: str, body: Copilo
     a = db.get(Appointment, e.appointment_id)
     record = record_service.build_ai_record(db, db.get(User, e.patient_id), a.reason if a else None)
     started = monotonic()
-    answer = await agent_service.ask_copilot(body.question, record, body.history)
+    answer = await agent_service.ask_copilot(body.question, record, body.history, session_id=f"encounter-{e.id}")
     agent_service.record_run(
         db,
         "copilot_qa",
@@ -208,7 +245,15 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
         ref_id=e.id,
         actor_id=doctor.id,
     )
-    db.add(AuditLog(actor_id=doctor.id, action="encounter.finalize", entity="encounter", entity_id=e.id))
+    db.add(
+        AuditLog(
+            actor_id=doctor.id,
+            action="encounter.finalize",
+            entity="encounter",
+            entity_id=e.id,
+            after={"approval_sha256": approval_digest(final_json, body.conclusion)},
+        )
+    )
     db.commit()
     db.refresh(e)
     return to_out(db, e, doctor)
@@ -220,9 +265,12 @@ async def ask_patient_question(db: Session, patient: User, encounter_id: str, qu
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy lần khám")
     if e.status != "finalized":
         raise HTTPException(status.HTTP_409_CONFLICT, "Chỉ có thể hỏi về kế hoạch đã được bác sĩ duyệt")
+    _require_intact(db, e)
     plan = ScreeningPlan.model_validate(e.final_plan) if e.final_plan else None
     started = monotonic()
-    answer = await agent_service.answer_question(question, plan)
+    answer = await agent_service.answer_question(
+        question, plan, session_id=f"encounter-{e.id}", user_id=patient.id
+    )
     agent_service.record_run(
         db,
         "patient_qa",

@@ -17,6 +17,8 @@ class NavigatorMessageIn(BaseModel):
     message: str | None = Field(default=None, max_length=2000)
     answers: list[Answer] = Field(default_factory=list, max_length=40)
     model_id: str | None = Field(default=None, max_length=120)
+    # Mức độ chắc chắn 0–5 (ai_core/certainty.py); None = mặc định 5.
+    certainty_level: int | None = Field(default=None, ge=0, le=5)
 
     @field_validator("answers")
     @classmethod
@@ -45,6 +47,7 @@ class ConsultMessage(BaseModel):
     at: datetime
     model: str | None = None
     latency_ms: float | None = None
+    certainty_level: int | None = None
 
 
 class ModelOptionOut(BaseModel):
@@ -59,12 +62,31 @@ class AvailableModelsOut(BaseModel):
     models: list[ModelOptionOut]
 
 
+class CertaintyLevelOut(BaseModel):
+    level: int
+    label: str
+    llm_receives: list[str]
+    protections: list[str]
+    guardrails: bool
+
+
+class CertaintyLevelsOut(BaseModel):
+    default_level: int
+    min_level: int  # mức thấp nhất được phép trên hệ thống này (NAVIGATOR_MIN_CERTAINTY_LEVEL)
+    guardrails: list[str]  # lớp bảo vệ của mức 5
+    levels: list[CertaintyLevelOut]
+
+
 class ConsultationOut(BaseModel):
     id: str
     linked: bool
     intake: IntakeProfile
     messages: list[ConsultMessage] = Field(default_factory=list)
     last_reply: NavigatorReply | None = None
+    turn_count: int = 0  # số lượt (cặp hỏi–đáp) đã dùng
+    max_turns: int = 20  # đủ số lượt → turn_limit_reached, POST message trả 409
+    history_window_turns: int = 8  # số lượt gần nhất gửi nguyên văn cho LLM; lượt cũ hơn được tóm tắt
+    turn_limit_reached: bool = False
     created_at: datetime
     updated_at: datetime
 

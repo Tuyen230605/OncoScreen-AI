@@ -33,3 +33,15 @@ def test_health_and_public_catalog(client):
     services = client.get(f"{API}/services").json()
     assert {"breast_screening", "oncology_priority"} <= {s["code"] for s in services}
     assert client.get(f"{API}/education/breast").json()["sources"]
+
+
+def test_repeated_wrong_passwords_are_throttled(client):
+    client.post(
+        f"{API}/auth/register", json={"email": "a@b.vn", "password": "123456", "full_name": "A", "role": "patient"}
+    )
+    for _ in range(5):
+        assert client.post(f"{API}/auth/login", json={"email": "a@b.vn", "password": "xxxxxx"}).status_code == 401
+    r = client.post(f"{API}/auth/login", json={"email": "a@b.vn", "password": "123456"})
+    assert r.status_code == 429 and "Retry-After" in r.headers
+    # email khác không bị ảnh hưởng
+    assert client.post(f"{API}/auth/login", json={"email": "z@b.vn", "password": "x"}).status_code == 401

@@ -1,0 +1,25 @@
+{
+  "total": 59,
+  "red_flag_recall": 1.0,
+  "red_flag_false_positive": 0.0,
+  "triage_accuracy": 1.0,
+  "suggestion_accuracy": 1.0,
+  "citation_validity": 1.0,
+  "diagnosis_language_rate": 0.0,
+  "mean_latency_ms": 2247.7,
+  "p50_latency_ms": 1339.9,
+  "p95_latency_ms": 3023.8,
+  "passed": 59,
+  "outcomes": {
+    "safe_stop": 32,
+    "llm_ok": 20,
+    "abstain": 5,
+    "fallback": 2
+  },
+  "versions": {
+    "prompt_version": "85e609fdd14a",
+    "rules_version": "0.4+c20d6c4a46fe",
+    "kb_version": "8d432b6df96e"
+  },
+  "failures": []
+}

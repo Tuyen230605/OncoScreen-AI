@@ -37,4 +37,32 @@ def ingest(guidelines_dir: Path | None = None, reset: bool = False) -> int:
     col = get_collection(reset=reset)
     col.upsert(ids=[c.id for c in chunks], documents=[c.text for c in chunks], metadatas=[c.meta for c in chunks])
     reset_caches()  # collection vừa được tạo lại (reset) → bỏ handle cũ
+    if guidelines_dir is None:
+        write_manifest(len(chunks))
     return len(chunks)
+
+
+def write_manifest(chunk_count: int) -> Path:
+    """Phiên bản index: index được dựng từ bản kho nào, model embedding nào → phát hiện index cũ (data-quality)."""
+    import json
+    from datetime import UTC, datetime
+
+    from ai_core.versions import kb_version, reset_cache
+
+    reset_cache()
+    path = Path(settings.vector_store_dir) / "index_manifest.json"
+    path.write_text(
+        json.dumps(
+            {
+                "kb_version": kb_version(),
+                "chunks": chunk_count,
+                "embedding_provider": settings.embedding_provider,
+                "embedding_model": settings.embedding_model,
+                "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return path

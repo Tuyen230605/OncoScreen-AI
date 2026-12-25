@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, status
 from app.api.deps import DB, ConsultToken, OptionalUser, Patient
 from app.schemas.navigator import (
     AvailableModelsOut,
+    CertaintyLevelsOut,
     ConsultationCreated,
     ConsultationOut,
     ModelOptionOut,
@@ -21,6 +22,12 @@ catalog_router = APIRouter()
 @router.get("/questionnaire", response_model=Questionnaire)
 def questionnaire():
     return agent_service.navigator_questionnaire()
+
+
+@router.get("/certainty-levels", response_model=CertaintyLevelsOut)
+def certainty_levels():
+    """Bảng chú thích mức độ chắc chắn 0–5: LLM nhận được gì, lớp bảo vệ nào đang bật."""
+    return agent_service.certainty_levels()
 
 
 @router.get("/models", response_model=AvailableModelsOut)

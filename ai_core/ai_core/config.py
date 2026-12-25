@@ -26,8 +26,20 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = None
     vector_store_dir: Path = DATA_DIR / "vector_store"
     rag_top_k: int = 6
+    # Context window của Navigator: giữ nguyên văn N lượt (cặp hỏi–đáp) gần nhất; lượt cũ hơn → bản tóm tắt
+    # (ai_core/conversation.py). Backend chặn phiên ở NAVIGATOR_MAX_TURNS (backend/app/config.py).
+    navigator_history_window_turns: int = 8
 
     use_mock_agent: bool = True
+
+    # Langfuse (tuỳ chọn): có đủ 2 key → xuất trace; xem ai_core/langfuse_tracing.py và docs/09_TRACING_LANGFUSE.md
+    langfuse_enabled: bool = True
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_environment: str = "development"
+    # Gửi nguyên văn prompt/câu trả lời lên Langfuse. CHỈ bật với dữ liệu giả lập hoặc Langfuse tự host (S5).
+    langfuse_capture_content: bool = False
 
     @field_validator("vector_store_dir")
     @classmethod

@@ -134,6 +134,7 @@ def from_answers(intake: IntakeProfile, answers: list[Answer]) -> IntakeProfile:
 _AGE_TIME_MARKER = re.compile(r"\b(tu|den|toi tu|khi|luc|truoc|sau|duoi|qua|moc|o do|cho)\s*$")
 # Từ chỉ tuổi xấp xỉ: chỉ tính khi chính người nói là chủ ngữ ("tôi ngoài 50 tuổi"), không tính "phụ nữ trên 21 tuổi".
 _AGE_APPROX = re.compile(r"\b(tren|ngoai|hon|tam|khoang|gan)\s*$")
+_LIKE_ME = re.compile(r"\s+(nhu|giong)\s+(toi|em|minh|tui)\b")
 _GENERIC_SUBJECT = re.compile(r"\b(phu nu|nam gioi|nu gioi|dan ong|moi nguoi|nguoi|ai|benh nhan|tre em|chi em)\b")
 
 
@@ -150,7 +151,8 @@ def _age(folded: str, today: date) -> tuple[int | None, bool]:
         if subject_is_relative(folded, m.start()):  # "mẹ tôi 70 tuổi", "bố mất năm 60 tuổi"
             continue
         before = clause_before(folded, m.start())
-        explicit = _speaker_is_subject(folded, m.start())
+        # "Phụ nữ 35 tuổi như tôi…": người nói tự đặt mình vào nhóm → tuổi tường minh
+        explicit = _speaker_is_subject(folded, m.start()) or bool(_LIKE_ME.match(folded, m.end()))
         if _AGE_TIME_MARKER.search(before):  # "bắt đầu từ 45 tuổi", "hút thuốc từ lúc 20 tuổi"
             continue
         if not explicit and (_AGE_APPROX.search(before) or _GENERIC_SUBJECT.search(before)):
@@ -169,6 +171,8 @@ _KIN_BEFORE_PRONOUN = re.compile(
 _GENDER_ACCENTED = [
     # (pattern, gender, explicit)
     (r"\b(tôi|em|mình|tui)\s+(là\s+)?(nữ|phụ nữ|con gái)\b", Gender.female, True),
+    (r"\b(phụ nữ|nữ giới|con gái|nữ)(\s+\d{1,3}\s*tuổi)?\s+(như|giống)\s+(tôi|em|mình|tui)\b", Gender.female, True),
+    (r"\b(đàn ông|nam giới|con trai|nam)(\s+\d{1,3}\s*tuổi)?\s+(như|giống)\s+(tôi|em|mình|tui)\b", Gender.male, True),
     (r"\b(tôi|em|mình|tui)\s+(là\s+)?(nam|đàn ông|con trai|nam giới)\b", Gender.male, True),
     (r"giới tính\s*:?\s*nữ\b", Gender.female, True),
     (r"giới tính\s*:?\s*nam\b", Gender.male, True),
@@ -177,6 +181,8 @@ _GENDER_ACCENTED = [
 ]
 _GENDER_UNACCENTED = [
     (r"\b(toi|em|minh|tui)\s+(la\s+)?(nu|phu nu|con gai)\b", Gender.female, True),
+    (r"\b(phu nu|nu gioi|con gai|nu)(\s+\d{1,3}\s*tuoi)?\s+(nhu|giong)\s+(toi|em|minh|tui)\b", Gender.female, True),
+    (r"\b(dan ong|nam gioi|con trai)(\s+\d{1,3}\s*tuoi)?\s+(nhu|giong)\s+(toi|em|minh|tui)\b", Gender.male, True),
     (r"\b(toi|em|minh|tui)\s+(la\s+)?(nam|dan ong|con trai|nam gioi)\b(?!\s+nay)", Gender.male, True),
     (r"gioi tinh\s*:?\s*nu\b", Gender.female, True),
     (r"gioi tinh\s*:?\s*nam\b", Gender.male, True),

@@ -12,6 +12,8 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
 
 ## 1. Kiến trúc agent: LangGraph có nhánh an toàn tường minh
 
+Tên gọi chính xác: **Controlled Agentic Workflow** (agent có ràng buộc). Hai agent riêng vai trò (Navigator cho người dân, Clinical Copilot cho bác sĩ) dùng chung lõi; mỗi agent là graph có trạng thái, gọi tool nghiệp vụ, rẽ nhánh theo luật và kết quả guard — nhưng **không** tự lập kế hoạch mở, không tự trao đổi nhiệm vụ với nhau, không có tool ghi. Trong y tế đây là lựa chọn có chủ đích: quyền tự trị thấp, mọi hành động có hậu quả đi qua người.
+
 | Agent | Graph | File |
 |---|---|---|
 | Navigator | `input_guard → update_intake ─(red-flag)→ triage` / `→ eligibility → [retrieve] → respond → triage` | `ai_core/agents/navigator.py` |
@@ -95,9 +97,12 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
 | Trace ID | Mỗi lượt chạy một `trace_id` (`nav-…`, `brief-…`, `copilot-…`, `qa-…`) | `observability.new_trace_id` |
 | Span / node event | `node, status, duration_ms` + thuộc tính: `source_count, mode, dense, generator, guard, next_action, red_flag, out_of_scope, injection_suspected, facts_dropped…` | `observability.traced` |
 | Structured log | Mỗi event một dòng JSON trên logger `ai_core.trace` | `observability.emit` |
-| Exporter | `add_sink(fn)` để đẩy sang Langfuse / OpenTelemetry / LangSmith | `observability.add_sink` |
+| Langfuse | Mỗi lượt = 1 trace, mỗi node = 1 observation có kiểu (guardrail/tool/retriever/chain), lời gọi LLM = generation (prompt, output, token, độ trễ); tag `outcome:*`/`reason:*`, score `llm_accepted`; mặc định che nội dung (S5). Chi tiết: `09_TRACING_LANGFUSE.md` | `langfuse_tracing.py` |
+| Chẩn đoán | Từ trace events kết luận kết cục (`llm_ok/rules_ok/safe_stop/abstain/fallback/error`), bước gây lỗi, **phần cần sửa**, nút thắt thời gian; `cli trace-report` gộp cho cả bộ ca | `diagnostics.py`, `trace_report.py` |
+| Phiên bản | `prompt_version`, `rules_version`, `kb_version` (hash nội dung) ở event đầu mỗi trace | `versions.py` |
+| Exporter khác | `add_sink(fn)` cho OpenTelemetry / LangSmith | `observability.add_sink` |
 | Lưu trữ | Bảng `agent_runs`: agent, trace_id, latency, generator, red_flag, next_action, insufficient_evidence, guard_blocked, events | `backend/app/models/agent_run.py` |
-| Dashboard | `GET /doctor/metrics`: số phiên, tỉ lệ red-flag, tỉ lệ gợi ý đặt lịch, chuyển đổi tư vấn→tài khoản, lịch theo trạng thái, kế hoạch bác sĩ sửa, **fallback rate, insufficient-evidence rate, latency p50/p95**; `GET /doctor/agent-runs` xem từng trace | `metrics_service.py` |
+| Dashboard | `GET /doctor/metrics`: số phiên, tỉ lệ red-flag, tỉ lệ gợi ý đặt lịch, chuyển đổi tư vấn→tài khoản, lịch theo trạng thái, kế hoạch bác sĩ sửa, **fallback rate, insufficient-evidence rate, latency p50/p95, phân bố kết cục, vấn đề xếp theo tần suất kèm phần cần sửa**; `GET /doctor/agent-runs` xem từng trace kèm `diagnosis` | `metrics_service.py` |
 | Riêng tư | Trace **không chứa** nội dung hội thoại, hồ sơ, API key; API công khai trả `trace_events=[]` | — |
 | Kiểm toán | `audit_logs` (ai làm gì), tách biệt `record_events` (hồ sơ y tế) và `agent_runs` (quan sát AI) | — |
 
@@ -122,6 +127,7 @@ Tin nhắn ──►  out-of-scope · injection · RED-FLAG ──►  luật t�
     Bản sửa vô tình bỏ được một chặn nhầm cũ: "nội soi cần uống thuốc gì trước" trước đây bị từ chối.
     **Hạn chế:** pattern được chỉnh khi đã thấy bộ red-team, nên 100% là đo trên tập đã dùng để sửa; cần bộ ca mới chưa thấy.
   - CI (`tests/test_eval.py`) giữ các mức trên làm **sàn chống thoái lui**.
+- **Held-out v1, ablation, benchmark model, fault injection** (18/12/2026): xem `docs/reports/evaluation_report.md`. Tóm tắt: held-out 59 ca soạn trước, đóng băng sha256 — baseline red-flag recall **68%** (cả mock lẫn LLM thật; lỗi nằm ở lớp luật) → sửa theo mẫu, kiểm bằng ca dev viết lại → 100% (v1 đã lộ, cần v2). Ablation truy xuất: BM25 MRR 0,947 / dense 0,758 / RRF gốc 0,803 / RRF trọng số 0,864, độ phủ 95/75/92/**97%**. Ablation hệ thống & model-bench đã cài, chưa có số do nhà cung cấp hết credit. 36 test tiêm lỗi LLM/vector store đều về trạng thái an toàn.
 - **Chạy với LLM thật** (29/11/2026, agent thật + truy xuất lai, `nvidia/nemotron-3.5-super-vl:free` qua OpenRouter, tập con 20 ca golden set đi qua bước LLM): quyết định do luật 100% đúng, trích dẫn 100%, ngôn ngữ chẩn đoán 0%; LLM được dùng 65% → **80%** sau khi sửa 2 lỗi chặn nhầm của guard (số đếm "3 loại ung thư" bị coi là bịa số; câu hỏi lại tuổi/giới bị loại vì không trích nguồn), LLM tự abstain 15%, guard loại đúng 5%; độ trễ ~17–19 s/lượt. Model cũ trong `.env` (`dots-studio/dots-3-note-preview:free`) đã bị gỡ → mọi lượt rơi về câu mẫu mà không báo lỗi: kiểm cấu hình trước khi demo.
 - Unit test: 244 test AI Core (luật, RAG + lọc metadata, guardrail vào/ra, fallback khi LLM bịa nguồn/bịa số/chẩn đoán/khuyên điều trị/lỗi/treo, CLI) + 50 test backend (hành trình đầy đủ, phân quyền, HITL, máy trạng thái lịch hẹn/lần khám, audit, nâng ưu tiên khi red-flag xuất hiện sau đặt lịch, rate limit, scheduler, metrics).
 - E2E: `cd frontend && npm run e2e` — 4 kịch bản demo qua trình duyệt headless (MockAgent), kiểm cả quy tắc hiển thị S1/S3/S4/S6.

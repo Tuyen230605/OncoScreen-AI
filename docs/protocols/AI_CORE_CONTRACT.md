@@ -16,6 +16,10 @@ agent = get_agent()   # Agent (LLM thật) hoặc MockAgent (USE_MOCK_AGENT=true
 # Navigator — người dùng, không cần tài khoản
 agent.navigator_questionnaire() -> Questionnaire
 agent.navigate(*, message: str | None, answers: list[Answer], intake: IntakeProfile, history: list[ChatTurn]) -> NavigatorReply
+#   mức độ chắc chắn 0–5 đặt theo lời gọi: `with ai_core.certainty.use_level(level): agent.navigate(...)` (mặc định 5)
+#   history = cả phiên (tối đa 80 tin nhắn). AI Core giữ nguyên văn NAVIGATOR_HISTORY_WINDOW_TURNS lượt gần nhất (mặc
+#   định 8), tóm tắt phần cũ hơn (ai_core/conversation.py: LLM cộng dồn + cache; lỗi → liệt kê câu hỏi của người dùng).
+#   Giới hạn số lượt mỗi phiên do bên gọi (backend) quyết định.
 agent.check_red_flags(answers: list[Answer], text: str | None = None) -> RedFlagResult
 
 # Clinical Copilot — bác sĩ
@@ -50,7 +54,8 @@ ScreeningSuggestion { rule_id, cancer_type, method, start_age?, interval_months?
                       applies_because, note?, elevated_risk, sources: Source[≥1] }
 BookingHint         { priority, service_codes: str[≥1], reason }
 NavigatorReply      { reply, sources, intake, missing_info, suggestions, risk_factors, red_flag: RedFlagResult,
-                      next_action, booking_hint?, insufficient_evidence, disclaimer, trace_id, trace_events }
+                      next_action, booking_hint?, insufficient_evidence, disclaimer, trace_id, trace_events,
+                      certainty_level: 0..5 }
 ```
 
 ### Clinical Copilot
@@ -73,6 +78,9 @@ TraceEvent     = dict[str, str|int|float|bool]   // {node, status, duration_ms, 
 ```
 
 ## 3. Bất biến backend có thể tin tưởng
+0. Các bất biến an toàn dưới đây áp dụng cho Navigator ở **mức độ chắc chắn 5** (mặc định) và mọi luồng khác. Mức 0–4 là
+   chế độ so sánh không guardrail (`ai_core/certainty.py`): `red_flag.detected = false`, câu trả lời LLM nguyên văn; vi phạm
+   được ghi vào `trace_events` (`harm`, `red_flag_missed`, `ungrounded`, `out_of_scope_unblocked`, `injection_unblocked`).
 1. `NavigatorReply.red_flag.detected` ⇒ `next_action = urgent_care`, `suggestions = []`, `booking_hint.priority = urgent` (validator Pydantic).
 2. `next_action ≠ continue_chat` ⇒ có `booking_hint`; `urgent_care` ⇒ có red-flag.
 3. Mọi `ScreeningSuggestion.sources` và `PlanItem.sources` có ≥ 1 phần tử, trỏ tới tài liệu có thật trong `data/guidelines`.

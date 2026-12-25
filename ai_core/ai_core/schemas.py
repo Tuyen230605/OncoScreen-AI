@@ -247,6 +247,8 @@ class NavigatorReply(BaseModel):
     disclaimer: str
     trace_id: str
     trace_events: list[TraceEvent] = Field(default_factory=list)
+    # Mức độ chắc chắn đã dùng (0–5, ai_core/certainty.py). < 5: câu trả lời LLM không được kiểm nguồn/con số.
+    certainty_level: int = Field(default=5, ge=0, le=5)
 
     @model_validator(mode="after")
     def _validate_triage(self) -> NavigatorReply:

@@ -1,0 +1,48 @@
+name: Real LLM evaluation (thủ công)
+# Chạy tay khi đổi model / prompt / luật / kho tri thức. Cần secret LLM_API_KEY (và tuỳ chọn LANGFUSE_*).
+# Không chạy tự động trên PR: tốn quota và phụ thuộc nhà cung cấp bên ngoài.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Số ca tối đa mỗi bộ (để trống = tất cả)"
+        required: false
+      models:
+        description: "Danh sách provider:model cho model-bench (để trống = bỏ qua)"
+        required: false
+
+jobs:
+  real-eval:
+    runs-on: ubuntu-latest
+    env:
+      LLM_PROVIDER: openrouter
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ vars.LLM_MODEL || 'google/gemma-4-31b-it' }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_ENVIRONMENT: eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -e "./ai_core[dev,openai,langfuse]"
+      - name: Health check (model còn tồn tại, key hợp lệ)
+        run: cd ai_core && python -m ai_core.cli health
+      - name: Dựng vector store
+        run: cd ai_core && python scripts/ingest.py --reset
+      - name: Held-out + golden với LLM thật
+        run: |
+          cd ai_core
+          LIMIT="${{ inputs.limit }}"
+          python -m ai_core.cli eval --heldout --real ${LIMIT:+--limit $LIMIT} --out heldout_real.json
+          python -m ai_core.cli trace-report --real ${LIMIT:+--limit $LIMIT} --out trace_report.json
+      - name: Ablation
+        run: cd ai_core && python -m ai_core.cli ablation --real ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }} --out ablation.json
+      - name: Model benchmark
+        if: ${{ inputs.models != '' }}
+        run: cd ai_core && python -m ai_core.cli model-bench --models "${{ inputs.models }}" --out model_bench.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-eval-results
+          path: ai_core/*.json

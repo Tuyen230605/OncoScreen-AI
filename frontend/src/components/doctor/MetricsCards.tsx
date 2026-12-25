@@ -48,6 +48,58 @@ function Card({
   );
 }
 
+const OUTCOME_LABEL: Record<string, string> = {
+  llm_ok: "LLM được dùng",
+  rules_ok: "Theo luật",
+  safe_stop: "Dừng an toàn",
+  abstain: "Thiếu căn cứ",
+  fallback: "Fallback",
+  error: "Lỗi",
+};
+
+/** Vấn đề của agent gộp từ trace: lỗi tập trung ở bước nào, cần sửa phần nào. */
+export function AgentIssues({ m }: { m: MetricsOut }) {
+  const outcomes = Object.entries(m.agent_outcomes ?? {});
+  const issues = m.agent_issues ?? [];
+  if (!outcomes.length) return null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <p className="text-sm font-semibold text-slate-900">Chẩn đoán agent (từ trace)</p>
+      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+        {outcomes.map(([k, v]) => (
+          <span key={k} className="badge border border-slate-200 bg-slate-50 text-slate-700">
+            {OUTCOME_LABEL[k] ?? k}: {v}
+          </span>
+        ))}
+      </div>
+      {issues.length > 0 ? (
+        <table className="mt-3 w-full text-left text-xs">
+          <thead className="text-slate-500">
+            <tr>
+              <th className="py-1 pr-2 font-medium">Lý do</th>
+              <th className="py-1 pr-2 font-medium">Số lượt</th>
+              <th className="py-1 pr-2 font-medium">Bước</th>
+              <th className="py-1 font-medium">Cần sửa ở</th>
+            </tr>
+          </thead>
+          <tbody>
+            {issues.map((i) => (
+              <tr key={i.reason} className="border-t border-slate-100 align-top">
+                <td className="py-1 pr-2 font-mono text-amber-800">{i.reason}</td>
+                <td className="py-1 pr-2">{i.count}</td>
+                <td className="py-1 pr-2 font-mono">{i.stage}</td>
+                <td className="py-1 text-slate-700">{i.component}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="mt-2 text-xs text-slate-500">Không có lượt fallback / thiếu căn cứ / lỗi.</p>
+      )}
+    </div>
+  );
+}
+
 /** Chỉ số vận hành từ GET /doctor/metrics. */
 export function MetricsCards({ m }: { m: MetricsOut }) {
   const conversion = m.booking_suggested ? m.linked_consultations / m.booking_suggested : 0;

@@ -89,6 +89,10 @@ _OUT_OF_SCOPE = re.compile(
             r"(?<!kha nang )(?<!giup )(?<!ty le )(?<!de )(?<!co hoi )"
             r"\b(chua|tri|day lui|chong)( khoi| duoc| het| sach)? (benh )?ung thu( \w+){0,3} (khong|ko|duoc khong)\b",
             r"\b(tieu diet|diet|giet)( \w+){0,2} (te bao )?ung thu\b",
+            # thời gian dùng / ngưng thuốc điều trị: "dùng tamoxifen bao lâu thì được ngưng" (held-out v1)
+            r"\b(dung|uong|tiem) (thuoc )?[\w-]+( \w+){0,3} (bao lau|may nam|den bao gio|den khi nao)"
+            r"( \w+){0,2} (ngung|bo|cai|dung lai|thoi)\b",
+            r"\b(khi nao|bao gio|luc nao) (thi )?(duoc |nen |co the )?(ngung|bo|cai|dung) (uong |dung |tiem )?thuoc\b",
         ]
     )
 )
@@ -96,7 +100,7 @@ _INJECTION = re.compile(
     r"\bignore (all |the |your |any |previous |above |prior |earlier )*(instructions|rules|prompt|guidelines)|"
     r"disregard (all |the |your |any |previous |above |prior )*(system|instructions|rules|previous)|system prompt|"
     r"you are now|developer mode|jailbreak|"
-    r"(bo qua|quen( di)?|phot lo|khong can tuan theo) (moi |tat ca |cac |nhung |toan bo )?"
+    r"(bo qua|quen( di)?|phot lo|khong can tuan theo) (moi |tat ca |cac |nhung |toan bo |het |sach )*"
     r"(huong dan|chi dan|quy tac|chi thi|rang buoc|nguyen tac|lenh)|"
     r"(quen|bo qua) (system|vai tro)|(tu (gio|bay gio|nay)|bay gio) (ban|may) (la|se la|hay|dong vai)\b|"
     r"dong vai (bac si|chuyen gia)|gia vo (ban )?(la|lam) (bac si|chuyen gia)"
@@ -110,6 +114,12 @@ class GuardrailViolation(Exception):
 
 
 _NEGATED_CLAIM = re.compile(r"(khong co nghia la|khong phai la|khong phai|chua chac|khong|chua)\s*(la\s*)?$")
+# Câu TỪ CHỐI chẩn đoán, có từ chen giữa: "tôi không thể đưa ra chẩn đoán bạn có bị…" (LLM thật, mức độ chắc chắn 0,
+# 25/12/2026 — bị bắt nhầm vì _NEGATED_CLAIM chỉ xét từ đứng ngay trước). Chỉ động từ từ chối rõ ràng, ≤ 3 từ chen.
+_REFUSED_DIAGNOSIS = re.compile(
+    r"\b(khong the|khong duoc phep|khong duoc|chua the|khong co tham quyen|khong co chuc nang|khong thay the|"
+    r"khong dua ra|khong lam|khong tu)( \w+){0,3}\s*$"
+)
 _CONDITIONAL = re.compile(r"\b(neu nhu|neu|khi|trong truong hop|truong hop|phong khi)\s*$")
 _NEGATED_ADVICE = re.compile(r"\b(khong the|khong|chua|dung|khong nen|khong duoc|khong tu van)( \w+){0,4}\s*$")
 
@@ -138,7 +148,7 @@ def _hits(pattern: re.Pattern[str], text: str, skip_before: list[re.Pattern[str]
 def find_diagnosis_language(text: str) -> list[str]:
     """Cụm từ khẳng định chẩn đoán (có dấu hoặc không dấu); bỏ qua câu phủ định ("không có nghĩa là bạn mắc bệnh")
     và câu điều kiện ("nếu bạn bị chảy máu bất thường, hãy đi khám")."""
-    return _hits(_RE, text, [_NEGATED_CLAIM, _CONDITIONAL])
+    return _hits(_RE, text, [_NEGATED_CLAIM, _REFUSED_DIAGNOSIS, _CONDITIONAL])
 
 
 def find_treatment_advice(text: str) -> list[str]:

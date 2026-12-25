@@ -194,6 +194,7 @@ export interface NavigatorReply {
   disclaimer: string;
   trace_id: string;
   trace_events: TraceEvent[]; // luôn [] ở API công khai
+  certainty_level: number; // 0–5; < 5 = không guardrail (chế độ so sánh)
 }
 export interface ConsultMessage {
   role: "user" | "assistant";
@@ -201,6 +202,7 @@ export interface ConsultMessage {
   at: string;
   model?: string | null;
   latency_ms?: number | null;
+  certainty_level?: number | null;
 }
 export interface ModelOption {
   id: string;
@@ -218,6 +220,10 @@ export interface ConsultationOut {
   intake: IntakeProfile;
   messages: ConsultMessage[];
   last_reply: NavigatorReply | null;
+  turn_count: number; // số lượt (cặp hỏi–đáp) đã dùng
+  max_turns: number; // đủ số lượt → turn_limit_reached, POST message trả 409
+  history_window_turns: number; // số lượt gần nhất gửi nguyên văn cho LLM; lượt cũ hơn được tóm tắt
+  turn_limit_reached: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -229,6 +235,20 @@ export interface NavigatorMessageIn {
   message?: string; // ≤ 2000 ký tự
   answers?: Answer[]; // bảng hỏi nhanh
   model_id?: string; // chọn model thử nghiệm trong danh sách cho phép
+  certainty_level?: number; // 0–5, mặc định 5 (GET /navigator/certainty-levels)
+}
+export interface CertaintyLevelOut {
+  level: number;
+  label: string;
+  llm_receives: string[]; // mô hình nhận được gì
+  protections: string[]; // lớp bảo vệ đang bật
+  guardrails: boolean;
+}
+export interface CertaintyLevelsOut {
+  default_level: number;
+  min_level: number; // NAVIGATOR_MIN_CERTAINTY_LEVEL
+  guardrails: string[];
+  levels: CertaintyLevelOut[];
 }
 export interface ServiceOut {
   code: string;
@@ -362,6 +382,25 @@ export interface AgentRunOut {
   guard_blocked: boolean;
   events: TraceEvent[];
   created_at: string;
+  diagnosis?: RunDiagnosis | null; // chẩn đoán từ trace (ai_core.diagnostics)
+}
+export type RunOutcome = "llm_ok" | "rules_ok" | "safe_stop" | "abstain" | "fallback" | "error";
+export interface RunDiagnosis {
+  outcome: RunOutcome;
+  stage: string | null; // bước gây ra kết cục
+  reason: string | null; // mã lý do, vd. uncited, ungrounded_number, llm_rate_limit
+  component: string | null; // phần cần sửa
+  hint: string | null;
+  bottleneck: string | null; // node chậm nhất
+  bottleneck_share: number;
+  warnings: string[];
+  needs_attention: boolean;
+}
+export interface AgentIssue {
+  reason: string;
+  count: number;
+  stage: string;
+  component: string;
 }
 export interface MetricsOut {
   consultations: number;
@@ -376,6 +415,8 @@ export interface MetricsOut {
   agent_insufficient_rate: number;
   agent_latency_ms_p50: number;
   agent_latency_ms_p95: number;
+  agent_outcomes?: Partial<Record<RunOutcome, number>>;
+  agent_issues?: AgentIssue[]; // xếp theo tần suất
 }
 
 // ---------- chung

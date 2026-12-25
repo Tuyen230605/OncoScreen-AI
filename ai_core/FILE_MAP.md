@@ -44,7 +44,17 @@ flowchart TD
 | `ai_core/rag/lexical.py`, `rag/retriever.py` | BM25 (bỏ dấu + bigram), vector Chroma, RRF, lọc metadata, hạ cấp khi thiếu index |
 | `ai_core/rag/ingest.py`, `rag/embeddings.py` | Nạp Chroma; embedding local đa ngôn ngữ hoặc OpenAI |
 | `ai_core/guardrails/safety.py` | Ngoài phạm vi, injection, ngôn ngữ chẩn đoán, con số không có nguồn, validate plan |
-| `ai_core/observability.py` | trace_id, event từng node, log JSON, `add_sink` |
-| `ai_core/evaluation.py`, `data/eval/navigator_cases.json` | Golden set và chỉ số |
+| `ai_core/observability.py` | trace_id, event từng node (`duration_ms`, `llm_ms`), log JSON, `add_sink` |
+| `ai_core/langfuse_tracing.py` | Xuất trace sang Langfuse (tuỳ chọn): agent → node → generation, tag/score chẩn đoán, che nội dung |
+| `ai_core/diagnostics.py`, `ai_core/trace_report.py` | Chẩn đoán lượt chạy → bước lỗi + phần cần sửa; `cli trace-report` gộp cho bộ ca |
+| `ai_core/tokens.py` | Đếm token: ước lượng theo phần của prompt (tiktoken) + token thật từ provider (callback) → score Langfuse |
+| `ai_core/conversation.py` | Context window hội thoại Navigator: giữ 8 lượt gần nhất nguyên văn, tóm tắt cộng dồn các lượt cũ |
+| `ai_core/certainty.py` | Mức độ chắc chắn 0–5 của Navigator (= 6 cấu hình ablation): LLM nhận gì, guardrail bật/tắt; bảng chú thích cho FE |
+| `ai_core/versions.py` | Hash phiên bản prompt / luật (screening + red-flag) / kho tri thức gắn vào trace và kết quả eval |
+| `ai_core/data_quality.py` | `cli data-quality`: metadata, lineage, giấy phép, lỗi thời, thẩm định, injection trong chunk, trùng lặp, mâu thuẫn guideline, manifest index (CI) |
+| `ai_core/ablation.py` | `cli ablation` (truy xuất + hệ thống: LLM thuần → BM25 → dense → lai → +luật → đầy đủ) và `cli model-bench` |
+| `ai_core/evaluation.py`, `data/eval/navigator_cases.json` | Golden set (dev, 86 ca) và chỉ số (kể cả MRR / Recall@3 / nDCG@3, p50/p95) |
+| `data/eval/heldout/navigator_heldout_v1.json`, `tests/test_heldout.py` | Held-out v1 đóng băng sha256 + ngưỡng an toàn; `data/eval/results/` lưu kết quả kèm phiên bản |
+| `tests/test_fault_injection.py` | Tiêm lỗi LLM (timeout, 429, 404, 500, JSON sai, rỗng) và vector store → luôn về trạng thái an toàn |
 | `ai_core/prompts.py` | Toàn bộ prompt (để audit an toàn) |
 | `data/guidelines/`, `data/raw_data/` | Bản tóm tắt guideline đã biên tập; tài liệu gốc + xuất xứ |

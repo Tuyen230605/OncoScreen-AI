@@ -279,7 +279,7 @@ def test_patient_question_never_returns_trace(client, doctor, monkeypatch):
     patient, _, enc = _started_encounter(client, doctor)
     client.post(f"{API}/doctor/encounters/{enc['id']}/finalize", json={"conclusion": "ok"}, headers=doctor)
 
-    async def answer_with_trace(question, plan):
+    async def answer_with_trace(question, plan, **_session):
         return QuestionAnswer(
             answer="a", disclaimer="d", trace_id="t", trace_events=[{"node": "respond", "status": "ok"}]
         )
@@ -304,3 +304,24 @@ def test_patient_search_escapes_like_wildcards(client, doctor):
     assert client.get(f"{API}/doctor/patients?q=%25", headers=doctor).json() == []
     assert client.get(f"{API}/doctor/patients?q=_", headers=doctor).json() == []
     assert client.get(f"{API}/doctor/patients?q={'a' * 101}", headers=doctor).status_code == 422
+
+
+def test_approved_plan_cannot_be_silently_changed(client, doctor):
+    """Approval integrity: sửa kế hoạch trong DB sau khi bác sĩ duyệt → bệnh nhân không nhận bản bị sửa (409)."""
+    from app.database import SessionLocal
+    from app.models import Encounter
+
+    patient, _, enc = _started_encounter(client, doctor)
+    r = client.post(f"{API}/doctor/encounters/{enc['id']}/finalize", json={"conclusion": "Bình thường"}, headers=doctor)
+    assert r.status_code == 200
+    assert client.get(f"{API}/encounters/{enc['id']}", headers=patient).status_code == 200
+    again = client.post(f"{API}/doctor/encounters/{enc['id']}/finalize", json={"conclusion": "x"}, headers=doctor)
+    assert again.status_code == 409  # không duyệt lại qua API
+
+    with SessionLocal() as db:  # giả lập sửa trực tiếp trong DB
+        e = db.get(Encounter, enc["id"])
+        e.conclusion = "Kết luận đã bị sửa"
+        db.commit()
+    assert client.get(f"{API}/encounters/{enc['id']}", headers=patient).status_code == 409
+    q = client.post(f"{API}/encounters/{enc['id']}/questions", json={"question": "Kế hoạch gồm gì?"}, headers=patient)
+    assert q.status_code == 409

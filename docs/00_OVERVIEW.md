@@ -38,7 +38,9 @@ Người dân ↔ Navigator  →  Tạo tài khoản (gắn phiên)  →  Bác s
 
 ### Nâng cao (nếu còn thời gian)
 - [ ] LLM-as-judge cho chất lượng diễn đạt; mở rộng golden set lên ≥ 100 ca có bác sĩ gán nhãn.
-- [ ] Exporter Langfuse/OpenTelemetry (đã có điểm cắm `observability.add_sink`).
+- [x] Tracing Langfuse (mỗi node một observation, lời gọi LLM là generation) + chẩn đoán từng lượt "hỏng ở bước nào, sửa phần nào" (`ai_core/diagnostics.py`, `cli trace-report`) — `09_TRACING_LANGFUSE.md`.
+- [x] Đánh giá độc lập & độ bền: held-out v1 đóng băng (sha256), ablation (BM25/dense/lai/luật/guardrail), benchmark theo model, fault injection LLM/vector store, kiểm tra chất lượng dữ liệu trong CI, threat model OWASP, giới hạn lâm sàng — `docs/reports/evaluation_report.md`, `10_THREAT_MODEL.md`, `11_CLINICAL_LIMITATIONS.md`, `docs/reports/criteria_mapping.md`.
+- [ ] Held-out v2 (người không viết luật soạn) + bác sĩ thẩm định 28 tài liệu / 11 luật.
 - [ ] Bổ sung guideline Bộ Y tế Việt Nam cho từng loại ung thư (đã có: vú QĐ 3898/QĐ-BYT, gan QĐ 3129/QĐ-BYT — luật v0.4; còn cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt); reranker cross-encoder.
 - [ ] Thông báo SMS/Zalo thật, tích hợp HIS/EMR.
 
@@ -74,5 +76,7 @@ Người dân ↔ Navigator  →  Tạo tài khoản (gắn phiên)  →  Bác s
 | LLM | Cấu hình qua env (`LLM_PROVIDER`: openrouter/openai/anthropic/ollama) | Đổi provider không sửa code; `USE_MOCK_AGENT=true` chạy không cần key |
 
 Chi tiết: kiến trúc `01_ARCHITECTURE.md`, nghiệp vụ `02_BUSINESS_FLOW.md`, dữ liệu `03_DATA_MODEL.md`,
-độ tin cậy của agent `05_AGENT_RELIABILITY.md`, so sánh với chatbot `07_AGENT_VS_CHATBOT.md`, kho tri thức `08_KNOWLEDGE_DATA.md`.
+độ tin cậy của agent `05_AGENT_RELIABILITY.md`, so sánh với chatbot `07_AGENT_VS_CHATBOT.md`, kho tri thức `08_KNOWLEDGE_DATA.md`,
+tracing & chẩn đoán agent (Langfuse) `09_TRACING_LANGFUSE.md`, threat model `10_THREAT_MODEL.md`,
+giới hạn lâm sàng `11_CLINICAL_LIMITATIONS.md`, báo cáo đánh giá `reports/evaluation_report.md`.
 `04_ROADMAP.md` và `ROADMAP_5_TUAN.md` là lịch sử trước đợt đổi scope 27/10/2026.

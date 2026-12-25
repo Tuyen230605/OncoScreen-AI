@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from ai_core.diagnostics import diagnose, summarize
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import AgentRun, Appointment, AuditLog, Consultation, Encounter
 from app.schemas.common import Page
-from app.schemas.metrics import AgentRunOut, MetricsOut
+from app.schemas.metrics import AgentIssueOut, AgentRunOut, MetricsOut
 
 
 def _percentile(values: list[float], q: float) -> float:
@@ -24,7 +25,10 @@ def _count(db: Session, model, *where) -> int:
 
 def metrics(db: Session) -> MetricsOut:
     appointments = dict(db.execute(select(Appointment.status, func.count()).group_by(Appointment.status)).all())
-    runs = db.execute(select(AgentRun.latency_ms, AgentRun.guard_blocked, AgentRun.insufficient_evidence)).all()
+    runs = db.execute(
+        select(AgentRun.latency_ms, AgentRun.guard_blocked, AgentRun.insufficient_evidence, AgentRun.events)
+    ).all()
+    diagnosis = summarize([diagnose(r[3] or []) for r in runs])
     latencies = [r[0] for r in runs]
     total_runs = len(runs)
     return MetricsOut(
@@ -40,6 +44,8 @@ def metrics(db: Session) -> MetricsOut:
         agent_insufficient_rate=round(sum(1 for r in runs if r[2]) / total_runs, 3) if total_runs else 0.0,
         agent_latency_ms_p50=_percentile(latencies, 0.5),
         agent_latency_ms_p95=_percentile(latencies, 0.95),
+        agent_outcomes=diagnosis["outcomes"],
+        agent_issues=[AgentIssueOut(**i) for i in diagnosis["issues"]],
     )
 
 

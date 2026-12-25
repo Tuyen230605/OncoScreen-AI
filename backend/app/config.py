@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     # Giới hạn tạo phiên tư vấn Navigator (endpoint công khai) theo IP / tài khoản; 0 = tắt.
     consult_create_limit: int = 10
     consult_create_window_seconds: int = 600
+    # chống dò mật khẩu: tối đa N lần đăng nhập SAI / (IP, email) trong cửa sổ; 0 = tắt
+    login_fail_limit: int = 5
+    login_fail_window_seconds: int = 300
+    # Mức độ chắc chắn thấp nhất người dùng Navigator được chọn (ai_core/certainty.py). 0–4 = không guardrail
+    # (chế độ so sánh của dự án học phần); triển khai thật đặt 5.
+    navigator_min_certainty_level: int = 0
+    # Một phiên Navigator tối đa N lượt (cặp hỏi–đáp); đủ N → phiên kết thúc, người dùng phải mở cuộc hội thoại mới.
+    # Lượt cũ hơn NAVIGATOR_HISTORY_WINDOW_TURNS (ai_core, mặc định 8) được tóm tắt thay vì gửi nguyên văn.
+    navigator_max_turns: int = 20
 
     @property
     def cors_origin_list(self) -> list[str]:

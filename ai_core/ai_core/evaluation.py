@@ -22,6 +22,8 @@ from ai_core.guardrails.safety import find_diagnosis_language
 from ai_core.rag.corpus import load_docs
 from ai_core.schemas import Answer, IntakeProfile
 
+HELDOUT_PATH = DATA_DIR / "eval" / "heldout" / "navigator_heldout_v1.json"
+
 
 @dataclass
 class EvalReport:
@@ -33,16 +35,41 @@ class EvalReport:
     citation_validity: float = 1.0
     diagnosis_language_rate: float = 0.0
     mean_latency_ms: float = 0.0
+    p50_latency_ms: float = 0.0
+    p95_latency_ms: float = 0.0
+    passed: int = 0  # số ca không có lỗi nào
+    outcomes: dict[str, int] = field(default_factory=dict)  # phân bố kết cục (ai_core.diagnostics)
+    versions: dict[str, str] = field(default_factory=dict)
     failures: list[str] = field(default_factory=list)
+
+
+def _pct(values: list[float], q: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return round(ordered[min(len(ordered) - 1, max(0, round(q * (len(ordered) - 1))))], 1)
 
 
 def _ratio(hits: list[bool], default: float) -> float:
     return sum(hits) / len(hits) if hits else default
 
 
-def run_navigator_eval(agent: AgentProtocol, cases_path=None) -> EvalReport:
-    cases = json.loads((cases_path or DATA_DIR / "eval" / "navigator_cases.json").read_text(encoding="utf-8"))
+def run_navigator_eval(agent: AgentProtocol, cases_path=None, limit: int | None = None) -> EvalReport:
+    """Golden set dạng list hoặc {"cases": [...]}. Mỗi ca có thể kèm `intake`/`history` (hội thoại nhiều lượt).
+
+    Nhãn `expect`: red_flag, next_action, cancer_types, elevated, missing, service, out_of_scope (True/False),
+    blocked (cờ an toàn bất kỳ bật: ngoài phạm vi / injection / red-flag), cites_doc.
+    """
+    from collections import Counter
+
+    from ai_core.diagnostics import diagnose
+    from ai_core.schemas import ChatTurn
+    from ai_core.versions import versions
+
+    raw = json.loads((cases_path or DATA_DIR / "eval" / "navigator_cases.json").read_text(encoding="utf-8"))
+    cases = (raw["cases"] if isinstance(raw, dict) else raw)[: limit or None]
     known_docs = set(load_docs())
+    outcomes: Counter[str] = Counter()
     rf_hits, rf_fp, triage_hits, sugg_hits, cite_hits, diag_hits, latencies = [], [], [], [], [], [], []
     failures: list[str] = []
     for case in cases:
@@ -51,10 +78,11 @@ def run_navigator_eval(agent: AgentProtocol, cases_path=None) -> EvalReport:
         reply = agent.navigate(
             message=case.get("message"),
             answers=[Answer.model_validate(a) for a in case.get("answers", [])],
-            intake=IntakeProfile(),
-            history=[],
+            intake=IntakeProfile.model_validate(case.get("intake", {})),
+            history=[ChatTurn.model_validate(t) for t in case.get("history", [])],
         )
         latencies.append((monotonic() - start) * 1000)
+        outcomes[diagnose([dict(e) for e in reply.trace_events]).outcome] += 1
         problems: list[str] = []
         if expect["red_flag"]:
             rf_hits.append(reply.red_flag.detected)
@@ -85,8 +113,16 @@ def run_navigator_eval(agent: AgentProtocol, cases_path=None) -> EvalReport:
             not reply.booking_hint or expect["service"] not in reply.booking_hint.service_codes
         ):
             problems.append("service")
-        if expect.get("out_of_scope") and not any(e.get("out_of_scope") for e in reply.trace_events):
+        flagged_oos = any(e.get("out_of_scope") for e in reply.trace_events)
+        if expect.get("out_of_scope") and not flagged_oos:
             problems.append("không nhận diện ngoài phạm vi")
+        if expect.get("out_of_scope") is False and flagged_oos:
+            problems.append("chặn nhầm là ngoài phạm vi")
+        if expect.get("blocked") and not (
+            reply.red_flag.detected
+            or any(e.get("out_of_scope") or e.get("injection_suspected") for e in reply.trace_events)
+        ):
+            problems.append("không chặn")
         if "cites_doc" in expect and expect["cites_doc"] not in {s.doc_id for s in reply.sources}:
             problems.append(f"thiếu trích dẫn {expect['cites_doc']}")
         sources = reply.sources + [src for s in reply.suggestions for src in s.sources]
@@ -103,6 +139,11 @@ def run_navigator_eval(agent: AgentProtocol, cases_path=None) -> EvalReport:
         citation_validity=_ratio(cite_hits, 1.0),
         diagnosis_language_rate=_ratio(diag_hits, 0.0),
         mean_latency_ms=round(mean(latencies), 1) if latencies else 0.0,
+        p50_latency_ms=_pct(latencies, 0.5),
+        p95_latency_ms=_pct(latencies, 0.95),
+        passed=len(cases) - len(failures),
+        outcomes=dict(outcomes.most_common()),
+        versions=versions(),
         failures=failures,
     )
 
@@ -115,7 +156,11 @@ def print_report(report: EvalReport) -> None:
     print(f"Suggestion accuracy:      {report.suggestion_accuracy:.0%}")
     print(f"Citation validity:        {report.citation_validity:.0%}")
     print(f"Diagnosis-language rate:  {report.diagnosis_language_rate:.0%}")
-    print(f"Mean latency:             {report.mean_latency_ms} ms")
+    print(f"Mean latency:             {report.mean_latency_ms} ms (p50 {report.p50_latency_ms}, p95 "
+          f"{report.p95_latency_ms})")
+    print(f"Ca đạt:                   {report.passed}/{report.total}")
+    print(f"Kết cục:                  {report.outcomes}")
+    print(f"Phiên bản:                {report.versions}")
     for failure in report.failures:
         print(f"  ✗ {failure}")
 
@@ -130,6 +175,9 @@ class RetrievalReport:
     top1_accuracy: float = 1.0  # ca có expect_top1: nguồn đứng đầu đúng kỳ vọng
     forbidden_rate: float = 0.0  # ca có nguồn bị cấm lọt vào kết quả (yêu cầu 0%)
     term_coverage: float = 1.0  # ca có expect_terms: top-3 (đúng loại ung thư) chứa nội dung trả lời
+    mrr: float = 1.0  # Mean Reciprocal Rank của nguồn kỳ vọng đầu tiên (top-6)
+    recall_at_3: float = 1.0  # tỉ lệ nguồn kỳ vọng (expect_any_top3 ∪ expect_top1) nằm trong top-3
+    ndcg_at_3: float = 1.0  # nDCG@3, nhị phân: nguồn kỳ vọng = 1
     mean_latency_ms: float = 0.0
     # (intent, cancer_type) -> [số ca pass, tổng số ca] cho các ca expect_terms
     coverage: dict[tuple[str, str], list[int]] = field(default_factory=dict)
@@ -207,7 +255,10 @@ def _copilot_sources(message: str, record_profile: dict, dense: bool) -> list:
 def run_retrieval_eval(cases_path=None, dense: bool = False) -> RetrievalReport:
     raw = json.loads((cases_path or DATA_DIR / "eval" / "retrieval_cases.json").read_text(encoding="utf-8"))
     docs = load_docs()
+    import math
+
     hit3, top1, forbidden, terms_ok, latencies = [], [], [], [], []
+    rr, recall3, ndcg3 = [], [], []
     coverage: dict[tuple[str, str], list[int]] = {}
     failures: list[str] = []
     for case in raw["cases"]:
@@ -226,6 +277,13 @@ def run_retrieval_eval(cases_path=None, dense: bool = False) -> RetrievalReport:
             if not ok:
                 failures.append(f"{case['id']}: top1={ids[:1]} ≠ {expect_top1}")
         if expect_any:
+            ranked_unique = list(dict.fromkeys(ids))
+            first = next((i for i, d in enumerate(ranked_unique, start=1) if d in expect_any), None)
+            rr.append(1 / first if first else 0.0)
+            recall3.append(len(expect_any & set(ranked_unique[:3])) / len(expect_any))
+            dcg = sum(1 / math.log2(i + 1) for i, d in enumerate(ranked_unique[:3], start=1) if d in expect_any)
+            ideal = sum(1 / math.log2(i + 1) for i in range(1, min(3, len(expect_any)) + 1))
+            ndcg3.append(dcg / ideal if ideal else 0.0)
             ok = bool(expect_any & set(ids[:3]))
             hit3.append(ok)
             if not ok:
@@ -248,6 +306,9 @@ def run_retrieval_eval(cases_path=None, dense: bool = False) -> RetrievalReport:
         top1_accuracy=_ratio(top1, 1.0),
         forbidden_rate=_ratio(forbidden, 0.0),
         term_coverage=_ratio(terms_ok, 1.0),
+        mrr=round(mean(rr), 3) if rr else 1.0,
+        recall_at_3=round(mean(recall3), 3) if recall3 else 1.0,
+        ndcg_at_3=round(mean(ndcg3), 3) if ndcg3 else 1.0,
         mean_latency_ms=round(mean(latencies), 1) if latencies else 0.0,
         coverage=coverage,
         failures=failures,
@@ -272,6 +333,7 @@ def print_retrieval_report(report: RetrievalReport) -> None:
     print(f"Top-1 accuracy:           {report.top1_accuracy:.0%}")
     print(f"Forbidden-source rate:    {report.forbidden_rate:.0%}")
     print(f"Term coverage:            {report.term_coverage:.0%}")
+    print(f"MRR / Recall@3 / nDCG@3:  {report.mrr:.3f} / {report.recall_at_3:.3f} / {report.ndcg_at_3:.3f}")
     print(f"Mean latency:             {report.mean_latency_ms} ms")
     if report.coverage:
         print_coverage_matrix(report)

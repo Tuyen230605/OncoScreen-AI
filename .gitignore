@@ -27,6 +27,7 @@ npm-debug.log*
 *.sqlite
 ai_core/data/vector_store/
 backend/dev.db
+/traces/
 
 # IDE / OS
 .vscode/

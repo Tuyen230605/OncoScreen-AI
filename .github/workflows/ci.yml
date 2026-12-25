@@ -16,12 +16,14 @@ jobs:
       - name: Install
         # LLM_PROVIDER mặc định là openrouter → cần langchain-openai (test kiểm timeout/retry của client thật).
         run: |
-          pip install -e "./ai_core[dev,openai]"
+          pip install -e "./ai_core[dev,openai,langfuse]"
           pip install -r backend/requirements.txt
       - name: Lint
         run: |
           ruff check ai_core backend
-      - name: Test ai_core
+      - name: Data quality gate (metadata, lineage, injection trong tài liệu, mâu thuẫn guideline)
+        run: cd ai_core && python -m ai_core.cli data-quality
+      - name: Test ai_core (gồm cổng regression golden/held-out/red-team/retrieval)
         run: cd ai_core && pytest -q
       - name: Test backend
         env:

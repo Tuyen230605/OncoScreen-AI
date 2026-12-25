@@ -6,6 +6,7 @@ import logging
 from functools import partial
 from time import monotonic
 
+from ai_core import certainty, langfuse_tracing
 from ai_core.api import AgentError, get_agent, list_services
 from ai_core.llm import available_models, use_model_override
 from ai_core.schemas import (
@@ -41,9 +42,15 @@ def agent_name() -> str:
     return _agent().name
 
 
-async def _call(fn, *args, **kwargs):
+def _in_session(session_id: str | None, user_id: str | None, fn, *args, **kwargs):
+    # Chạy trong thread của threadpool: gắn phiên để Langfuse nhóm các lượt của cùng một phiên tư vấn/lần khám.
+    with langfuse_tracing.session(session_id=session_id, user_id=user_id):
+        return fn(*args, **kwargs)
+
+
+async def _call(fn, *args, session_id: str | None = None, user_id: str | None = None, **kwargs):
     try:
-        return await run_in_threadpool(partial(fn, *args, **kwargs))
+        return await run_in_threadpool(partial(_in_session, session_id, user_id, fn, *args, **kwargs))
     except AgentError as exc:
         # Chi tiết lỗi (có thể chứa dữ liệu đầu vào) chỉ ghi log, không trả về client.
         log.exception("AI Core lỗi khi gọi %s", getattr(fn, "__name__", fn))
@@ -87,7 +94,7 @@ def record_run(
             next_action=next_action,
             insufficient_evidence=insufficient_evidence,
             guard_blocked=bool(generator and "fallback" in generator)
-            or any(e.get("status") == "blocked" for e in events),
+            or any(e.get("status") in {"blocked", "fallback"} for e in events),
             events=events,
         )
     )
@@ -111,17 +118,42 @@ def navigator_questionnaire() -> Questionnaire:
     return _agent().navigator_questionnaire()
 
 
+def certainty_levels() -> dict:
+    return {
+        "default_level": certainty.DEFAULT_LEVEL,
+        "min_level": settings.navigator_min_certainty_level,
+        "guardrails": certainty.GUARDRAILS,
+        "levels": [lv.model_dump() for lv in certainty.LEVELS],
+    }
+
+
+def resolve_certainty_level(level: int | None) -> int | None:
+    if level is not None and level < settings.navigator_min_certainty_level:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Hệ thống chỉ cho phép mức độ chắc chắn từ {settings.navigator_min_certainty_level} trở lên",
+        )
+    return level
+
+
 def _navigate_with_model(
     message: str | None,
     answers: list[Answer],
     intake: IntakeProfile,
     history: list[ChatTurn],
-    choice: dict[str, str],
+    choice: dict[str, str] | None,
+    level: int | None = None,
 ) -> NavigatorReply:
-    if choice["provider"] == "mock":
-        return get_agent(force_mock=True).navigate(message=message, answers=answers, intake=intake, history=history)
-    with use_model_override(choice["provider"], choice["model"]):
-        return get_agent(force_mock=False).navigate(message=message, answers=answers, intake=intake, history=history)
+    # ContextVar đặt TRONG thread của threadpool (mức độ chắc chắn, model) — không rò sang request khác.
+    with certainty.use_level(level):
+        if choice is None:
+            return _agent().navigate(message=message, answers=answers, intake=intake, history=history)
+        if choice["provider"] == "mock":
+            return get_agent(force_mock=True).navigate(message=message, answers=answers, intake=intake,
+                                                       history=history)
+        with use_model_override(choice["provider"], choice["model"]):
+            return get_agent(force_mock=False).navigate(message=message, answers=answers, intake=intake,
+                                                        history=history)
 
 
 async def navigate(
@@ -131,25 +163,35 @@ async def navigate(
     history: list[ChatTurn],
     *,
     model_id: str | None = None,
+    certainty_level: int | None = None,
+    session_id: str | None = None,
+    user_id: str | None = None,
 ) -> tuple[NavigatorReply, dict[str, str]]:
     choice = resolve_model_choice(model_id)
-    if model_id is None:
-        reply = await _call(_agent().navigate, message=message, answers=answers, intake=intake, history=history)
-        return reply, choice
-    reply = await _call(_navigate_with_model, message, answers, intake, history, choice)
+    level = resolve_certainty_level(certainty_level)
+    ids = {"session_id": session_id, "user_id": user_id}
+    reply = await _call(
+        _navigate_with_model, message, answers, intake, history, choice if model_id else None, level, **ids
+    )
     return reply, choice
 
 
-async def build_brief(record: PatientRecord) -> ClinicalBrief:
-    return await _call(_agent().build_brief, record)
+async def build_brief(record: PatientRecord, *, session_id: str | None = None) -> ClinicalBrief:
+    return await _call(_agent().build_brief, record, session_id=session_id, user_id=record.patient_id)
 
 
-async def ask_copilot(question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
-    return await _call(_agent().ask_copilot, question, record, history)
+async def ask_copilot(
+    question: str, record: PatientRecord, history: list[ChatTurn], *, session_id: str | None = None
+) -> QuestionAnswer:
+    return await _call(
+        _agent().ask_copilot, question, record, history, session_id=session_id, user_id=record.patient_id
+    )
 
 
-async def answer_question(question: str, approved_plan: ScreeningPlan | None) -> QuestionAnswer:
-    return await _call(_agent().answer_question, question, approved_plan)
+async def answer_question(
+    question: str, approved_plan: ScreeningPlan | None, *, session_id: str | None = None, user_id: str | None = None
+) -> QuestionAnswer:
+    return await _call(_agent().answer_question, question, approved_plan, session_id=session_id, user_id=user_id)
 
 
 async def get_education(cancer_type: CancerType) -> EducationContent:
