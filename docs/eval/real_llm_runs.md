@@ -135,8 +135,29 @@ nguyên văn sau khi tách lại.
   chấm lại (≈ 19 request).
 - Judge từ vựng còn 2 khẳng định unsupported, cùng một ý: "Vì có người thân (mẹ) mắc bệnh, chị thuộc nhóm nguy cơ cao." Đoạn
   trích kèm theo không nói rõ điều này; cần xem tay trước khi kết luận là ảo giác.
+**Chấm lại bằng judge Nemotron theo cách tách mới** (cùng ngày, 19 request; tổng ngày 41/50; file
+`faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`):
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Câu trả lời được chấm | 15/19 (4 câu judge lỗi: `deadline` × 2, `timeout` × 2, bỏ khỏi tỉ lệ) |
+| Khẳng định dữ kiện | 40 |
+| Supported / partial / unsupported | 72% / 20% / 8% |
+| Câu trả lời mà mọi khẳng định đều supported | 67% |
+
+3 khẳng định unsupported, cần xem tay trước khi kết luận là ảo giác:
+
+- `breast-family-nd`: "Vì có người thân (mẹ) mắc bệnh, chị thuộc nhóm nguy cơ cao." Judge từ vựng cũng chấm unsupported.
+- `breast-family-nd`: "Theo hướng dẫn, chị nên bắt đầu tầm soát từ 25 tuổi với tần suất 1 năm/lần." Có con số; cần đối chiếu
+  với đoạn trích được đưa kèm.
+- `neg-lump`: "Đây là các gợi ý chung cho người có nguy cơ trung bình." Câu nhận xét về chính câu trả lời, không phải dữ kiện
+  y khoa; bộ tách chưa loại được loại câu này.
+
+So với lần chấm trước khi sửa bộ tách (72% / 15% / 13% trên 60 khẳng định), tỉ lệ supported không đổi nhưng unsupported
+giảm, vì câu không mang dữ kiện đã bị loại. Judge vẫn chưa hiệu chuẩn với nhãn người (κ).
+
 - CSV cho 2 người gán nhãn (Q9) đã xuất lại theo cách tách mới: `eval_results/real/faithfulness-gemma90s-run3-labels.csv`,
-  **55 khẳng định**, không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron.jsonl`.
+  **55 khẳng định**, không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
 
 ## Còn phải chạy
 
