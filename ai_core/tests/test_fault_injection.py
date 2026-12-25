@@ -274,3 +274,12 @@ def test_chroma_returning_unknown_ids_cannot_inject_sources(monkeypatch):
     known = {c.doc_id for c in retriever.load_chunks()}
     assert result.dense_status == "ok" and result.sources
     assert all(s.doc_id in known for s in result.sources)
+
+
+def test_copilot_qa_error_event_carries_http_status(monkeypatch):
+    """C-7: hỏi đáp Copilot (không qua LangGraph) gắn mã HTTP vào chính event lỗi, không thêm event riêng."""
+    _use(monkeypatch, FakeChatModel(_http(openai.RateLimitError, 429)))
+    answer = ClinicalCopilot(use_llm=True, dense=False).ask("Guideline nhũ ảnh cho phụ nữ 45 tuổi?", RECORD, [])
+    last = answer.trace_events[-1]
+    assert last["llm_error_type"] == "rate_limited" and last["llm_error_status"] == 429
+    assert last["llm_error_class"] == "RateLimitError"

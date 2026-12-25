@@ -96,9 +96,15 @@ def with_llm_usage(fn: F) -> F:
         with usage_scope() as usage:
             result = fn(*args, **kwargs)
         attrs = usage.attrs()
-        if attrs and hasattr(result, "trace_events"):
-            event = {"node": "llm_usage", "status": "ok", **attrs}
-            result = result.model_copy(update={"trace_events": [*result.trace_events, event]})
-        return result
+        if not attrs or not hasattr(result, "trace_events"):
+            return result
+        events = list(result.trace_events)
+        if not usage.calls:
+            # Chỉ có lời gọi lỗi (C-7): gắn mã HTTP vào event đang mang `llm_error_type`, không thêm event mới.
+            idx = next((i for i in range(len(events) - 1, -1, -1) if events[i].get("llm_error_type")), None)
+            if idx is not None:
+                events[idx] = {**events[idx], **attrs}
+                return result.model_copy(update={"trace_events": events})
+        return result.model_copy(update={"trace_events": [*events, {"node": "llm_usage", "status": "ok", **attrs}]})
 
     return wrapper  # type: ignore[return-value]
