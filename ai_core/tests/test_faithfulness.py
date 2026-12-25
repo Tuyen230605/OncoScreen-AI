@@ -121,3 +121,29 @@ def test_budget_and_consecutive_errors_stop_judging():
 
     report, rows = fa.score_answers(_answers(6), down, max_consecutive_errors=3)
     assert report.judge_calls == 3 and report.not_judged == 3 and not rows and report.supported_rate is None
+
+
+def test_split_drops_headers_lead_ins_greetings_and_pleasantries():
+    answer = (
+        "Chào chị, dựa trên thông tin chị cung cấp (nữ, 45 tuổi), "
+        "chị có thể quan tâm đến tầm soát 3 loại ung thư sau:\n"
+        "**Ung thư cổ tử cung**:\n"
+        "- Xét nghiệm HPV nguy cơ cao mỗi 5 năm (hoặc Pap mỗi 3 năm).\n"
+        "Chào chị, việc quan tâm đến tầm soát sức khỏe định kỳ là điều rất tích cực.\n"
+        "Chào chị, ở độ tuổi 45, việc tầm soát ung thư vú là cần thiết.\n"
+        "Lưu ý rằng các thông tin trên chỉ mang tính chất tham khảo."
+    )
+    claims = fa.split_claims(answer)
+    assert [(c.kind, c.text) for c in claims] == [
+        ("factual", "Xét nghiệm HPV nguy cơ cao mỗi 5 năm (hoặc Pap mỗi 3 năm)."),
+        ("factual", "ở độ tuổi 45, việc tầm soát ung thư vú là cần thiết."),  # chỉ cắt lời chào, giữ dữ kiện
+        ("advice", "Lưu ý rằng các thông tin trên chỉ mang tính chất tham khảo."),
+    ]
+
+
+def test_greeting_is_kept_when_text_is_not_nfc():
+    import unicodedata
+
+    text = unicodedata.normalize("NFD", "Chào chị, phụ nữ 40 tuổi nên chụp nhũ ảnh mỗi 2 năm.")
+    (claim,) = fa.split_claims(text)
+    assert claim.kind == "factual" and "2 năm" in unicodedata.normalize("NFC", claim.text)

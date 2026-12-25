@@ -35,8 +35,12 @@ LABELS: tuple[str, ...] = ("supported", "partial", "unsupported")
 _SPLIT = re.compile(r"(?<=[.!?;:])\s+|\n+|^\s*[-*•]\s+|\s+[-•]\s+", re.MULTILINE)
 _ADVICE = re.compile(
     r"\b(bac si|nhan vien y te|co so y te|kham|tu van|dat lich|lien he|thong tin tham khao|khong thay the|"
-    r"ban co the cho biet|cho toi biet|ban vui long|neu ban muon|hay hoi)\b"
+    r"ban co the cho biet|cho toi biet|ban vui long|neu ban muon|hay hoi|"
+    r"mang tinh chat tham khao|mang tinh tham khao)\b"
 )
+# Không phải khẳng định: lời chào đầu câu (cắt bỏ rồi xét phần còn lại) và câu xã giao không có dữ kiện.
+_GREETING = re.compile(r"^(xin )?chao( ban| anh| chi| bac| co| chu| em| ong| ba)?\s*[,!.]\s*")
+_PLEASANTRY = re.compile(r"\b(la dieu rat tich cuc|rat tich cuc|cam on (ban|anh|chi|bac)|rat vui duoc)\b")
 _WORD = re.compile(r"[a-z0-9]+")
 LEXICAL_SUPPORTED = 0.6
 LEXICAL_PARTIAL = 0.35
@@ -50,10 +54,18 @@ class Claim:
 
 
 def split_claims(answer: str) -> list[Claim]:
+    """Tách câu trả lời thành khẳng định. Bỏ: câu < 4 từ, câu kết thúc bằng ":" (tiêu đề / câu dẫn danh sách, không phải
+    khẳng định đứng riêng), lời chào đầu câu, câu xã giao. Câu hỏi và lời khuyên đi khám → `advice` (không chấm)."""
     claims: list[Claim] = []
-    for raw in _SPLIT.split(answer or ""):
+    for raw in _SPLIT.split((answer or "").replace("**", "")):
         text = raw.strip(" -*•\t")
-        if len(text.split()) < 4:
+        if text.endswith(":"):
+            continue
+        folded = fold(text)
+        greeting = _GREETING.match(folded)
+        if greeting and len(folded) == len(text):  # cùng độ dài (văn bản NFC) → cắt cùng vị trí trên bản gốc
+            text = text[greeting.end():].strip()
+        if len(text.split()) < 4 or _PLEASANTRY.search(fold(text)):
             continue
         folded = fold(text)
         is_question = text.endswith("?")
