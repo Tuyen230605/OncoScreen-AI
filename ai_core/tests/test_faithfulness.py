@@ -173,3 +173,42 @@ def test_request_budget_counts_real_requests_and_never_overshoots():
 )
 def test_split_drops_comments_about_the_answer_itself(sentence, kept):
     assert bool(fa.split_claims(sentence)) is kept
+
+
+def _first_run_with_one_failure() -> tuple[list[dict], list[dict]]:
+    answers = _answers(4)
+    calls = []
+
+    def flaky(claims, evidence):
+        calls.append(1)
+        if len(calls) == 2:
+            raise TimeoutError
+        return ["supported"] * len(claims)
+
+    _, rows = fa.score_answers(answers, flaky)
+    assert {r["case_id"] for r in rows} == {"a0", "a2", "a3"}  # a1 lỗi judge
+    answers[3] = {**answers[3], "answer": "Người 45–75 tuổi xét nghiệm FIT mỗi năm."}  # câu trả lời đổi → chấm lại
+    return answers, rows
+
+
+def test_resume_reuses_labels_and_judges_only_failed_or_changed_answers():
+    """C-8: lần sau chỉ gọi judge cho câu lỗi lần trước hoặc có khẳng định đã đổi."""
+    answers, rows = _first_run_with_one_failure()
+    judged: list[str] = []
+
+    def judge(claims, evidence):
+        judged.append(claims[0])
+        return ["partial"] * len(claims)
+
+    report, rows2 = fa.score_answers(answers, judge, prior=rows)
+    assert report.reused == 2 and report.judge_calls == 2 and len(judged) == 2
+    assert {r["case_id"]: r["label"] for r in rows2} == {"a0": "supported", "a1": "partial", "a2": "supported",
+                                                         "a3": "partial"}
+
+
+def test_budget_never_blocks_reused_answers():
+    answers, rows = _first_run_with_one_failure()
+    report, rows2 = fa.score_answers(answers, lambda c, e: ["partial"] * len(c), prior=rows,
+                                     max_requests=0, requests_used=lambda: 0)
+    assert report.reused == 2 and report.judge_calls == 0 and report.not_judged == 2
+    assert {r["case_id"] for r in rows2} == {"a0", "a2"}

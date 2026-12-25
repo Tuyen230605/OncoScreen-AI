@@ -216,8 +216,9 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
             from ai_core.llm import requests_sent
 
             # Đếm request thật (kể cả lần R1 tự thử lại khi provider_down); dừng khi không còn chỗ cho 2 request.
+            prior = load_rows(Path(args.out)) if args.resume and args.out and Path(args.out).exists() else []
             report, rows = fa.score_answers(
-                answers, fa.llm_judge_answer, max_requests=args.budget, requests_used=requests_sent
+                answers, fa.llm_judge_answer, max_requests=args.budget, requests_used=requests_sent, prior=prior
             )
             print(f"Request đã gửi:           {requests_sent()}")
     else:
@@ -230,6 +231,8 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
     if args.judge == "llm":
         print(f"Lần gọi judge:             {report.judge_calls} (ngân sách {args.budget} request)")
         print(f"Judge lỗi (bỏ khỏi tỉ lệ): {report.judge_errors or 0}; chưa chấm: {report.not_judged}")
+        if report.reused:
+            print(f"Dùng lại nhãn lần trước:  {report.reused} câu trả lời (--resume)")
     for ex in report.unsupported_examples:
         print(f"  ✗ {ex}")
     if args.out:
@@ -379,6 +382,8 @@ if __name__ == "__main__":
     fa.add_argument("--out", default=None, help="ghi nhãn từng khẳng định (jsonl) để tính κ với nhãn người")
     fa.add_argument("--export-labels", default=None, help="xuất CSV cho 2 người gán nhãn (Q9)")
     fa.add_argument("--limit", type=int, default=120)
+    fa.add_argument("--resume", action="store_true",
+                    help="đọc --out đã có, chỉ chấm câu judge lỗi/chưa chấm (khẳng định không đổi thì dùng lại nhãn)")
     fa.add_argument("--budget", type=int, default=45, help="trần request của judge LLM trong phiên (trần ngày: 50)")
     fa.add_argument("--kappa", default=None, help="CSV đã gán nhãn → κ giữa hai người")
     fa.add_argument("--judge-labels", default=None, help="jsonl từ --out để tính κ judge vs người")

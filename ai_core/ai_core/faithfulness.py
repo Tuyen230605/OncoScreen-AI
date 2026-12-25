@@ -147,6 +147,7 @@ class FaithfulnessReport:
     judge_calls: int = 0
     judge_errors: dict[str, int] = field(default_factory=dict)
     not_judged: int = 0  # câu trả lời chưa chấm vì hết ngân sách hoặc dừng sau lỗi liên tiếp
+    reused: int = 0  # C-8: câu trả lời lấy lại nhãn từ lần chấm trước (không gọi judge)
 
 
 def score_answers(
@@ -157,6 +158,7 @@ def score_answers(
     max_consecutive_errors: int = 3,
     max_requests: int | None = None,
     requests_used: Callable[[], int] | None = None,
+    prior: Iterable[dict] = (),
 ) -> tuple[FaithfulnessReport, list[dict]]:
     """`answers`: dict có `id`, `answer`, `evidence` (list đoạn trích). Trả báo cáo + từng khẳng định đã chấm.
 
@@ -164,7 +166,12 @@ def score_answers(
     bị bỏ (ghi `judge_errors` theo loại); `max_consecutive_errors` lỗi liên tiếp → dừng, phần còn lại là `not_judged`.
     `max_requests` + `requests_used`: trần request THẬT (đếm cả lần tự thử lại); chỉ gọi tiếp khi còn chỗ cho 2 request
     (lần gọi + 1 lần thử lại), nên không bao giờ vượt trần.
+    `prior`: các dòng đã chấm ở lần trước (file `--out`). Câu trả lời có nhãn cũ cho ĐÚNG danh sách khẳng định hiện tại
+    thì dùng lại, không gọi judge; câu lỗi/chưa chấm hoặc tách khẳng định đã đổi thì chấm lại (C-8).
     """
+    previous: dict[str, list[dict]] = {}
+    for row in prior:
+        previous.setdefault(row["case_id"], []).append(row)
     start = requests_used() if requests_used else 0
     from ai_core.llm import classify_llm_error
 
@@ -177,7 +184,9 @@ def score_answers(
         report.answers += 1
         claims = split_claims(a["answer"])
         factual = [c.text for c in claims if c.kind == "factual"]
-        if factual and (
+        old = previous.get(a["id"], [])
+        reusable = bool(factual) and [r["claim"] for r in old] == factual
+        if factual and not reusable and (
             (max_calls is not None and report.judge_calls >= max_calls)
             or consecutive >= max_consecutive_errors
             or (max_requests is not None and requests_used and requests_used() - start + 2 > max_requests)
@@ -186,7 +195,10 @@ def score_answers(
             continue
         report.advice_claims += len(claims) - len(factual)
         labels: list[Label] = []
-        if factual:
+        if reusable:
+            labels = [r["label"] for r in old]
+            report.reused += 1
+        elif factual:
             report.judge_calls += 1
             try:
                 labels = judge(factual, list(a["evidence"]))
