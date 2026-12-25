@@ -25,6 +25,9 @@ class LLMUsage:
     estimated: bool = False  # True = ít nhất một lượt provider không trả usage, token ước lượng theo ký tự
     model: str | None = None
     pii_redacted: int = 0  # số chỗ PII đã che trong message gửi LLM (chỉ đếm, không ghi nội dung)
+    # C-7: lời gọi lỗi gần nhất — mã HTTP và tên lớp exception (không ghi thông báo lỗi, có thể chứa nội dung)
+    error_status: int | None = None
+    error_class: str | None = None
 
     def record(self, model: str, input_tokens: int, output_tokens: int, estimated: bool, cost: float | None) -> None:
         self.calls += 1
@@ -35,9 +38,14 @@ class LLMUsage:
         self.cost_usd = None if cost is None or self.cost_usd is None else self.cost_usd + cost
 
     def attrs(self) -> dict[str, str | int | float | bool]:
+        errors: dict[str, str | int | float | bool] = {}
+        if self.error_status is not None:
+            errors["llm_error_status"] = self.error_status
+        if self.error_class:
+            errors["llm_error_class"] = self.error_class
         if not self.calls:
-            return {}
-        out: dict[str, str | int | float | bool] = {
+            return errors
+        out: dict[str, str | int | float | bool] = {**errors,
             "llm_calls": self.calls,
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,

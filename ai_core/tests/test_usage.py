@@ -133,3 +133,33 @@ def test_usage_accumulates_and_marks_unknown_cost():
     assert "cost_usd" not in attrs
     with usage_scope() as scoped:
         assert scoped.calls == 0
+
+
+class _HTTPError(Exception):
+    def __init__(self, status_code: int) -> None:
+        super().__init__("nội dung lỗi có thể chứa prompt — không được ghi")
+        self.status_code = status_code
+
+
+class FailingModel:
+    def __init__(self, status_code: int) -> None:
+        self.status_code = status_code
+
+    def with_structured_output(self, schema: type, include_raw: bool = False) -> Any:
+        status = self.status_code
+
+        class _Bound:
+            def invoke(self, _messages: Any) -> Any:
+                raise _HTTPError(status)
+
+        return _Bound()
+
+
+def test_failed_call_records_http_status_and_class_but_not_message(monkeypatch):
+    """C-7: lỗi `unknown` (vd. HTTP 418) phải để lại mã HTTP + tên lớp trên event, không có thông báo lỗi."""
+    _use(monkeypatch, FailingModel(418))
+    events = _run()
+    failed = [e for e in events if e.get("llm_error_type")]
+    assert failed and all(e["llm_error_type"] == "unknown" for e in failed)
+    assert all(e["llm_error_status"] == 418 and e["llm_error_class"] == "_HTTPError" for e in failed)
+    assert "nội dung lỗi" not in str(events)

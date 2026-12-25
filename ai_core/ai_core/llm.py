@@ -319,13 +319,19 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
     redacted = 0
     if settings.pii_redaction.lower() != "off":
         messages, redacted = redact_messages(messages)
-    out, with_raw = _invoke_once_or_retry(schema, messages, deadline)
-    raw = None
-    if with_raw and isinstance(out, dict) and "parsed" in out and "raw" in out:
-        if out.get("parsing_error") is not None:
-            raise out["parsing_error"]
-        raw, out = out["raw"], out["parsed"]
     usage = current_usage()
+    try:
+        out, with_raw = _invoke_once_or_retry(schema, messages, deadline)
+        raw = None
+        if with_raw and isinstance(out, dict) and "parsed" in out and "raw" in out:
+            if out.get("parsing_error") is not None:
+                raise out["parsing_error"]
+            raw, out = out["raw"], out["parsed"]
+    except Exception as exc:
+        if usage is not None:  # C-7: để biết lỗi `unknown` là gì mà không ghi nội dung lỗi
+            usage.error_status = _status_code(exc)
+            usage.error_class = type(exc).__name__
+        raise
     if usage is not None:
         provider, name = current_model()
         counted = _usage_from_raw(raw)
