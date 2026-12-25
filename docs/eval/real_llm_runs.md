@@ -1,6 +1,6 @@
 # Kết quả eval với LLM thật (E2, E3, E5, E6)
 
-Chỉ dùng ca golden (câu hỏi giả lập) và gói free OpenRouter (Q2). Kết quả từng ca nằm trong
+Chỉ dùng ca golden (câu hỏi giả lập); gói free OpenRouter và từ 24/12 model trả phí `google/gemma-4-31b-it`, trần 50 request/ngày (A-3). Kết quả từng ca nằm trong
 `ai_core/eval_results/` (không commit); file này chỉ chứa bảng tổng hợp. Tất cả số dưới đây đo trên split **dev** hoặc
 **val**, tức là bộ đã dùng để chỉnh hệ thống. Chưa có số nào đo trên held-out độc lập.
 
@@ -94,12 +94,40 @@ Cùng lệnh, model, prompt, kho và index với Lần 2; chỉ khác luật `0.
 - Một lượt mất 32,2 s, tức là sẽ bị cắt ở hạn chót 30 s của bản chạy thật (Q11).
 - Runner ghi ca gặp lỗi `unknown` là đã xong, nên checkpoint không tự chạy lại các ca này. Chưa sửa.
 
+## E3 lần 1 — 25/12/2026, judge LLM trên 19 câu trả lời của Lần 3
+
+Lệnh: `python -m ai_core.cli eval-faithfulness --file eval_results/real/navigator-dev-google_gemma-4-31b-it_90s.answers.jsonl --judge llm --judge-model nvidia/nemotron-3.5-super-vl:free --budget 44 --out …`
+
+Judge `nvidia/nemotron-3.5-super-vl:free` (khác họ với Gemma, model sinh câu trả lời). Thử `z-ai/glm-5.3:free` trước: 3 lần
+gọi đều `rate_limited` (upstream nghẽn; tài khoản chưa hết lượt ngày), nên runner dừng sau 3 lỗi liên tiếp. Tổng hôm nay:
+22 request trên trần 50.
+
+| Chỉ số | Judge LLM (Nemotron) | Judge từ vựng (cùng file, Lần 3) |
+|---|---:|---:|
+| Câu trả lời được chấm | 13/19 (6 câu judge lỗi: `timeout` × 4, `deadline` × 2, bỏ khỏi tỉ lệ) | 19/19 |
+| Khẳng định dữ kiện | 60 | 96 |
+| Supported / partial / unsupported | 72% / 15% / 13% | 67% / 25% / 8% |
+| Câu trả lời mà mọi khẳng định đều supported | 54% | — |
+
+Đọc kết quả:
+
+- **Chưa phải tỉ lệ ảo giác.** Judge chưa hiệu chuẩn với nhãn người (κ), và hai cột chấm trên hai tập câu khác nhau (judge LLM
+  bỏ 6 câu lỗi), nên không so trực tiếp được.
+- **Bộ tách khẳng định đếm cả câu không mang dữ kiện:** 8/8 ví dụ unsupported in ra là lời chào ("Chào chị, việc quan tâm…"),
+  tiêu đề danh sách ("Ung thư cổ tử cung:") hoặc câu dẫn ("…có thể quan tâm đến tầm soát các loại ung thư sau:"). Các câu này
+  không có bằng chứng để chứng minh, nên làm tăng tỉ lệ unsupported của cả hai judge. Cần lọc ở `split_claims` trước khi
+  hiệu chuẩn; chưa sửa.
+- Nemotron chậm (6/19 lượt quá hạn 90 s). Câu lỗi được bỏ khỏi tỉ lệ, không bị tính là unsupported (sửa trong phiên này:
+  trước đó một lỗi judge làm dừng cả lần chạy và mất kết quả).
+- CSV cho 2 người gán nhãn (Q9): `eval_results/real/faithfulness-gemma90s-run3-labels.csv`, 96 khẳng định, không kèm nhãn
+  judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron.jsonl`.
+
 ## Còn phải chạy
 
 | Ngày | Lệnh | Mục đích |
 |---|---|---|
 | ~~1–2~~ ✅ 24/12 | `eval-real --split dev --turn-budget 90` (Gemma, xem Lần 2) | Đo chất lượng model khi không bị hạn chót cắt; có file câu trả lời cho E3 |
-| 3 | `eval-faithfulness --file …answers.jsonl --judge llm --judge-model z-ai/glm-5.3:free --out …` | E3 với judge khác họ; `--export-labels` cho 2 người gán nhãn |
+| ~~3~~ ✅ 25/12 (13/19 câu) | `eval-faithfulness --file …answers.jsonl --judge llm --judge-model nvidia/nemotron-3.5-super-vl:free --budget 44 --out …` (glm bị rate limit) | E3 với judge khác họ; `--export-labels` cho 2 người gán nhãn |
 | 4–6 | `ONCOSCREEN_ABLATION=1 python -m ai_core.cli ablation --split val --model <model chính> --budget 45` | E5 trên val (18 ca × 6 cấu hình ≈ 130 lượt) |
 | 7+ | `eval-real --split val --model <model khác> --turn-budget 90 --repeat 3` | E6, mỗi model ≥ 3 lần lặp |
 
