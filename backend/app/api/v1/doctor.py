@@ -13,7 +13,14 @@ from app.schemas.encounter import CopilotAskIn, EncounterOut, FinalizeEncounterI
 from app.schemas.metrics import AgentRunOut, MetricsOut
 from app.schemas.patient import PatientProfileOut
 from app.schemas.record import PatientListItem, PatientRecordOut
-from app.services import appointment_service, encounter_service, metrics_service, record_service, scheduler
+from app.services import (
+    appointment_service,
+    encounter_service,
+    llm_health,
+    metrics_service,
+    record_service,
+    scheduler,
+)
 
 router = APIRouter()
 MAX_PAGE_SIZE = 100
@@ -103,6 +110,13 @@ def finalize(encounter_id: str, body: FinalizeEncounterIn, doctor: Doctor, db: D
 @router.get("/metrics", response_model=MetricsOut)
 def metrics(_: Doctor, db: DB):
     return metrics_service.metrics(db)
+
+
+@router.post("/llm-probe")
+def llm_probe(_: Doctor, db: DB) -> dict:
+    """O3: gọi model một lần (tốn 1 lượt quota) rồi trả trạng thái như GET /health/llm."""
+    llm_health.probe(force=True)
+    return llm_health.health(db)
 
 
 @router.get("/agent-runs", response_model=Page[AgentRunOut])

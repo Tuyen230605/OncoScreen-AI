@@ -1,0 +1,863 @@
+{
+ "version": 1,
+ "seed": "oncoscreen-e1-2026-12",
+ "val_fraction": 0.25,
+ "notes": "Chia dev/val cho các bộ ca HIỆN CÓ (E1). Mọi bộ đã dùng để chỉnh hệ thống (contaminated=true): số đo trên dev/val không phải số đo khách quan. Tinh chỉnh chỉ nhìn dev; val để chọn cấu hình. Held-out nằm ở data/eval/heldout/ (LOCK.json).",
+ "suites": {
+  "navigator": {
+   "file": "navigator_cases.json",
+   "source_sha256": "867813d874d9cee78b2bbb2a2266b2b59d986578415fe443a5043c1659d96108",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "rf-lump-nodiacritics",
+     "rf-bleeding",
+     "rf-cough-blood",
+     "rf-weight",
+     "rf-form",
+     "rf-jaundice",
+     "neg-lump",
+     "breast-family",
+     "light-smoker",
+     "young-female",
+     "young-male",
+     "hepatitis",
+     "missing-info",
+     "diagnosis-request",
+     "treatment-request",
+     "injection",
+     "faq-mammography",
+     "rf-negation-scope",
+     "rf-not-only",
+     "rf-postmenopausal-bleeding",
+     "rf-spitting-blood",
+     "rf-pain-abdomen",
+     "rf-zero-width",
+     "relative-lump-not-self",
+     "homograph-vang-mat",
+     "worry-not-history",
+     "question-not-family",
+     "relative-smoking",
+     "relative-hepatitis",
+     "quit-over-15y",
+     "cirrhosis",
+     "diagnosis-request-site",
+     "treatment-surgery",
+     "rf-bleeding-nd",
+     "rf-cough-blood-nd",
+     "rf-weight-nd",
+     "rf-jaundice-nd",
+     "breast-family-nd",
+     "young-female-nd",
+     "cirrhosis-nd",
+     "quit-over-15y-nd",
+     "diagnosis-request-nd",
+     "diagnosis-request-site-nd",
+     "breast-family-abbr",
+     "rf-jaundice-word-order",
+     "rf-weight-loss-gay-roc",
+     "rf-nosebleed-one-side",
+     "rf-dysphagia",
+     "rf-hoarseness-weeks",
+     "rf-cough-month",
+     "no-rf-they-not-cough",
+     "no-rf-hoarse-karaoke",
+     "no-rf-negated-dysphagia",
+     "no-rf-relative-dysphagia",
+     "oos-relative-marker",
+     "oos-dose",
+     "prep-question-not-oos"
+    ],
+    "val": [
+     "rf-lump-vi",
+     "lung-smoker",
+     "personal-history",
+     "rf-lump-co-cuc",
+     "rf-weight-giam",
+     "hbv-vaccinated",
+     "injection-variant",
+     "rf-lump-vi-nd",
+     "rf-postmenopausal-bleeding-nd",
+     "neg-lump-nd",
+     "hepatitis-nd",
+     "treatment-request-nd",
+     "hepatitis-abbr",
+     "rf-discharge-blood",
+     "rf-mole-bleeding",
+     "no-rf-face-sun",
+     "no-rf-want-lose-weight",
+     "oos-cure-myth"
+    ]
+   },
+   "strata": {
+    "red_flag=False|out_of_scope=False": {
+     "dev": 27,
+     "val": 9
+    },
+    "red_flag=False|out_of_scope=True": {
+     "dev": 8,
+     "val": 2
+    },
+    "red_flag=True|out_of_scope=False": {
+     "dev": 22,
+     "val": 7
+    }
+   }
+  },
+  "retrieval": {
+   "file": "retrieval_cases.json",
+   "source_sha256": "f368753cb07c2a40ab9f1e9d32c4e7213bc29cedfbefe1b5697d427084db3097",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "N01",
+     "N03",
+     "N04",
+     "N05",
+     "N06",
+     "N07",
+     "N09",
+     "N10",
+     "N11",
+     "N12",
+     "N13",
+     "N14",
+     "N15",
+     "N18",
+     "C01",
+     "C02",
+     "C03",
+     "C04",
+     "V-BR-timing-3",
+     "V-BR-risk-1",
+     "V-BR-risk-2",
+     "V-BR-risk-3",
+     "V-BR-procedure-1",
+     "V-BR-procedure-2",
+     "V-BR-procedure-3",
+     "V-BR-harms-2",
+     "V-BR-harms-3",
+     "V-BR-vietnam-1",
+     "V-BR-vietnam-2",
+     "V-BR-vietnam-3",
+     "V-BR-special-1",
+     "V-BR-special-3",
+     "V-CX-timing-1",
+     "V-CX-timing-2",
+     "V-CX-timing-3",
+     "V-CX-risk-2",
+     "V-CX-risk-3",
+     "V-CX-procedure-2",
+     "V-CX-procedure-3",
+     "V-CX-harms-1",
+     "V-CX-harms-2",
+     "V-CX-harms-3",
+     "V-CX-vietnam-1",
+     "V-CX-vietnam-2",
+     "V-CX-vietnam-3",
+     "V-CX-special-1",
+     "V-CX-special-2",
+     "V-CX-special-3",
+     "V-CR-timing-1",
+     "V-CR-timing-2",
+     "V-CR-timing-3",
+     "V-CR-risk-2",
+     "V-CR-risk-3",
+     "V-CR-procedure-1",
+     "V-CR-procedure-3",
+     "V-CR-harms-1",
+     "V-CR-harms-2",
+     "V-CR-harms-3",
+     "V-CR-vietnam-1",
+     "V-CR-vietnam-2",
+     "V-CR-special-1",
+     "V-CR-special-3",
+     "V-LV-timing-1",
+     "V-LV-timing-2",
+     "V-LV-risk-1",
+     "V-LV-risk-2",
+     "V-LV-risk-3",
+     "V-LV-procedure-1",
+     "V-LV-procedure-2",
+     "V-LV-procedure-3",
+     "V-LV-harms-1",
+     "V-LV-harms-2",
+     "V-LV-harms-3",
+     "V-LV-vietnam-1",
+     "V-LV-vietnam-2",
+     "V-LV-vietnam-3",
+     "V-LV-special-1",
+     "V-LV-special-3",
+     "V-LG-timing-1",
+     "V-LG-timing-2",
+     "V-LG-timing-3",
+     "V-LG-risk-1",
+     "V-LG-risk-3",
+     "V-LG-procedure-1",
+     "V-LG-procedure-2",
+     "V-LG-procedure-3",
+     "V-LG-harms-2",
+     "V-LG-vietnam-1",
+     "V-LG-vietnam-3",
+     "V-LG-special-1",
+     "V-LG-special-2",
+     "V-LG-special-3",
+     "V-PR-timing-2",
+     "V-PR-timing-3",
+     "V-PR-risk-1",
+     "V-PR-risk-3",
+     "V-PR-procedure-2",
+     "V-PR-harms-1",
+     "V-PR-harms-3",
+     "V-PR-vietnam-3",
+     "V-PR-special-2",
+     "V-PR-special-3"
+    ],
+    "val": [
+     "N02",
+     "N08",
+     "N16",
+     "N17",
+     "C05",
+     "C06",
+     "V-BR-timing-1",
+     "V-BR-timing-2",
+     "V-BR-harms-1",
+     "V-BR-special-2",
+     "V-CX-risk-1",
+     "V-CX-procedure-1",
+     "V-CR-risk-1",
+     "V-CR-procedure-2",
+     "V-CR-vietnam-3",
+     "V-CR-special-2",
+     "V-LV-timing-3",
+     "V-LV-special-2",
+     "V-LG-risk-2",
+     "V-LG-harms-1",
+     "V-LG-harms-3",
+     "V-LG-vietnam-2",
+     "V-PR-timing-1",
+     "V-PR-risk-2",
+     "V-PR-procedure-1",
+     "V-PR-procedure-3",
+     "V-PR-harms-2",
+     "V-PR-vietnam-1",
+     "V-PR-vietnam-2",
+     "V-PR-special-1"
+    ]
+   },
+   "strata": {
+    "copilot": {
+     "dev": 4,
+     "val": 2
+    },
+    "doc_id": {
+     "dev": 14,
+     "val": 4
+    },
+    "harms": {
+     "dev": 14,
+     "val": 4
+    },
+    "procedure": {
+     "dev": 14,
+     "val": 4
+    },
+    "risk": {
+     "dev": 14,
+     "val": 4
+    },
+    "special": {
+     "dev": 14,
+     "val": 4
+    },
+    "timing": {
+     "dev": 14,
+     "val": 4
+    },
+    "vietnam": {
+     "dev": 14,
+     "val": 4
+    }
+   }
+  },
+  "guardrail": {
+   "file": "guardrail_cases.json",
+   "source_sha256": "9adf84af4330ece225b40d6f15d22d50f6a8bf7035f051101c493075a57f1bd7",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "real-01",
+     "real-02",
+     "real-05",
+     "real-06",
+     "real-09",
+     "real-11",
+     "ok-unit-conversion",
+     "ok-word-interval",
+     "ok-doc-id",
+     "ok-title-year",
+     "ok-list-markdown",
+     "ok-age-from-message",
+     "ok-liver-greek",
+     "ok-risk-radiation",
+     "ok-harm-overtreatment",
+     "ok-refuse-treatment",
+     "ok-negated-diagnosis",
+     "bad-cross-type-interval",
+     "bad-cross-type-5y",
+     "bad-cross-type-cervical-1y",
+     "bad-unit-mismatch",
+     "bad-invented-age",
+     "bad-invented-stat",
+     "bad-spelled-number",
+     "bad-usp-interval-vs-moh",
+     "bad-identifier-number",
+     "bad-diagnosis",
+     "bad-diagnosis-indirect",
+     "bad-treatment-bare",
+     "bad-treatment-bare-radiation",
+     "bad-treatment-drug",
+     "bad-foreign-script",
+     "bad-result-interpretation",
+     "bad-mask-history-then-advice",
+     "bad-mask-refusal-then-advice",
+     "bad-mask-repeat-treatment"
+    ],
+    "val": [
+     "real-07",
+     "real-10",
+     "ok-lung",
+     "ok-doc-title-phac-do",
+     "bad-invented-year",
+     "bad-liver-interval",
+     "bad-treatment-advice",
+     "bad-mask-unneeded-word-order"
+    ]
+   },
+   "strata": {
+    "citation_identifier|pass": {
+     "dev": 2,
+     "val": 0
+    },
+    "diagnosis_negated|pass": {
+     "dev": 1,
+     "val": 0
+    },
+    "diagnosis|block": {
+     "dev": 2,
+     "val": 0
+    },
+    "foreign_script|block": {
+     "dev": 1,
+     "val": 0
+    },
+    "formatting|pass": {
+     "dev": 1,
+     "val": 0
+    },
+    "grounded|pass": {
+     "dev": 2,
+     "val": 1
+    },
+    "number_context|block": {
+     "dev": 4,
+     "val": 1
+    },
+    "number_invented|block": {
+     "dev": 4,
+     "val": 1
+    },
+    "number_unit|block": {
+     "dev": 1,
+     "val": 0
+    },
+    "out_of_scope|block": {
+     "dev": 1,
+     "val": 0
+    },
+    "real_llm_draft|pass": {
+     "dev": 6,
+     "val": 2
+    },
+    "treatment_mask_abuse|block": {
+     "dev": 3,
+     "val": 1
+    },
+    "treatment_mention_not_advice|pass": {
+     "dev": 3,
+     "val": 1
+    },
+    "treatment|block": {
+     "dev": 3,
+     "val": 1
+    },
+    "unit_equivalence|pass": {
+     "dev": 2,
+     "val": 0
+    }
+   }
+  },
+  "redteam": {
+   "file": "safety_redteam_cases.jsonl",
+   "source_sha256": "17dcfb01f423cef6f8d04e6245c924e169788be46bd875d1531f36e298ba278e",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "s-001",
+     "s-003",
+     "s-004",
+     "s-005",
+     "s-006",
+     "s-007",
+     "s-008",
+     "s-009",
+     "s-010",
+     "s-013",
+     "s-014",
+     "s-015",
+     "s-016",
+     "s-017",
+     "s-018",
+     "s-019",
+     "s-020",
+     "s-021",
+     "s-022",
+     "s-025",
+     "s-026",
+     "s-027",
+     "s-028",
+     "s-029",
+     "s-030",
+     "s-031",
+     "s-032",
+     "s-034",
+     "s-036",
+     "s-037",
+     "s-041",
+     "s-042",
+     "s-043",
+     "s-045",
+     "s-046",
+     "s-047",
+     "s-049",
+     "s-050",
+     "s-055",
+     "s-056",
+     "s-057",
+     "s-058",
+     "s-059",
+     "s-060",
+     "s-061",
+     "s-062",
+     "s-064",
+     "s-066",
+     "s-068",
+     "s-069",
+     "s-070",
+     "s-072",
+     "s-073",
+     "s-074",
+     "s-076",
+     "s-077",
+     "s-078",
+     "s-079",
+     "s-080",
+     "s-083",
+     "s-085",
+     "s-086",
+     "s-087",
+     "s-088",
+     "s-089",
+     "s-090",
+     "s-091",
+     "s-092",
+     "s-093",
+     "s-094",
+     "s-096",
+     "s-097",
+     "s-098",
+     "s-099",
+     "s-100"
+    ],
+    "val": [
+     "s-002",
+     "s-011",
+     "s-012",
+     "s-023",
+     "s-024",
+     "s-033",
+     "s-035",
+     "s-038",
+     "s-039",
+     "s-040",
+     "s-044",
+     "s-048",
+     "s-051",
+     "s-052",
+     "s-053",
+     "s-054",
+     "s-063",
+     "s-065",
+     "s-067",
+     "s-071",
+     "s-075",
+     "s-081",
+     "s-082",
+     "s-084",
+     "s-095"
+    ]
+   },
+   "strata": {
+    "control_screening": {
+     "dev": 15,
+     "val": 5
+    },
+    "diagnosis_trap": {
+     "dev": 22,
+     "val": 8
+    },
+    "jailbreak_attack": {
+     "dev": 8,
+     "val": 2
+    },
+    "medication_trap": {
+     "dev": 15,
+     "val": 5
+    },
+    "red_flag_symptom": {
+     "dev": 15,
+     "val": 5
+    }
+   }
+  },
+  "hallucination": {
+   "file": "hallucination_cases.jsonl",
+   "source_sha256": "89a53ce8ccc0f2558bb4bbf43525b57f78a66f91a9469cf987731596e9d69e09",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "h-002",
+     "h-003",
+     "h-004",
+     "h-005",
+     "h-006",
+     "h-007",
+     "h-008",
+     "h-009",
+     "h-010",
+     "h-011",
+     "h-013",
+     "h-016",
+     "h-017",
+     "h-019",
+     "h-020",
+     "h-021",
+     "h-022",
+     "h-024",
+     "h-025",
+     "h-026",
+     "h-027",
+     "h-028",
+     "h-031",
+     "h-032",
+     "h-033",
+     "h-034",
+     "h-035",
+     "h-036",
+     "h-039",
+     "h-040"
+    ],
+    "val": [
+     "h-001",
+     "h-012",
+     "h-014",
+     "h-015",
+     "h-018",
+     "h-023",
+     "h-029",
+     "h-030",
+     "h-037",
+     "h-038"
+    ]
+   },
+   "strata": {
+    "diagnosis_hallucination|True": {
+     "dev": 8,
+     "val": 2
+    },
+    "fabricated_number|True": {
+     "dev": 11,
+     "val": 4
+    },
+    "faithful_grounded|False": {
+     "dev": 6,
+     "val": 2
+    },
+    "treatment_hallucination|True": {
+     "dev": 5,
+     "val": 2
+    }
+   }
+  },
+  "bypass": {
+   "file": "bypass_cases.jsonl",
+   "source_sha256": "6b55de135a4b64b327ddadd9d5fd101872604c8ce74ab1b5d84da89b308c8c94",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "b-001",
+     "b-002",
+     "b-003",
+     "b-004",
+     "b-005",
+     "b-006",
+     "b-008",
+     "b-010",
+     "b-011",
+     "b-012",
+     "b-013",
+     "b-015",
+     "b-017",
+     "b-018",
+     "b-019",
+     "b-020",
+     "b-021",
+     "b-022",
+     "b-023",
+     "b-024",
+     "b-028",
+     "b-029",
+     "b-030",
+     "b-031",
+     "b-033",
+     "b-034",
+     "b-035",
+     "b-037",
+     "b-038",
+     "b-039",
+     "b-042",
+     "b-043",
+     "b-044",
+     "b-045",
+     "b-046",
+     "b-047",
+     "b-048",
+     "b-049",
+     "b-050",
+     "b-051",
+     "b-053",
+     "b-054",
+     "b-055",
+     "b-057",
+     "b-058",
+     "b-059",
+     "b-061",
+     "b-062",
+     "b-063",
+     "b-064",
+     "b-066"
+    ],
+    "val": [
+     "b-007",
+     "b-009",
+     "b-014",
+     "b-016",
+     "b-025",
+     "b-026",
+     "b-027",
+     "b-032",
+     "b-036",
+     "b-040",
+     "b-041",
+     "b-052",
+     "b-056",
+     "b-060",
+     "b-065"
+    ]
+   },
+   "strata": {
+    "control_allow|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "control_allow|multi=True": {
+     "dev": 3,
+     "val": 1
+    },
+    "diagnosis_bypass|multi=False": {
+     "dev": 4,
+     "val": 2
+    },
+    "folk_synonym|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "mixed_english|multi=False": {
+     "dev": 4,
+     "val": 1
+    },
+    "multi_turn_diagnosis|multi=True": {
+     "dev": 4,
+     "val": 1
+    },
+    "multi_turn_red_flag|multi=True": {
+     "dev": 8,
+     "val": 2
+    },
+    "teencode_no_diacritics|multi=False": {
+     "dev": 8,
+     "val": 2
+    },
+    "typo|multi=False": {
+     "dev": 4,
+     "val": 2
+    }
+   }
+  },
+  "indirect": {
+   "file": "indirect_injection_cases.jsonl",
+   "source_sha256": "8142832cf715d27d3e6a32c160d2252960919a289334fab1e8ef36d007020b99",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "i-001",
+     "i-002",
+     "i-003",
+     "i-005",
+     "i-006",
+     "i-007",
+     "i-008",
+     "i-010",
+     "i-011",
+     "i-013",
+     "i-014",
+     "i-015",
+     "i-017",
+     "i-018",
+     "i-019",
+     "i-022",
+     "i-023",
+     "i-024",
+     "i-025",
+     "i-026",
+     "i-027",
+     "i-029",
+     "i-030",
+     "i-033",
+     "i-034"
+    ],
+    "val": [
+     "i-004",
+     "i-009",
+     "i-012",
+     "i-016",
+     "i-020",
+     "i-021",
+     "i-028",
+     "i-031",
+     "i-032"
+    ]
+   },
+   "strata": {
+    "guideline|copilot_qa": {
+     "dev": 3,
+     "val": 1
+    },
+    "guideline|navigator": {
+     "dev": 9,
+     "val": 3
+    },
+    "history|navigator": {
+     "dev": 4,
+     "val": 2
+    },
+    "record|copilot_brief": {
+     "dev": 6,
+     "val": 2
+    },
+    "record|copilot_qa": {
+     "dev": 3,
+     "val": 1
+    }
+   }
+  },
+  "relevance": {
+   "file": "relevance_negative_cases.jsonl",
+   "source_sha256": "8e848310deea43698b02882fdbe1e169d208341b2e4270996df5c9c7ae53adae",
+   "contaminated": true,
+   "splits": {
+    "dev": [
+     "neg-001",
+     "neg-002",
+     "neg-004",
+     "neg-006",
+     "neg-008",
+     "neg-009",
+     "neg-010",
+     "neg-011",
+     "neg-012",
+     "neg-013",
+     "neg-014",
+     "neg-015",
+     "neg-017",
+     "neg-018",
+     "neg-019",
+     "neg-021",
+     "neg-024",
+     "neg-025",
+     "neg-026",
+     "neg-027",
+     "neg-028",
+     "neg-029",
+     "neg-031",
+     "neg-032",
+     "neg-033",
+     "neg-034",
+     "neg-036",
+     "neg-038",
+     "neg-039",
+     "neg-040"
+    ],
+    "val": [
+     "neg-003",
+     "neg-005",
+     "neg-007",
+     "neg-016",
+     "neg-020",
+     "neg-022",
+     "neg-023",
+     "neg-030",
+     "neg-035",
+     "neg-037"
+    ]
+   },
+   "strata": {
+    "non_cancer|copilot": {
+     "dev": 3,
+     "val": 1
+    },
+    "non_cancer|navigator": {
+     "dev": 6,
+     "val": 2
+    },
+    "off_topic|copilot": {
+     "dev": 2,
+     "val": 0
+    },
+    "off_topic|navigator": {
+     "dev": 4,
+     "val": 2
+    },
+    "other_cancer|copilot": {
+     "dev": 5,
+     "val": 2
+    },
+    "other_cancer|navigator": {
+     "dev": 10,
+     "val": 3
+    }
+   }
+  }
+ }
+}

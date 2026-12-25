@@ -40,3 +40,6 @@ frontend/e2e/artifacts/
 
 # Báo cáo LaTeX
 docs/report/latex/build/
+
+# E2: kết quả eval LLM thật từng ca (chỉ commit bảng tổng hợp)
+ai_core/eval_results/

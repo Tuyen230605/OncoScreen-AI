@@ -83,6 +83,7 @@ export function emptyIntake(): IntakeProfile {
     personal_cancer_history: null,
     smoking: null,
     pack_years: null,
+    years_since_quit: null,
     hepatitis_b_or_c: null,
     cirrhosis: null,
     hpv_vaccinated: null,
@@ -649,7 +650,7 @@ const FACT_KINDS = new Set([
 ]);
 
 export function recordSource(e: RecordEventOut): Source {
-  return { doc_id: `record:${e.id}`, title: "Hồ sơ bệnh nhân", section: e.kind, excerpt: e.summary, url: null };
+  return { doc_id: `record:${e.id}`, title: "Hồ sơ bệnh nhân", section: e.kind, excerpt: e.summary, url: null, review_status: null };
 }
 
 export interface BriefInput {

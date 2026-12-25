@@ -22,7 +22,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 
+from ai_core.context import clip_history
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
+from ai_core.guardrails.injection import injection_reason
 from ai_core.guardrails.safety import (
     generated_text_problem,
     is_out_of_scope_request,
@@ -30,8 +32,9 @@ from ai_core.guardrails.safety import (
     quantities,
     unsafe_output,
 )
+from ai_core.llm import GRAPH_RECURSION_LIMIT, turn_deadline
 from ai_core.observability import new_trace_id, traced
-from ai_core.prompts import NAVIGATOR_PROMPT, NAVIGATOR_SYSTEM_PROMPT
+from ai_core.prompts import INTAKE_EXTRACT_SYSTEM_PROMPT, NAVIGATOR_PROMPT, NAVIGATOR_SYSTEM_PROMPT
 from ai_core.rag.retriever import (
     doc_meta,
     excluded_by_age,
@@ -61,17 +64,30 @@ from ai_core.text import (
     fold,
     is_explanation_question,
     mentioned_cancer_types,
+    relevance_gate,
 )
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
-from ai_core.tools.red_flag_detector import flags_for_codes, relative_codes_from_text, result_for_codes
+from ai_core.tools.red_flag_detector import (
+    codes_from_text,
+    flags_for_codes,
+    relative_codes_from_text,
+    result_for_codes,
+)
+from ai_core.tools.semantic_red_flag import SemanticHit
+from ai_core.tools.semantic_red_flag import get_detector as get_semantic_detector
 from ai_core.tools.triage import triage
 
 logger = logging.getLogger(__name__)
 AGENT = "navigator"
 
 _GENDER_VI = {Gender.female: "nữ", Gender.male: "nam", Gender.other: "giới tính khác"}
-_MISSING_VI = {"age": "tuổi", "gender": "giới tính", "pack_years": "số gói-năm đã hút (số gói/ngày × số năm)"}
+_MISSING_VI = {
+    "age": "tuổi",
+    "gender": "giới tính",
+    "pack_years": "số gói-năm đã hút (số gói/ngày × số năm)",
+    "years_since_quit": "đã bỏ thuốc được bao nhiêu năm",
+}
 ABSTAIN_VI = (
     "Mình chưa đủ thông tin từ các hướng dẫn hiện có để trả lời chính xác câu hỏi này; "
     "bạn nên trao đổi trực tiếp với bác sĩ."
@@ -99,6 +115,7 @@ class NavigatorState(TypedDict, total=False):
     insufficient: bool
     next_action: NextAction
     booking_hint: BookingHint | None
+    deadline: float  # R1: mốc time.monotonic() hết ngân sách gọi LLM của lượt
 
 
 class _ExtractedIntake(BaseModel):
@@ -108,6 +125,7 @@ class _ExtractedIntake(BaseModel):
     gender: Gender | None = None
     smoking: bool | None = None
     pack_years: float | None = Field(default=None, ge=0)
+    years_since_quit: float | None = Field(default=None, ge=0, le=100)
     hepatitis_b_or_c: bool | None = None
 
 
@@ -128,6 +146,7 @@ _HIGH_RISK_TOPIC = re.compile(
 # Bằng chứng trong lời người dùng cho từng trường LLM trích xuất (LLM thật từng bịa "hút thuốc 25 gói-năm" cho câu hỏi
 # về chụp nhũ ảnh). So khớp giới trên văn bản có dấu: bỏ dấu thì "năm" → "nam".
 _SMOKING_EVIDENCE = re.compile(r"\b(hut thuoc|thuoc la|thuoc lao|xi ga|goi.?nam|bo thuoc|cai thuoc|hut)\b")
+_QUIT_EVIDENCE = re.compile(r"\b(bo|cai|ngung|dung)( hut)? thuoc\b")
 _HEPATITIS_EVIDENCE = re.compile(r"\b(viem gan|hbv|hcv)\b")
 _FEMALE_EVIDENCE = re.compile(r"(?<!\w)(nữ|phụ nữ|con gái|đàn bà|nu|phu nu)(?!\w)")
 _MALE_EVIDENCE = re.compile(r"(?<!\w)(nam|đàn ông|con trai|nam giới|dan ong)(?!\w)")
@@ -188,6 +207,11 @@ def ground_extraction(extracted: IntakeProfile, message: str) -> tuple[IntakePro
         _SMOKING_EVIDENCE.search(folded) and f"{pack_years:g}" in {n.replace(",", ".") for n in numbers}
     ):
         drop("pack_years")
+    quit_years = data.get("years_since_quit")
+    if quit_years is not None and not (
+        _QUIT_EVIDENCE.search(folded) and f"{quit_years:g}" in {n.replace(",", ".") for n in numbers}
+    ):
+        drop("years_since_quit")
     if data.get("hepatitis_b_or_c") is not None and not _HEPATITIS_EVIDENCE.search(folded):
         drop("hepatitis_b_or_c")
     return IntakeProfile.model_validate(data), dropped
@@ -284,6 +308,25 @@ def summarize_suggestions(suggestions: list[ScreeningSuggestion]) -> list[str]:
     return lines
 
 
+def _split_symptom_codes(history: list[ChatTurn], message: str, known: list[str]) -> list[str]:
+    """S2: triệu chứng kể tách qua hai lượt ("Em sờ thấy" ⏎ "một cục cứng ở ngực") — quét lượt người dùng liền trước
+    ghép với tin nhắn hiện tại. Chỉ ghép MỘT lượt trước để hạn chế ghép nhầm hai ý không liên quan."""
+    previous = next((t.content for t in reversed(history) if t.role == "user"), None)
+    if not previous:
+        return []
+    combined = codes_from_text(f"{expand_abbreviations(previous)} {message}")
+    return [c for c in combined if c not in known]
+
+
+def _semantic_symptom(history: list[ChatTurn], message: str) -> SemanticHit | None:
+    """Tin nhắn hiện tại, có ngữ cảnh là lượt người dùng liền trước (như `_split_symptom_codes`)."""
+    detector = get_semantic_detector()
+    if detector is None:
+        return None
+    previous = next((t.content for t in reversed(history) if t.role == "user"), None)
+    return detector.detect(message, context=previous)
+
+
 class NavigatorAgent:
     def __init__(self, use_llm: bool = True, dense: bool = True) -> None:
         self.use_llm = use_llm
@@ -334,12 +377,15 @@ class NavigatorAgent:
                 message=expand_abbreviations((message or "").strip()) or None,
                 answers=answers,
                 # Lượt cũ có dấu hiệu injection không được đưa vào prompt (chống injection qua lịch sử).
-                history=[t for t in history if not looks_like_prompt_injection(t.content)][-8:],
+                # C1: giữ các lượt gần nhất vừa ngân sách token (red-flag nằm ở intake, không phụ thuộc lịch sử).
+                history=clip_history([t for t in history if not injection_reason(t.content)]),
                 intake=intake,
                 trace_id=new_trace_id("nav"),
                 trace_events=[],
                 sources=[],
-            )
+                deadline=turn_deadline(),
+            ),
+            config={"recursion_limit": GRAPH_RECURSION_LIMIT},
         )
         return NavigatorReply(
             reply=state["reply"],
@@ -377,10 +423,21 @@ class NavigatorAgent:
         intake = intake_tool.from_answers(state["intake"], state.get("answers", []))
         extractor = "rules"
         message = state.get("message")
+        multi_turn_codes: list[str] = []
         if message:
             intake = intake_tool.from_text(intake, message)
+            multi_turn_codes = _split_symptom_codes(state.get("history", []), message, intake.symptom_codes)
+            if multi_turn_codes:
+                intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, *multi_turn_codes]})
+        semantic = None
+        if message and not result_for_codes(intake.symptom_codes).detected:
+            # Lớp 2 (Q12-b): luật không bắt được → so khớp ngữ nghĩa; chỉ được THÊM cờ.
+            semantic = _semantic_symptom(state.get("history", []), message)
+            if semantic is not None:
+                intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, semantic.code]})
         # Red-flag tính từ luật TRƯỚC mọi lời gọi LLM (S3): có cờ thì không gọi LLM trích xuất.
         red_flag = result_for_codes(intake.symptom_codes)
+        extract_error: str | None = None
         if (
             message
             and self.use_llm
@@ -388,7 +445,7 @@ class NavigatorAgent:
             and not state.get("injection")
             and intake_tool.missing_info(intake)
         ):
-            extracted = self._llm_extract(message, state["trace_id"])
+            extracted, extract_error = self._llm_extract(message, state["trace_id"], state.get("deadline"))
             if extracted is not None:
                 extracted, dropped = ground_extraction(extracted, message)
                 if dropped:
@@ -397,12 +454,21 @@ class NavigatorAgent:
                     )
                 intake = intake_tool.merge(intake, extracted)
                 extractor = "rules+llm"
+        attrs: dict = {"extractor": extractor, "red_flag": red_flag.detected}
+        if multi_turn_codes:
+            attrs["red_flag_multi_turn"] = True
+        if semantic is not None:
+            attrs["red_flag_layer"] = "semantic"
+            attrs["semantic_similarity"] = round(semantic.similarity, 3)
+            attrs["semantic_margin"] = round(semantic.margin, 3)
+        if extract_error:
+            attrs["llm_error_type"] = extract_error
         return {
             "intake": intake,
             "red_flag": red_flag,
             "relative_flags": relative_codes_from_text(message) if message else [],
             "missing": intake_tool.missing_info(intake),
-            "trace_attrs": {"extractor": extractor, "red_flag": red_flag.detected},
+            "trace_attrs": attrs,
         }
 
     def _eligibility(self, state: NavigatorState) -> dict:
@@ -424,6 +490,10 @@ class NavigatorAgent:
         Hai quy tắc nới (vẫn giữ lọc giới + đối tượng): tài liệu liên quan nhất bị loại *chỉ vì tuổi* (câu hỏi về
         mốc tuổi sắp tới), hoặc bị loại vì nguy cơ mà không có tài liệu nguy cơ trung bình cùng loại ung thư.
         """
+        gate = relevance_gate(state.get("message") or "")
+        if gate:
+            # Q7: câu hỏi ngoài miền/ngoài kho → không trích đoạn guideline (gợi ý theo luật vẫn giữ nguồn của luật).
+            return {"sources": [], "trace_attrs": {"source_count": 0, "relevance_gate": gate.split(":")[0]}}
         topics = " ".join(LABEL_VI[s.cancer_type] for s in state.get("suggestions", []))
         query = expand_synonyms(f"{state['message']} {topics}".strip())
         intake = state["intake"]
@@ -506,7 +576,7 @@ class NavigatorAgent:
                 "insufficient": insufficient,
                 "trace_attrs": {"generator": "template"},
             }
-        draft, problem = self._llm_reply(state)
+        draft, problem, error_type = self._llm_reply(state)
         if draft is None and problem == "insufficient_evidence":
             # LLM tự nhận thiếu căn cứ → câu trả lời mẫu xác định, không dùng văn bản LLM.
             return {
@@ -520,7 +590,8 @@ class NavigatorAgent:
                 "reply": note + template,
                 "reply_sources": template_sources,
                 "insufficient": insufficient,
-                "trace_attrs": {"generator": "template_fallback", "guard": problem},
+                "trace_attrs": {"generator": "template_fallback", "guard": problem}
+                | ({"llm_error_type": error_type} if error_type else {}),
             }
         reply, sources = draft
         return {
@@ -613,27 +684,36 @@ class NavigatorAgent:
         insufficient = bool(message) and not state.get("out_of_scope") and not sources
         return "\n".join(parts), sources, insufficient
 
-    def _llm_extract(self, message: str, trace_id: str) -> IntakeProfile | None:
-        from ai_core.llm import get_chat_model
+    def _llm_extract(
+        self, message: str, trace_id: str, deadline: float | None = None
+    ) -> tuple[IntakeProfile | None, str | None]:
+        """Trả `(hồ sơ trích xuất | None, nhãn lỗi LLM | None)`."""
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         try:
-            model = get_chat_model().with_structured_output(_ExtractedIntake)
-            raw = model.invoke(
+            raw = invoke_structured(
+                _ExtractedIntake,
                 [
-                    SystemMessage(
-                        content="Trích xuất thông tin người dùng nói RÕ về bản thân. Không suy đoán; thiếu thì để null."
-                    ),
+                    SystemMessage(content=INTAKE_EXTRACT_SYSTEM_PROMPT),
                     HumanMessage(content=message),
-                ]
+                ],
+                deadline,
             )
             data = _ExtractedIntake.model_validate(raw)
         except Exception as exc:  # noqa: BLE001 — trích xuất LLM chỉ là bổ trợ cho luật
-            logger.warning("intake_llm_unavailable trace_id=%s error_type=%s", trace_id, type(exc).__name__)
-            return None
-        return IntakeProfile(**data.model_dump())
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "intake_llm_unavailable trace_id=%s error_type=%s llm_error_type=%s",
+                trace_id,
+                type(exc).__name__,
+                kind,
+            )
+            return None, kind
+        return IntakeProfile(**data.model_dump()), None
 
-    def _llm_reply(self, state: NavigatorState) -> tuple[tuple[str, list[Source]] | None, str]:
-        from ai_core.llm import get_chat_model
+    def _llm_reply(self, state: NavigatorState) -> tuple[tuple[str, list[Source]] | None, str, str | None]:
+        """Trả `(bản nháp | None, kết quả guard, nhãn lỗi LLM | None)`."""
+        from ai_core.llm import classify_llm_error, invoke_structured
 
         suggestions = state.get("suggestions", [])
         allowed = {src.doc_id: src for s in suggestions for src in s.sources}
@@ -651,32 +731,45 @@ class NavigatorAgent:
                 [f.model_dump(mode="json") for f in state.get("risk_factors", [])], ensure_ascii=False
             ),
             sources=json.dumps([s.model_dump(mode="json") for s in allowed.values()], ensure_ascii=False),
-            history=json.dumps([t.model_dump() for t in state.get("history", [])], ensure_ascii=False),
+            # S1: lượt cũ có dấu hiệu chỉ dẫn cho AI không vào prompt (trước đây chỉ lọc ở bước trích xuất intake).
+            history=json.dumps(
+                [t.model_dump() for t in state.get("history", []) if not injection_reason(t.content)],
+                ensure_ascii=False,
+            ),
             message=state["message"],
         )
         try:
-            model = get_chat_model().with_structured_output(_DraftReply)
             draft = _DraftReply.model_validate(
-                model.invoke([SystemMessage(content=NAVIGATOR_SYSTEM_PROMPT), HumanMessage(content=prompt)])
+                invoke_structured(
+                    _DraftReply,
+                    [SystemMessage(content=NAVIGATOR_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                    state.get("deadline"),
+                )
             )
         except Exception as exc:  # noqa: BLE001 — LLM lỗi → câu trả lời mẫu
-            logger.warning("navigator_llm_unavailable trace_id=%s error_type=%s", state["trace_id"], type(exc).__name__)
-            return None, "llm_error"
+            kind = classify_llm_error(exc)
+            logger.warning(
+                "navigator_llm_unavailable trace_id=%s error_type=%s llm_error_type=%s",
+                state["trace_id"],
+                type(exc).__name__,
+                kind,
+            )
+            return None, "llm_error", kind
         reply = draft.reply.strip()
         citations = [allowed[d] for d in dict.fromkeys(draft.source_ids) if d in allowed]
         if not reply:
-            return None, "empty"
+            return None, "empty", None
         if problem := unsafe_output(reply):  # chữ nước ngoài / chẩn đoán / tư vấn điều trị / diễn giải kết quả
-            return None, problem
+            return None, problem, None
         if draft.insufficient_evidence:
-            return None, "insufficient_evidence"
+            return None, "insufficient_evidence", None
         if not citations:
             if _is_clarifying_question(reply, state):
                 # Hỏi lại thông tin còn thiếu, không khẳng định gì → không cần nguồn (đo với LLM thật 29/11/2026:
                 # câu "bạn bao nhiêu tuổi, giới tính gì?" bị loại vì "uncited").
-                return (strip_source_ids(reply, allowed), []), "pass_clarify"
-            return None, "uncited"
+                return (strip_source_ids(reply, allowed), []), "pass_clarify", None
+            return None, "uncited", None
         by_type, general = _reply_evidence(state, allowed)
         if generated_text_problem(reply, by_type, general):
-            return None, "ungrounded_number"
-        return (strip_source_ids(reply, allowed), citations), "pass"
+            return None, "ungrounded_number", None
+        return (strip_source_ids(reply, allowed), citations), "pass", None

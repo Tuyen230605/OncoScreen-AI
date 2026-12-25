@@ -1,6 +1,6 @@
 # 08 — Kho dữ liệu tri thức: hiện trạng & tích hợp
 
-> Cập nhật 29/11/2026 trên nhánh `feature/plan-execution-nov` (sau khi gộp `main` có commit `ad5f4c8` "Sua data").
+> Cập nhật 29/11/2026 (sửa số liệu lệch ngày 10/12/2026) trên nhánh `feature/plan-execution-nov` (sau khi gộp `main` có commit `ad5f4c8` "Sua data").
 > Quy tắc thu thập/chuẩn hoá: [`ai_core/data/guidelines/README.md`](../ai_core/data/guidelines/README.md). Quyết định phạm vi: [ADR-0004](adr/0004-giu-cancer-type-6-loai.md).
 
 Repo có **hai** nơi chứa dữ liệu. `ai_core/data/` là kho hệ thống đang dùng. `vinh-data/` là kho do đội dữ liệu thu thập; hệ thống
@@ -11,9 +11,9 @@ Repo có **hai** nơi chứa dữ liệu. `ai_core/data/` là kho hệ thống �
 | Thành phần | Số lượng | Vai trò |
 |---|---|---|
 | `guidelines/*.md` | **28 tài liệu / 253 chunk** (mục 1.1) | RAG + nguồn cho mọi gợi ý; lọc theo `audience`, giới, tuổi, nguy cơ |
-| `screening_rules.json` | **11 luật, v0.4**: vú 4 luật + gan 2 luật theo Bộ Y tế; cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt theo USPSTF | Eligibility engine; mỗi luật trỏ `doc_id` + `section` của bản biên tập gốc hoặc bản trích nguyên văn |
+| `screening_rules.json` | **11 luật, v0.5** (24/12/2026; v0.4 + ghi rõ nghĩa `smoking`, tiêu chí USPSTF "bỏ thuốc < 15 năm" qua `years_since_quit`, loại trừ người đã từng mắc ung thư ở mục `exclusions`; `review_status: draft`): vú 4 luật + gan 2 luật theo Bộ Y tế; cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt theo USPSTF | Eligibility engine; mỗi luật trỏ `doc_id` + `section` của bản biên tập gốc hoặc bản trích nguyên văn |
 | `red_flags.json` | **7 nhóm, 44 mẫu**: khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, triệu chứng kéo dài (nuốt nghẹn, khàn tiếng/ho kéo dài, nốt ruồi thay đổi) | Ngắt luồng trước LLM |
-| `questionnaire.json` | 14 câu, có `depends_on` | Bảng hỏi nhanh |
+| `questionnaire.json` | 17 câu, có `depends_on` | Bảng hỏi nhanh |
 | `services.json` | 9 dịch vụ mô phỏng | Đặt lịch, triage |
 | `eval/navigator_cases.json` | 75 ca golden set (29 có / 46 không red-flag) | `cli eval` |
 | `eval/retrieval_cases.json` | 132 ca (24 theo `doc_id` + 108 ca độ phủ) | `cli eval-retrieval` |
@@ -29,7 +29,7 @@ Repo có **hai** nơi chứa dữ liệu. `ai_core/data/` là kho hệ thống �
 | Tóm tắt tiếng Việt do AI soạn (`authored_by: ai_summary`) | 7 | `patient` | Cách làm, chuẩn bị, lợi ích/tác hại cho 6 loại + tình hình hướng dẫn Việt Nam. Hiển thị luôn kèm cảnh báo "chưa được bác sĩ thẩm định"; không nhắc chu kỳ |
 | Nhập chọn lọc từ `vinh-data` cũ | 11 | 4 `patient` + 7 `clinician` | 4 tóm tắt NCCN 2025 nhóm nguy cơ cao; 6 NCI PDQ bản chuyên gia + USPSTF 2019 BRCA (tiếng Anh, chỉ Copilot). Sinh bởi `ai_core/scripts/import_vinh_data.py` |
 
-Tất cả `review_status: draft` — chưa có bác sĩ duyệt (task #10, nhóm không có bác sĩ thẩm định).
+Tất cả `review_status: draft` — chưa có bác sĩ duyệt (task #10, nhóm không có bác sĩ thẩm định). Giới hạn này được hiển thị trên UI và mô tả ở [`CLINICAL_LIMITATIONS.md`](CLINICAL_LIMITATIONS.md).
 
 ### 1.2 Chỉ số hiện tại (MockAgent, 29/11/2026)
 
@@ -77,13 +77,23 @@ mục, đặt lại `audience`/tuổi/nguy cơ, ghi `origin`).
    không để người dân đọc guideline nước ngoài mâu thuẫn luật S2.
 2. Bộ eval mới → chép **nguyên nhãn** vào `ai_core/data/eval/`, đo baseline trước khi sửa code, ghi cả số trước/sau. Nhãn sai thì báo đội dữ liệu.
 3. Luật tầm soát (`screening_rules.json`) chỉ đổi khi có nguồn chính thức, ưu tiên Bộ Y tế; không gộp đề xuất tự động.
-4. Mọi thay đổi phải giữ: `pytest -q` pass; `cli eval` recall 100%, citation 100%, diagnosis-language 0%; các sàn trong `tests/test_eval.py`.
+4. Chạy `python ai_core/scripts/data_quality_report.py --check` (D1) và đọc [`reports/data_quality.md`](reports/data_quality.md):
+   không được có lỗi (thiếu `source.yaml`, luật trỏ tới mục không tồn tại, dòng nghi chỉ dẫn cho AI); cảnh báo mới (luật ↔
+   tài liệu, chunk gần trùng, tài liệu quá 5 năm) phải được người xem. CI chạy việc này cùng eval truy xuất khi
+   `guidelines/**`, `raw_data/**` hoặc `screening_rules.json` đổi (`.github/workflows/data-quality.yml`).
+5. Mọi thay đổi phải giữ: `pytest -q` pass; `cli eval` recall 100%, citation 100%, diagnosis-language 0%; các sàn trong `tests/test_eval.py`.
    Đổi red-flag thì đồng bộ `frontend/src/mocks/fixtures.ts` (`RED_FLAG_DEFS` chép từ `red_flags.json`).
 
 ## 5. Còn thiếu
 
+Báo cáo chất lượng dữ liệu tự động: [`reports/data_quality.md`](reports/data_quality.md) (D1). Lần chạy 23/12/2026:
+28 tài liệu, 253 chunk, 0 lỗi, 51 cảnh báo (24/12/2026; trước đó 69 — đã chép `publication_date` từ `source.yaml` vào
+frontmatter 18 tài liệu, 11 file nhập vinh-data qua `import_vinh_data.py`). Trong đó: 0/28 đã duyệt; 7 tài liệu quá 5 năm; 12 `source.yaml` chưa ghi sha256 file gốc; 5 chỗ luật ↔ tài
+liệu lệch nhau (ví dụ luật đại trực tràng ghi chu kỳ 12 tháng nhưng mục «Khuyến nghị» được trích không ghi chu kỳ; tài liệu
+NCCN tuyến tiền liệt 40–75 tuổi gắn `audience: patient` trong khi luật là 55–69); 150/253 chunk chạm trần 400 từ.
+
 - Bác sĩ duyệt nội dung (`review_status`), gán nhãn golden set ≥ 100 ca.
 - Hướng dẫn tầm soát Bộ Y tế cho cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt (chưa có văn bản quốc gia tương ứng tại thời điểm rà).
 - Một bộ ca **mới, chưa ai trong nhóm AI Core xem**, để đo lại red-flag/guardrail khách quan (bộ red-team hiện tại đã dùng để sửa).
-- `eval --real` / `eval-redteam --real` với LLM thật.
+- `eval --real` / `eval-redteam --real` với LLM thật trên **toàn bộ** bộ ca (mới chạy thật trên tập con: 20 ca và 48 lượt Gemma, `05_AGENT_RELIABILITY.md` §7).
 - Ngưỡng liên quan cho truy xuất: hỏi loại ung thư không có trong kho (dạ dày, tuyến giáp) vẫn trích đoạn không liên quan.

@@ -7,6 +7,7 @@ risk_level: high
 language: en
 audience: clinician
 jurisdiction: US
+publication_date: '2019-08-20'
 document_type: guideline
 review_status: draft
 origin: vinh-data/guidelines/other-uspstf-2019-brca-risk-assessment-en.md@861a7cd

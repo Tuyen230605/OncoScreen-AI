@@ -1173,6 +1173,26 @@ export const getMetrics = () =>
       agent_insufficient_rate: runs.length ? runs.filter((r) => r.insufficient_evidence).length / runs.length : 0,
       agent_latency_ms_p50: quantile(latencies, 0.5),
       agent_latency_ms_p95: quantile(latencies, 0.95),
+      // Mock không gọi LLM: không có token, chi phí 0.
+      llm_runs: 0,
+      llm_calls_per_request: 0,
+      tokens_per_request_p50: 0,
+      tokens_per_request_p95: 0,
+      usage_estimated_ratio: 0,
+      cost_usd_total: 0,
+      cost_known_ratio: 1,
+      cost_per_request: 0,
+      cost_per_successful_task: 0,
+      cost_per_patient_journey: 0,
+      llm_error_rate: 0,
+      llm_errors_by_reason: {},
+      red_flag_semantic: "on",
+      alerts: [],
+      review_seconds_p50: 0,
+      approved_unedited_rate: 0,
+      fast_unedited_rate: 0,
+      review_by_doctor: [],
+      approval_integrity_mismatches: 0,
     };
   });
 

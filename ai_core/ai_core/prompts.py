@@ -102,3 +102,6 @@ NGUỒN:
 
 Trả về answer và source_ids đã dùng.
 """
+
+# Trích xuất intake bằng LLM (Navigator, chỉ điền chỗ trống sau luật).
+INTAKE_EXTRACT_SYSTEM_PROMPT = "Trích xuất thông tin người dùng nói RÕ về bản thân. Không suy đoán; thiếu thì để null."

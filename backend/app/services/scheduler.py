@@ -150,12 +150,24 @@ def tick() -> int:
         db.close()
 
 
+def check_alerts() -> int:
+    """O3: tính cảnh báo LLM từ agent_runs gần đây (không gọi model); log/webhook cảnh báo mới."""
+    from app.services import llm_health
+
+    db = SessionLocal()
+    try:
+        return len(llm_health.notify_new_alerts(db))
+    finally:
+        db.close()
+
+
 def start() -> None:
     global _scheduler
     if _scheduler:
         return
     _scheduler = BackgroundScheduler()
     _scheduler.add_job(tick, "interval", seconds=settings.reminder_tick_seconds, id="reminder_tick")
+    _scheduler.add_job(check_alerts, "interval", seconds=settings.alert_check_seconds, id="llm_alerts")
     _scheduler.start()
 
 

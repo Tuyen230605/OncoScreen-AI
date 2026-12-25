@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     # Giới hạn tạo phiên tư vấn Navigator (endpoint công khai) theo IP / tài khoản; 0 = tắt.
     consult_create_limit: int = 10
     consult_create_window_seconds: int = 600
+    # O3 — sức khoẻ LLM & cảnh báo. Probe tốn 1 lời gọi: chỉ lúc khởi động + khi bác sĩ bấm, cache 1 giờ.
+    llm_probe_on_startup: bool = True
+    llm_probe_ttl_seconds: int = 3600
+    alert_window_minutes: int = 60
+    alert_min_runs: int = 5
+    alert_error_rate: float = 0.2
+    alert_check_seconds: int = 300
+    alert_webhook_url: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

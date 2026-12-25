@@ -51,6 +51,7 @@ export interface TokenOut {
 export interface Lifestyle {
   smoking?: boolean;
   pack_years?: number;
+  years_since_quit?: number; // V1: số năm đã bỏ thuốc (USPSTF: < 15 vẫn đủ điều kiện CT phổi)
   hepatitis_b_or_c?: boolean;
   cirrhosis?: boolean;
   alcohol?: "none" | "light" | "heavy";
@@ -91,12 +92,15 @@ export interface Answer {
 }
 
 // ---------- AI shared
+export type SourceReviewStatus = "draft" | "reviewed";
 export interface Source {
   doc_id: string; // guideline doc_id hoặc "record:<event_id>" (Copilot)
   title: string;
   section: string | null;
   excerpt: string;
   url: string | null;
+  /** E4: trạng thái bác sĩ duyệt của guideline (lấy từ kho); null với nguồn hồ sơ; thiếu ở dữ liệu lưu trước E4. */
+  review_status?: SourceReviewStatus | null;
 }
 export interface RedFlag {
   code: string;
@@ -135,11 +139,24 @@ export interface PlanItem {
   sources: Source[];
   priority: number;
 }
+/** V1 — kết quả dựa trên gì. `approval_status` do backend đặt khi bác sĩ kết thúc khám. Bệnh nhân không thấy. */
+export interface Provenance {
+  evidence: string[]; // doc_id guideline đã dùng
+  rule_ids: string[];
+  rules_version: string;
+  prompt_version: string;
+  model: string;
+  index_version: string | null;
+  corpus_version: string | null;
+  index_stale: boolean | null;
+  approval_status: "draft" | "approved" | "edited";
+}
 export interface ScreeningPlan {
   items: PlanItem[];
   general_advice: string;
   generated_at: string;
   model: string;
+  provenance?: Provenance | null;
 }
 export interface EducationContent {
   cancer_type: CancerType;
@@ -168,8 +185,9 @@ export interface IntakeProfile {
   gender: Gender | null;
   family_history: CancerType[];
   personal_cancer_history: boolean | null;
-  smoking: boolean | null;
+  smoking: boolean | null; // đang hút HOẶC đã bỏ trong vòng 15 năm
   pack_years: number | null;
+  years_since_quit?: number | null; // V1 (đặc tả luật v0.5)
   hepatitis_b_or_c: boolean | null;
   cirrhosis: boolean | null;
   hpv_vaccinated: boolean | null;
@@ -184,7 +202,7 @@ export interface NavigatorReply {
   reply: string;
   sources: Source[];
   intake: IntakeProfile;
-  missing_info: string[]; // "age" | "gender" | "pack_years"
+  missing_info: string[]; // "age" | "gender" | "pack_years" | "years_since_quit"
   suggestions: ScreeningSuggestion[];
   risk_factors: RiskFactor[];
   red_flag: RedFlagResult;
@@ -295,6 +313,7 @@ export interface ClinicalBrief {
   model: string;
   trace_id: string;
   trace_events: TraceEvent[];
+  provenance?: Provenance | null;
 }
 export interface EncounterOut {
   id: string;
@@ -312,6 +331,8 @@ export interface EncounterOut {
   created_at: string;
   reminders: ReminderOut[];
   disclaimer: string;
+  integrity?: "ok" | "mismatch" | "none"; // H1: mismatch = nội dung đã duyệt bị sửa ngoài luồng
+  review_seconds?: number | null; // H1: chỉ bác sĩ — từ lúc brief hiển thị tới khi kết thúc khám
 }
 export interface FinalizeEncounterIn {
   conclusion: string; // bắt buộc
@@ -361,8 +382,27 @@ export interface AgentRunOut {
   insufficient_evidence: boolean;
   guard_blocked: boolean;
   events: TraceEvent[];
+  // O1 — gộp từ trace; null = lượt không gọi LLM hoặc chưa biết giá
+  model?: string | null;
+  prompt_version?: string | null;
+  llm_calls?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  usage_estimated?: boolean | null;
+  cost_usd?: number | null;
+  fallback_reason?: LlmErrorType | null;
   created_at: string;
 }
+export type LlmErrorType =
+  | "timeout"
+  | "rate_limited"
+  | "provider_down"
+  | "model_missing"
+  | "auth_error"
+  | "schema_error"
+  | "deadline"
+  | "unknown";
+export type RedFlagSemanticStatus = "off" | "not_loaded" | "on" | "unavailable";
 export interface MetricsOut {
   consultations: number;
   linked_consultations: number;
@@ -376,6 +416,41 @@ export interface MetricsOut {
   agent_insufficient_rate: number;
   agent_latency_ms_p50: number;
   agent_latency_ms_p95: number;
+  // O1 — kinh tế (USD). Chỉ cộng lượt đã biết giá; cost_known_ratio = tỉ lệ lượt gọi LLM có giá
+  llm_runs: number;
+  llm_calls_per_request: number;
+  tokens_per_request_p50: number;
+  tokens_per_request_p95: number;
+  usage_estimated_ratio: number;
+  cost_usd_total: number;
+  cost_known_ratio: number;
+  cost_per_request: number;
+  cost_per_successful_task: number;
+  cost_per_patient_journey: number;
+  // O3 — lỗi LLM (rơi về fallback vì provider), tách khỏi guard chặn nội dung
+  llm_error_rate: number;
+  llm_errors_by_reason: Partial<Record<LlmErrorType, number>>;
+  /** C-4: lớp red-flag ngữ nghĩa; "unavailable" = bật nhưng thiếu model → chỉ còn luật (kèm cảnh báo). */
+  red_flag_semantic?: RedFlagSemanticStatus | null;
+  alerts: AlertOut[];
+  // H1 — automation bias (chỉ đo) và toàn vẹn phê duyệt
+  review_seconds_p50: number;
+  approved_unedited_rate: number;
+  fast_unedited_rate: number; // duyệt < 30 s và không sửa
+  review_by_doctor: DoctorReviewOut[];
+  approval_integrity_mismatches: number;
+}
+export interface DoctorReviewOut {
+  doctor_id: string;
+  finalized: number;
+  unedited_rate: number;
+  fast_unedited_rate: number;
+  review_seconds_p50: number;
+}
+export interface AlertOut {
+  code: string; // probe_<kind> | runs_<kind> | llm_error_rate_high | llm_error_rate_spike | red_flag_semantic_unavailable
+  severity: "warning" | "critical";
+  message: string;
 }
 
 // ---------- chung

@@ -70,3 +70,34 @@ def test_hybrid_retrieval_is_not_worse_than_bm25():
     assert hybrid.forbidden_rate == 0.0, hybrid.failures
     assert hybrid.hit_at_3 == 1.0 and hybrid.top1_accuracy == 1.0, hybrid.failures
     assert hybrid.term_coverage >= lexical.term_coverage, hybrid.failures  # đo 29/11/2026: 97% so với 95%
+
+
+# E7: gate của job CI `retrieval-hybrid` — theo từng split (dev dùng để chỉnh, val chỉ để đo), ngưỡng ≥ 95%.
+DENSE = pytest.mark.skipif(
+    os.environ.get("ONCOSCREEN_DENSE_EVAL") != "1",
+    reason="cần vector store + model embedding; chạy local: ONCOSCREEN_DENSE_EVAL=1 pytest tests/test_eval.py",
+)
+HYBRID_HIT3_FLOOR = 0.95
+
+
+@DENSE
+@pytest.mark.parametrize("split", ["dev", "val"])
+def test_hybrid_retrieval_gate_per_split(split):
+    from ai_core.evaluation import run_retrieval_eval
+
+    report = run_retrieval_eval(dense=True, split=split)
+    assert report.total >= 20
+    assert report.forbidden_rate == 0.0, report.failures
+    assert report.hit_at_3 >= HYBRID_HIT3_FLOOR, report.failures
+
+
+@DENSE
+def test_gate_catches_unweighted_rrf(monkeypatch):
+    """Gate phải nhạy: RRF k=60, trọng số ngang nhau (cấu hình cũ, Hit@3 86%) phải làm gate trên dev fail."""
+    from ai_core.evaluation import run_retrieval_eval
+    from ai_core.rag import retriever
+
+    original = retriever.rrf
+    monkeypatch.setattr(retriever, "rrf", lambda rankings, k=60, weights=None: original(rankings, k=60))
+    report = run_retrieval_eval(dense=True, split="dev")
+    assert report.hit_at_3 < HYBRID_HIT3_FLOOR, "gate không bắt được RRF hỏng"

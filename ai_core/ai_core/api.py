@@ -172,4 +172,7 @@ def get_agent(force_mock: bool | None = None) -> AgentProtocol:
             _agent = MockAgent()
         else:
             _agent = Agent()
+        from ai_core.tools.semantic_red_flag import warm_up_in_background
+
+        warm_up_in_background()
     return _agent

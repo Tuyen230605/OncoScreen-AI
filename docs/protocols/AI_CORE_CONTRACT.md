@@ -45,7 +45,10 @@ Lỗi LLM **không** raise: agent tự rơi về câu trả lời xác định (
 ### Navigator
 ```
 IntakeProfile       { age?, gender?, family_history: CancerType[], personal_cancer_history?, smoking?, pack_years?,
-                      hepatitis_b_or_c?, cirrhosis?, hpv_vaccinated?, symptom_codes: str[] }
+                      years_since_quit?, hepatitis_b_or_c?, cirrhosis?, hpv_vaccinated?, symptom_codes: str[] }
+                    // smoking = đang hút HOẶC đã bỏ trong vòng 15 năm; years_since_quit (V1, luật v0.5) ưu tiên hơn
+                    // smoking cho tiêu chí USPSTF "< 15 năm"; smoking=false + có pack_years + thiếu years_since_quit
+                    // → missing_info "years_since_quit" (hỏi thêm, không tự loại)
 ScreeningSuggestion { rule_id, cancer_type, method, start_age?, interval_months? (null = quyết định cùng bác sĩ),
                       applies_because, note?, elevated_risk, sources: Source[≥1] }
 BookingHint         { priority, service_codes: str[≥1], reason }
@@ -65,10 +68,17 @@ ClinicalBrief  { summary, key_facts: BriefFact[], red_flags: RedFlag[], risk_fac
 
 ### Dùng chung
 ```
-Source         { doc_id, title, section?, excerpt, url? }      // Copilot: doc_id có thể là "record:<event_id>"
+Source         { doc_id, title, section?, excerpt, url?, review_status?: "draft"|"reviewed" }
+               // Copilot: doc_id có thể là "record:<event_id>" (khi đó review_status = null).
+               // E4: review_status lấy từ frontmatter guideline (chỉ "reviewed" đúng nguyên văn mới là đã duyệt, còn lại "draft");
+               // LLM không sinh trường này. Dữ liệu lưu trước E4 không có trường → coi như chưa thẩm định.
 PlanItem       { cancer_type, method, start_age?, interval_months>0, next_due?, rationale, sources[≥1], priority 1–5 }
 ScreeningPlan  { items[≥1], general_advice, generated_at, model }
 QuestionAnswer { answer, sources, disclaimer, trace_id, insufficient_evidence, trace_events }
+Provenance     { evidence: doc_id[], rule_ids, rules_version, prompt_version, model, index_version?, corpus_version?,
+                 index_stale?, approval_status: "draft"|"approved"|"edited" }
+               // V1: có ở ClinicalBrief.provenance và ScreeningPlan.provenance (tuỳ chọn). Agent luôn trả "draft";
+               // backend đặt approved/edited khi bác sĩ kết thúc khám (lấy từ bản nháp, không tin client).
 TraceEvent     = dict[str, str|int|float|bool]   // {node, status, duration_ms, …thuộc tính}
 ```
 
@@ -80,6 +90,10 @@ TraceEvent     = dict[str, str|int|float|bool]   // {node, status, duration_ms, 
 5. `ClinicalBrief.draft_plan` có `next_due = null` cho mọi mục; `draft_plan = null` khi hồ sơ có red-flag.
 6. `disclaimer` luôn non-empty, tiếng Việt. Không có văn bản nào ra khỏi agent chứa ngôn ngữ chẩn đoán đã biết.
 7. `trace_events` chỉ chứa metadata (không chứa hồ sơ, câu trả lời, API key).
+   Node có gọi LLM mang thêm (O1): `llm_calls`, `input_tokens`, `output_tokens`, `usage_estimated` (true = ước lượng
+   theo ký tự vì provider không trả usage), `model` (`provider:model`), `prompt_version`, và `cost_usd` chỉ khi biết giá.
+   Lỗi LLM mang `llm_error_type` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`).
+   `ClinicalCopilot.ask`/`answer_patient_question` thêm một event `{node: "llm_usage", …}`.
 8. `MockAgent` và `Agent` cùng interface, cùng pipeline luật/RAG/guardrail — chỉ khác bước sinh văn bản.
 
 ## 4. Cấu hình (env)

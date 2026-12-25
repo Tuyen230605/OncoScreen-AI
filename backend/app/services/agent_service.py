@@ -59,6 +59,26 @@ def _generator(events: list[dict]) -> str | None:
     return None
 
 
+def summarize_usage(events: list[dict]) -> dict:
+    """Gộp token/chi phí/model của các node có gọi LLM; chỉ đọc số, không đọc nội dung."""
+    llm = [e for e in events if isinstance(e.get("llm_calls"), int) and e["llm_calls"] > 0]
+    fallback = next((str(e["llm_error_type"]) for e in reversed(events) if e.get("llm_error_type")), None)
+    if not llm:
+        return {"fallback_reason": fallback}
+    costs = [e.get("cost_usd") for e in llm]
+    return {
+        "model": next((str(e["model"]) for e in reversed(llm) if e.get("model")), None),
+        "prompt_version": next((str(e["prompt_version"]) for e in reversed(llm) if e.get("prompt_version")), None),
+        "llm_calls": sum(e["llm_calls"] for e in llm),
+        "input_tokens": sum(int(e.get("input_tokens") or 0) for e in llm),
+        "output_tokens": sum(int(e.get("output_tokens") or 0) for e in llm),
+        "usage_estimated": any(bool(e.get("usage_estimated")) for e in llm),
+        # Một node chưa biết giá → cả lượt chưa biết giá (không cộng thiếu).
+        "cost_usd": round(sum(float(c) for c in costs), 6) if all(isinstance(c, int | float) for c in costs) else None,
+        "fallback_reason": fallback,
+    }
+
+
 def record_run(
     db: Session,
     agent: str,
@@ -89,6 +109,7 @@ def record_run(
             guard_blocked=bool(generator and "fallback" in generator)
             or any(e.get("status") == "blocked" for e in events),
             events=events,
+            **summarize_usage(events),
         )
     )
 

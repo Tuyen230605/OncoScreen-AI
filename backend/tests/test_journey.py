@@ -245,7 +245,9 @@ def test_discarding_draft_is_audited_but_unchanged_draft_is_not(client, doctor):
 
     _, _, kept = _started_encounter(client, doctor, email="kept@test.vn")
     r = client.post(f"{API}/doctor/encounters/{kept['id']}/finalize", json={"conclusion": "ok"}, headers=doctor)
-    assert r.status_code == 200 and r.json()["final_plan"] == kept["draft_plan"]
+    final = r.json()["final_plan"]
+    assert r.status_code == 200 and final["items"] == kept["draft_plan"]["items"]
+    assert final["provenance"]["approval_status"] == "approved"  # V1: backend đánh dấu, không lấy từ client
     assert len(_audit_actions("plan.edit")) == 1  # duyệt nguyên bản nháp không phải là sửa
 
 
@@ -304,3 +306,23 @@ def test_patient_search_escapes_like_wildcards(client, doctor):
     assert client.get(f"{API}/doctor/patients?q=%25", headers=doctor).json() == []
     assert client.get(f"{API}/doctor/patients?q=_", headers=doctor).json() == []
     assert client.get(f"{API}/doctor/patients?q={'a' * 101}", headers=doctor).status_code == 422
+
+
+def test_provenance_follows_plan_and_is_hidden_from_patient(client, doctor):
+    """V1: provenance đủ trường; bác sĩ sửa → 'edited'; client không giả được; bệnh nhân không thấy."""
+    patient, _, enc = _started_encounter(client, doctor)
+    brief_prov, draft_prov = enc["brief"]["provenance"], enc["draft_plan"]["provenance"]
+    for prov in (brief_prov, draft_prov):
+        assert prov["rule_ids"] and prov["evidence"] and prov["rules_version"].startswith("0.5+")
+        assert prov["prompt_version"] and prov["model"] and prov["approval_status"] == "draft"
+        assert "index_version" in prov
+    plan = enc["draft_plan"]
+    plan["items"] = plan["items"][:1]
+    plan["provenance"] = {**draft_prov, "approval_status": "approved", "model": "forged"}
+    r = client.post(
+        f"{API}/doctor/encounters/{enc['id']}/finalize", json={"conclusion": "ok", "final_plan": plan}, headers=doctor
+    )
+    final = r.json()["final_plan"]
+    assert final["provenance"]["approval_status"] == "edited" and final["provenance"]["model"] == draft_prov["model"]
+    seen = client.get(f"{API}/encounters/{enc['id']}", headers=patient).json()["final_plan"]
+    assert seen["items"] and seen.get("provenance") is None

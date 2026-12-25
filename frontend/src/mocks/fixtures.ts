@@ -247,6 +247,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     section: "Khuyến nghị",
     excerpt: "Khuyến nghị chụp nhũ ảnh 2 năm một lần cho phụ nữ 40–74 tuổi có nguy cơ trung bình.",
     url: "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/breast-cancer-screening",
+    review_status: "draft",
   },
   cervical_uspstf_2018: {
     doc_id: "cervical_uspstf_2018",
@@ -255,6 +256,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Phụ nữ 21–29 tuổi: xét nghiệm tế bào học mỗi 3 năm. Phụ nữ 30–65 tuổi: xét nghiệm HPV nguy cơ cao mỗi 5 năm hoặc tế bào học mỗi 3 năm.",
     url: "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/cervical-cancer-screening",
+    review_status: "draft",
   },
   colorectal_uspstf_2021: {
     doc_id: "colorectal_uspstf_2021",
@@ -262,6 +264,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     section: "Khuyến nghị",
     excerpt: "Khuyến nghị tầm soát ung thư đại trực tràng cho mọi người trưởng thành 45–75 tuổi.",
     url: "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/colorectal-cancer-screening",
+    review_status: "draft",
   },
   lung_uspstf_2021: {
     doc_id: "lung_uspstf_2021",
@@ -270,6 +273,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Chụp CT phổi liều thấp hằng năm cho người 50–80 tuổi, hút thuốc từ 20 gói-năm và đang hút hoặc bỏ thuốc chưa quá 15 năm.",
     url: "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/lung-cancer-screening",
+    review_status: "draft",
   },
   prostate_uspstf_2018: {
     doc_id: "prostate_uspstf_2018",
@@ -278,6 +282,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Nam giới 55–69 tuổi: quyết định xét nghiệm PSA định kỳ là quyết định cá nhân, sau khi trao đổi lợi ích và nguy cơ với bác sĩ.",
     url: "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/prostate-cancer-screening",
+    review_status: "draft",
   },
   liver_aasld_2023: {
     doc_id: "liver_aasld_2023",
@@ -285,6 +290,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     section: "Khuyến nghị giám sát",
     excerpt: "Người nguy cơ cao (xơ gan, viêm gan B mạn) nên được giám sát bằng siêu âm gan kèm AFP mỗi 6 tháng.",
     url: "https://doi.org/10.1097/HEP.0000000000000466",
+    review_status: "draft",
   },
   breast_moh_2025: {
     doc_id: "breast_moh_2025",
@@ -293,6 +299,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Phụ nữ nguy cơ trung bình: 25–39 tuổi tự khám vú hàng tháng và khám lâm sàng 1-3 năm/lần; 40–70 tuổi sàng lọc 1 năm/lần gồm khám lâm sàng, chụp X-quang tuyến vú. Phụ nữ nguy cơ cao: bắt đầu từ 25 tuổi, 1 năm/lần.",
     url: "https://mch.moh.gov.vn/cong-tac-cham-soc-suc-khoe-sinh-san/huong-dan-sang-loc-phat-hien-som-ung-thu-vu.html",
+    review_status: "draft",
   },
   liver_moh_2020: {
     doc_id: "liver_moh_2020",
@@ -302,6 +309,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Tầm soát bằng siêu âm bụng và xét nghiệm phối hợp AFP, AFP-L3, PIVKA II; mỗi 6 tháng với nhóm nguy cơ cao và mỗi 3 tháng với nhóm nguy cơ rất cao.",
     url: "https://vnras.com/huong-dan-chan-doan-va-dieu-tri-ung-thu-bieu-mo-te-bao-gan-theo-bo-y-te-quyet-dinh-so-3129-qd-byt-ngay-17-07-2020/",
+    review_status: "draft",
   },
   other_who_screening_guide_2022: {
     doc_id: "other_who_screening_guide_2022",
@@ -310,6 +318,7 @@ export const GUIDELINE_SOURCES: Record<string, Source> = {
     excerpt:
       "Sàng lọc chỉ mang lại lợi ích khi được thực hiện đúng đối tượng, đúng tần suất và có quy trình theo dõi kết quả bất thường.",
     url: "https://www.who.int/publications/i/item/9789289057561",
+    review_status: "draft",
   },
 };
 

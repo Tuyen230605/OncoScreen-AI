@@ -85,3 +85,133 @@ def test_former_smoker_quit_over_15_years_is_not_eligible_for_lung():
 def test_unknown_demographics_or_personal_history_give_no_suggestions():
     assert not evaluate(IntakeProfile(age=45)).evaluated
     assert evaluate(IntakeProfile(age=45, gender=Gender.female, personal_cancer_history=True)).suggestions == []
+
+
+def test_rule_source_follows_corpus_after_reload(tmp_path, monkeypatch):
+    """Trước đây `load_rules()` giữ đoạn trích của lần nạp kho đầu tiên → sau ingest API vẫn trích guideline cũ."""
+    import shutil
+
+    from ai_core.config import DATA_DIR
+    from ai_core.rag import corpus
+    from ai_core.tools.eligibility import load_rules
+
+    rule = next(r for r in load_rules() if r.doc_id == "colorectal_uspstf_2021")
+    assert "DÒNG MỚI" not in rule.source.excerpt
+    shutil.copytree(DATA_DIR / "guidelines", tmp_path / "guidelines")
+    path = tmp_path / "guidelines" / "colorectal_uspstf_2021.md"
+    text = path.read_text(encoding="utf-8").replace("## Khuyến nghị\n", "## Khuyến nghị\nDÒNG MỚI.\n")
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(corpus, "DATA_DIR", tmp_path)
+    corpus.load_docs.cache_clear()  # như ingest
+    try:
+        assert "DÒNG MỚI" in rule.source.excerpt  # cùng đối tượng luật đã cache, không cần nạp lại luật
+    finally:
+        monkeypatch.undo()
+        corpus.load_docs.cache_clear()
+
+
+# ------------------------------------------------------------- V1: đặc tả v0.5 (USPSTF, chưa bác sĩ duyệt)
+def _lung(**kw) -> bool:
+    intake = IntakeProfile(age=60, gender=Gender.male, pack_years=30, **kw)
+    return "lung" in _types(intake)
+
+
+def test_former_smoker_quit_under_15_years_is_eligible():
+    assert _lung(smoking=False, years_since_quit=5)
+    assert _lung(smoking=True, years_since_quit=14.5)
+
+
+def test_quit_15_years_or_more_is_not_eligible():
+    assert not _lung(smoking=False, years_since_quit=15)
+    assert not _lung(smoking=True, years_since_quit=20)  # số năm đã bỏ ưu tiên hơn cờ smoking
+
+
+def test_unknown_quit_time_asks_instead_of_excluding():
+    from ai_core.tools.intake import missing_info
+
+    intake = IntakeProfile(age=60, gender=Gender.male, smoking=False, pack_years=30)
+    assert "lung" not in _types(intake)
+    assert "years_since_quit" in missing_info(intake)
+    assert "years_since_quit" not in missing_info(IntakeProfile(age=60, gender=Gender.male, smoking=False))
+
+
+def test_never_smoker_still_not_eligible():
+    assert "lung" not in _types(IntakeProfile(age=60, gender=Gender.male, smoking=False))
+
+
+def test_personal_cancer_history_exclusion_comes_from_spec():
+    from ai_core.tools.eligibility import load_exclusions
+
+    assert load_exclusions() == ("personal_cancer_history",)
+    result = evaluate(IntakeProfile(age=60, gender=Gender.male, personal_cancer_history=True, cirrhosis=True))
+    assert result.evaluated and result.suggestions == []
+    assert [r.cancer_type for r in result.risk_factors] == [CancerType.liver]
+
+
+def test_spec_documents_requirements_and_draft_status():
+    import json
+
+    from ai_core.config import DATA_DIR
+
+    spec = json.loads((DATA_DIR / "screening_rules.json").read_text(encoding="utf-8"))
+    assert spec["review_status"] == "draft"
+    used = {req for rule in spec["rules"] for req in rule.get("requires", [])}
+    assert {"pack_years>=20", "smoked_within_15y"} <= set(spec["requirements"])
+    assert "smoked_within_15y" in used
+
+
+def test_text_extraction_reads_years_since_quit():
+    from ai_core.tools.intake import from_text
+
+    intake = from_text(IntakeProfile(), "Tôi nam 60 tuổi, hút 30 gói-năm, đã bỏ thuốc lá được 8 năm")
+    assert intake.years_since_quit == 8 and intake.smoking is True
+    assert "lung" in _types(intake)
+    old = from_text(IntakeProfile(), "Tôi nam 60 tuổi, hút 30 gói-năm, cai thuốc 15 năm rồi")
+    assert old.smoking is False and old.years_since_quit == 15 and "lung" not in _types(old)
+
+
+def test_rule_excerpt_proves_method_interval_and_start_age():
+    """Đoạn trích người dùng thấy phải chứng minh được điều luật nói, không chỉ trỏ đúng tài liệu (E2 lần 2)."""
+    import re
+
+    from ai_core.data_quality import _interval_texts
+    from ai_core.text import fold
+
+    alias = {"MRI": "cong huong tu"}
+    for rule in load_rules():
+        full = load_docs()[rule.doc_id].sections
+        excerpt = rule.source.excerpt
+        for name in (rule.section, *rule.extra_sections):
+            assert full[name] in excerpt, f"{rule.id}: mục «{name}» bị cắt khỏi đoạn trích"
+        text = fold(excerpt.replace("*", ""))
+        claims = re.findall(r"\b[A-Z]{3,}\b", rule.method) + re.findall(r"mỗi \d+ năm|[\d-]+ năm/lần", rule.method)
+        for claim in claims:
+            assert alias.get(claim, fold(claim)) in text, f"{rule.id}: đoạn trích không có «{claim}»"
+        if rule.interval_months:
+            assert any(t in text for t in _interval_texts(rule.interval_months)), f"{rule.id}: thiếu chu kỳ"
+        if rule.start_age:
+            assert str(rule.start_age) in re.findall(r"\d+", text), f"{rule.id}: thiếu tuổi bắt đầu"
+
+
+def test_liver_excerpt_defines_the_risk_groups_it_uses():
+    for rule in load_rules():
+        if rule.cancer_type == CancerType.liver:
+            assert "Nhóm nguy cơ cao:" in rule.source.excerpt and "Nhóm nguy cơ rất cao:" in rule.source.excerpt
+
+
+def test_breast_family_rule_excerpt_defines_first_degree_relative_as_high_risk():
+    # E3 (25/12): "Vì có người thân (mẹ) mắc bệnh, chị thuộc nhóm nguy cơ cao" bị chấm unsupported vì đoạn trích chỉ có
+    # lịch sàng lọc, không có định nghĩa nhóm nguy cơ cao của Bộ Y tế.
+    from ai_core.text import fold
+
+    rule = next(r for r in load_rules() if r.id == "breast_moh_high_risk_family")
+    text = fold(rule.source.excerpt)
+    assert "nguy co cao" in text and "bac 1" in text and "(me" in text
+
+
+def test_one_source_per_document_so_sections_do_not_overwrite_each_other():
+    result = evaluate(IntakeProfile(age=55, gender=Gender.male, cirrhosis=True, hepatitis_b_or_c=True))
+    for s in result.suggestions:
+        assert len({src.doc_id for src in s.sources}) == len(s.sources)
+    colorectal = next(s for s in result.suggestions if s.cancer_type == CancerType.colorectal)
+    assert "Phương pháp & khoảng cách" in colorectal.sources[0].section

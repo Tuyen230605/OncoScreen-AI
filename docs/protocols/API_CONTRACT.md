@@ -105,7 +105,32 @@ Quy tắc HITL:
 - Không gửi `final_plan` và `use_draft != false` → dùng `draft_plan` của Copilot. `final_plan: null` hoặc `use_draft=false` mà không gửi plan → kết thúc khám không lập kế hoạch (vẫn bắt buộc `conclusion`).
 - Plan gửi lên phải qua `validate_plan` (mỗi item có nguồn là tài liệu có trong kho guideline; không có ngôn ngữ chẩn đoán ở mọi trường văn bản) → vi phạm 400. `interval_months` tối đa 120 → vượt 422.
 - Plan khác bản nháp (kể cả bỏ bản nháp) → audit `plan.edit` (before/after). Reminder chỉ sinh cho item có `next_due`.
+- V1: `brief.provenance` và `draft_plan.provenance` (`Provenance`, xem AI_CORE_CONTRACT). Khi finalize, `final_plan.provenance`
+  được backend lấy từ bản nháp và đặt `approval_status` = `approved` (giữ nguyên nội dung) hoặc `edited`; provenance client gửi
+  lên bị bỏ qua. Không có bản nháp → `provenance = null`. Bệnh nhân nhận `final_plan.provenance = null`.
+- E4: mọi `Source` guideline (trong brief, kế hoạch, câu trả lời, nội dung giáo dục) có `review_status` = `draft` | `reviewed`
+  (`null` với nguồn `record:`). Khi finalize, backend đặt lại `review_status` của từng nguồn trong `final_plan` theo kho
+  guideline, không tin client; trường này không tính là bác sĩ sửa (`plan_edited`).
+- H1: finalize lưu `approval_hash` = sha256(JSON chuẩn hoá {encounter_id, patient_id, doctor_id, final_plan (kèm provenance),
+  conclusion, clinical_notes, finalized_at}) và ghi vào audit `encounter.finalize`. Mỗi lần đọc, `EncounterOut.integrity` =
+  `ok` | `mismatch` (nội dung đã duyệt bị sửa ngoài luồng — log ERROR, cảnh báo critical trên metrics, UI cảnh báo cả bác sĩ
+  lẫn bệnh nhân) | `none` (chưa kết thúc khám / encounter trước H1). Đây là **phát hiện** thay đổi, không phải chống giả mạo.
+  `EncounterOut.review_seconds` (chỉ bác sĩ) = kết thúc khám − lúc brief (sinh lại) hiển thị.
 - Finalize → appointment `completed`, mốc `encounter.finalized` (kèm `cancer_types`) vào hồ sơ; bệnh nhân thấy kết luận + kế hoạch.
+
+### Quan sát & kinh tế (O1, 12/2026 — chỉ thêm trường)
+`MetricsOut` ngoài các chỉ số vận hành cũ có thêm:
+- `llm_runs`, `llm_calls_per_request`, `tokens_per_request_p50/p95`, `usage_estimated_ratio` (tỉ lệ lượt mà token là ước lượng vì provider không trả `usage`).
+- `cost_usd_total`, `cost_per_request` (trên mọi lượt `agent_runs`), `cost_per_successful_task` (lượt không bị guard chặn và không rơi về fallback vì lỗi LLM), `cost_per_patient_journey` (nhóm theo `patient_id`, chưa gắn tài khoản thì theo `consultation_id`).
+- `cost_known_ratio`: tỉ lệ lượt gọi LLM đã biết giá. Model chưa có trong `ai_core/data/pricing.json` → chi phí **không** được đoán, lượt đó không cộng vào tổng. Model `:free`, Ollama, mock = 0.
+- `llm_error_rate`, `llm_errors_by_reason` (`timeout|rate_limited|provider_down|model_missing|auth_error|schema_error|deadline|unknown`): fallback do provider, tách khỏi `agent_fallback_rate` (gồm cả guard chặn).
+- `red_flag_semantic` (C-4): `off|not_loaded|on|unavailable`, trạng thái lớp red-flag ngữ nghĩa trong tiến trình backend.
+
+`MetricsOut` (H1, chỉ đo — Q8): `review_seconds_p50`, `approved_unedited_rate` (duyệt nguyên bản nháp),
+`fast_unedited_rate` (duyệt < 30 s và không sửa), `review_by_doctor: {doctor_id, finalized, unedited_rate, fast_unedited_rate,
+review_seconds_p50}[]`, `approval_integrity_mismatches`.
+
+`AgentRunOut` thêm (nullable — null = lượt không gọi LLM): `model` (`provider:model`), `prompt_version`, `llm_calls`, `input_tokens`, `output_tokens`, `usage_estimated`, `cost_usd`, `fallback_reason`.
 
 ## 5. Reminders
 `ReminderOut = { id, encounter_id, patient_id, cancer_type, method, due_date, status, completed_at, message }`.
@@ -113,6 +138,20 @@ Scheduler chuyển `scheduled → due` khi tới hạn và sinh lời nhắc. Ho
 
 ## 6. Health
 `GET /health` → `{ status:"ok", agent:"mock"|"real", db:"ok" }`
+
+`GET /health/llm` (O3, công khai, **không bao giờ tự gọi model**) →
+`{ status: "ok"|"degraded"|"down"|"mock"|"unknown", model, last_probe: {status, model, checked_at, error_kind, latency_ms}|null,
+recent: {window_minutes, runs, llm_attempts, llm_errors, errors_by_reason, error_rate, baseline_error_rate}, alerts: AlertOut[],
+safety: {red_flag_semantic: "off"|"not_loaded"|"on"|"unavailable"} }`. `safety` có cả ở chế độ mock; đọc trạng thái không tải model.
+`POST /doctor/llm-probe` (bác sĩ) gọi model **một lần** (tốn 1 lượt quota), cache 1 giờ, trả cùng dạng. Backend cũng probe
+một lần lúc khởi động (`LLM_PROBE_ON_STARTUP`).
+
+`AlertOut = { code, severity: "warning"|"critical", message }` — cũng có trong `MetricsOut.alerts`. Mã:
+`probe_<kind>` (probe thất bại; `model_missing`/`auth_error` = critical), `runs_<kind>` (lượt gần đây rơi về câu mẫu vì
+model bị gỡ/sai khoá — critical), `llm_error_rate_high` (tỉ lệ lỗi LLM > 20% trong 60 phút, ≥ 5 lượt), `llm_error_rate_spike`
+(≥ 2× mức 24 giờ trước), `red_flag_semantic_unavailable` (warning — bật nhưng không nạp được model embedding, red-flag chỉ
+còn luật). Scheduler kiểm 5 phút/lần, cảnh báo mới → log `llm_alert` và webhook nếu đặt `ALERT_WEBHOOK_URL`
+(payload chỉ có code/severity/message).
 
 ## Ví dụ luồng FE
 ```

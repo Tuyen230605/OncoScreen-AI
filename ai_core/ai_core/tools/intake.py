@@ -240,9 +240,10 @@ def _self_matches(pattern: str, folded: str) -> list[re.Match[str]]:
     return [m for m in re.finditer(pattern, folded) if not subject_is_relative(folded, m.start())]
 
 
-def _smoking(folded: str, today: date) -> tuple[bool | None, float | None]:
-    """(đang hút hoặc bỏ ≤ 15 năm — cùng nghĩa câu hỏi `smoking` của bảng hỏi, số gói-năm)."""
+def _smoking(folded: str, today: date) -> tuple[bool | None, float | None, int | None]:
+    """(đang hút hoặc bỏ < 15 năm — cùng nghĩa câu hỏi `smoking` của bảng hỏi, số gói-năm, số năm đã bỏ)."""
     smoking: bool | None = None
+    quit_years: int | None = None
     if _self_matches(r"\b(khong|chua tung|chua bao gio|chua he|khong he|ko)\s+hut thuoc", folded):
         smoking = False
     elif any(
@@ -250,15 +251,14 @@ def _smoking(folded: str, today: date) -> tuple[bool | None, float | None]:
         for m in _self_matches(r"hut thuoc|nghien thuoc|bo thuoc la|bo hut thuoc|cai thuoc", folded)
     ):
         smoking = True
-        quit_years: int | None = None
         for m in _self_matches(
             r"(bo|cai)( hut)? thuoc( la)?(?: (?:duoc|da|tu|cach day|khoang|hon|gan|roi|ca))* (\d{1,2})\s*nam", folded
         ):
             quit_years = int(m.group(4))
         for m in _self_matches(r"(bo|cai)( hut)? thuoc( la)?(?: \w+){0,3} tu nam (19\d\d|20\d\d)", folded):
             quit_years = today.year - int(m.group(4))
-        if quit_years is not None and quit_years > 15:
-            smoking = False  # bỏ thuốc > 15 năm: ngoài tiêu chí "còn hút hoặc bỏ dưới 15 năm"
+        if quit_years is not None and quit_years >= 15:
+            smoking = False  # bỏ thuốc từ 15 năm: ngoài tiêu chí USPSTF "còn hút hoặc bỏ dưới 15 năm"
 
     pack_years: float | None = None
     if m := next(iter(_self_matches(r"(\d+(?:[.,]\d+)?)\s*goi[- ]?nam", folded)), None):
@@ -270,7 +270,7 @@ def _smoking(folded: str, today: date) -> tuple[bool | None, float | None]:
         None,
     ):
         pack_years = (_as_float(m.group(1)) or 0) * int(m.group(2))
-    return smoking, pack_years
+    return smoking, pack_years, quit_years
 
 
 def _condition(pattern: str, folded: str, *, screening_context: bool = False) -> bool | None:
@@ -301,9 +301,11 @@ def from_text(intake: IntakeProfile, text: str, today: date | None = None) -> In
         data["personal_cancer_history"] = personal
     data["family_history"] = _family_history(folded, list(intake.family_history))
 
-    smoking, pack_years = _smoking(folded, today)
+    smoking, pack_years, quit_years = _smoking(folded, today)
     if smoking is not None:
         data["smoking"] = smoking
+    if quit_years is not None:
+        data["years_since_quit"] = float(max(quit_years, 0))
     if pack_years is not None:
         data["pack_years"] = pack_years
 
@@ -333,6 +335,8 @@ def from_profile(profile: PatientProfile) -> IntakeProfile:
         family_history=family,
         smoking=_as_bool(lifestyle.get("smoking")),
         pack_years=_as_float(lifestyle.get("pack_years")),
+        years_since_quit=quit_years if (quit_years := _as_float(lifestyle.get("years_since_quit"))) is not None
+        and quit_years <= 100 else None,
         hepatitis_b_or_c=_as_bool(lifestyle.get("hepatitis_b_or_c")),
         cirrhosis=_as_bool(lifestyle.get("cirrhosis")),
     )
@@ -360,4 +364,11 @@ def missing_info(intake: IntakeProfile) -> list[str]:
     missing = [name for name in ("age", "gender") if getattr(intake, name) is None]
     if intake.smoking and intake.pack_years is None and (intake.age or 0) >= 50:
         missing.append("pack_years")
+    if (
+        intake.smoking is False
+        and (intake.pack_years or 0) >= 20
+        and intake.years_since_quit is None
+        and (intake.age or 0) >= 50
+    ):
+        missing.append("years_since_quit")
     return missing
