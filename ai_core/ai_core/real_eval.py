@@ -56,6 +56,7 @@ def _usage(events: Iterable[dict]) -> dict[str, Any]:
     calls = tokens_in = tokens_out = 0
     estimated = False
     errors: list[str] = []
+    statuses: list[int] = []
     generator = None
     for e in events:
         calls += int(e.get("llm_calls") or 0)
@@ -64,6 +65,8 @@ def _usage(events: Iterable[dict]) -> dict[str, Any]:
         estimated |= bool(e.get("usage_estimated"))
         if e.get("llm_error_type"):
             errors.append(str(e["llm_error_type"]))
+        if isinstance(e.get("llm_error_status"), int):
+            statuses.append(int(e["llm_error_status"]))  # C-7: mã HTTP của lời gọi lỗi
         if e.get("generator"):
             generator = e["generator"]
     return {
@@ -72,8 +75,24 @@ def _usage(events: Iterable[dict]) -> dict[str, Any]:
         "output_tokens": tokens_out,
         "usage_estimated": estimated,
         "llm_errors": errors,
+        "llm_error_statuses": statuses,
         "generator": generator,
     }
+
+
+# C-6: lỗi tạm thời phía provider → KHÔNG ghi ca (lần sau chạy lại), để số đo phản ánh model chứ không phải sự cố mạng.
+# `timeout`/`deadline` vẫn ghi: đó là số đo tốc độ của model so với hạn chót (Q11).
+TRANSIENT_ERRORS = frozenset({"rate_limited", "provider_down", "unknown"})
+MAX_TRANSIENT_ATTEMPTS = 3  # ca đã lỗi tạm thời 2 lần → lần thứ 3 ghi kèm nhãn lỗi, không tốn quota mãi
+
+
+def retries_path(path: Path) -> Path:
+    return path.with_name(path.stem + ".retries.json")
+
+
+def _load_retries(path: Path) -> dict[str, int]:
+    p = retries_path(path)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
 @dataclass
@@ -81,7 +100,8 @@ class RunOutcome:
     path: Path
     new_cases: int = 0
     calls_used: int = 0
-    stopped: str | None = None  # None = hết ca; "budget" | "rate_limited"
+    stopped: str | None = None  # None = hết ca; "budget" | "rate_limited" | "provider_error"
+    deferred: int = 0  # C-6: ca gặp lỗi tạm thời, không ghi, để lần sau chạy lại
     remaining: int = 0
 
 
@@ -99,6 +119,7 @@ def run_real_eval(
     from ai_core.versions import versions
 
     done = {r["id"] for r in load_rows(path)}
+    retries = _load_retries(path)
     todo = [c for c in cases if c["id"] not in done]
     known_docs = set(load_docs())
     ver = versions()
@@ -116,13 +137,19 @@ def run_real_eval(
         usage = _usage(reply.trace_events)
         # Lời gọi lỗi/quá hạn không có usage nhưng vẫn tốn quota provider → đếm bảo thủ mỗi lỗi là một lượt.
         outcome.calls_used += usage["llm_calls"] + len(usage["llm_errors"])
-        if "rate_limited" in usage["llm_errors"]:
-            streak += 1
-            if streak >= max_rate_limited:
-                outcome.stopped = "rate_limited"
-                outcome.remaining = len(todo) - i
-                return outcome
-            continue  # không ghi: lần sau chạy lại ca này
+        transient = TRANSIENT_ERRORS & set(usage["llm_errors"])
+        if transient:
+            attempts = retries.get(case["id"], 0) + 1
+            if attempts < MAX_TRANSIENT_ATTEMPTS:
+                retries[case["id"]] = attempts
+                retries_path(path).write_text(json.dumps(retries, ensure_ascii=False, indent=1), encoding="utf-8")
+                outcome.deferred += 1
+                streak += 1
+                if streak >= max_rate_limited:  # provider đang có sự cố → dừng phiên, không đốt quota
+                    outcome.stopped = "rate_limited" if "rate_limited" in transient else "provider_error"
+                    outcome.remaining = len(todo) - i
+                    return outcome
+                continue  # không ghi: lần sau chạy lại ca này
         streak = 0
         score = score_navigator_case(case, reply, known_docs)
         row = {

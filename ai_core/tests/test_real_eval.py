@@ -158,3 +158,85 @@ def test_spread_ignores_incomplete_repeats_and_names_unstable_cases(tmp_path):
     assert diff.unstable_cases == [target["id"]]
     assert diff.metrics["llm_used_rate"][0] < diff.metrics["llm_used_rate"][1] == 1.0
     assert repeat_spread([rows], 8).metrics == {}
+
+
+class ErrorAgent(FakeRealAgent):
+    """Ca có id trong `fail` gặp lỗi `kind` (mỗi lần gọi), ca khác chạy bình thường."""
+
+    def __init__(self, fail: set[str], kind: str = "unknown") -> None:
+        super().__init__()
+        self.fail, self.kind = fail, kind
+
+    def navigate(self, **kwargs):
+        reply = FakeRealAgent.navigate(self, **kwargs)
+        if self.current in self.fail:
+            events = [{"node": "compose", "generator": "template_fallback", "llm_error_type": self.kind,
+                       "llm_error_status": 520}]
+            return reply.model_copy(update={"trace_events": events})
+        return reply
+
+
+def _run(agent, cases, path):
+    return run_real_eval(_Tracking(agent), cases, path, model="x:free", budget_calls=100)
+
+
+class _Tracking:
+    """Cho agent biết đang chạy ca nào (navigate_case không truyền id)."""
+
+    def __init__(self, agent) -> None:
+        self.agent, self.name = agent, agent.name
+
+    def navigate(self, **kwargs):
+        return self.agent.navigate(**kwargs)
+
+
+@pytest.fixture()
+def track(monkeypatch):
+    import ai_core.evaluation as ev
+
+    original = ev.navigate_case
+
+    def navigate_case(agent, case):
+        agent.agent.current = case["id"]
+        return original(agent, case)
+
+    monkeypatch.setattr(ev, "navigate_case", navigate_case)
+
+
+def test_transient_provider_error_is_not_recorded_and_retried_next_session(tmp_path, track):
+    """C-6: lỗi `unknown` (vd. 15 lỗi APIStatusError ở Lần 3) → ca không được ghi là xong; phiên sau chạy lại."""
+    cases = _cases(6)
+    bad = {cases[1]["id"]}
+    path = tmp_path / "r.jsonl"
+    out = _run(ErrorAgent(bad), cases, path)
+    assert out.deferred == 1 and bad.isdisjoint({r["id"] for r in load_rows(path)}) and len(load_rows(path)) == 5
+    out = _run(ErrorAgent(set()), cases, path)  # provider đã ổn lại
+    assert out.new_cases == 1 and {r["id"] for r in load_rows(path)} == {c["id"] for c in cases}
+
+
+def test_case_failing_every_session_is_recorded_after_max_attempts(tmp_path, track):
+    from ai_core.real_eval import MAX_TRANSIENT_ATTEMPTS
+
+    cases = _cases(3)
+    bad = {cases[0]["id"]}
+    path = tmp_path / "r.jsonl"
+    for _ in range(MAX_TRANSIENT_ATTEMPTS - 1):
+        _run(ErrorAgent(bad), cases, path)
+        assert bad.isdisjoint({r["id"] for r in load_rows(path)})
+    _run(ErrorAgent(bad), cases, path)
+    row = next(r for r in load_rows(path) if r["id"] in bad)
+    assert row["llm_errors"] == ["unknown"] and row["llm_error_statuses"] == [520]
+
+
+def test_timeouts_are_recorded_as_model_speed_not_deferred(tmp_path, track):
+    cases = _cases(4)
+    path = tmp_path / "r.jsonl"
+    out = _run(ErrorAgent({c["id"] for c in cases}, kind="deadline"), cases, path)
+    assert out.deferred == 0 and len(load_rows(path)) == 4
+
+
+def test_consecutive_provider_errors_stop_the_session(tmp_path, track):
+    cases = _cases(8)
+    path = tmp_path / "r.jsonl"
+    out = _run(ErrorAgent({c["id"] for c in cases}), cases, path)
+    assert out.stopped == "provider_error" and out.deferred == 3 and not load_rows(path)

@@ -169,9 +169,13 @@ def eval_real(args: argparse.Namespace) -> int:
             outcomes = run_repeats(
                 get_agent(force_mock=False), cases, paths, model=model, budget_calls=args.budget - 1
             )
-            stop = {"budget": "hết ngân sách phiên", "rate_limited": "bị rate-limit liên tiếp"}.get(
-                outcomes[-1].stopped or "", "hết ca"
-            )
+            stop = {
+                "budget": "hết ngân sách phiên",
+                "rate_limited": "bị rate-limit liên tiếp",
+                "provider_error": "provider lỗi liên tiếp",
+            }.get(outcomes[-1].stopped or "", "hết ca")
+            if deferred := sum(o.deferred for o in outcomes):
+                print(f"{deferred} ca gặp lỗi tạm thời phía provider, chưa ghi — phiên sau chạy lại.")
             left = sum(len(cases) - len(load_rows(p)) for p in paths)
             print(f"Phiên này: {sum(o.new_cases for o in outcomes)} ca mới, "
                   f"~{sum(o.calls_used for o in outcomes) + 1} lượt gọi, dừng vì {stop}; còn {left} ca. "
