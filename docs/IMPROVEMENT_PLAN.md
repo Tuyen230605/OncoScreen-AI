@@ -265,40 +265,50 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
    red-flag khách quan; khoá bằng `scripts/lock_heldout.py --add <file>:bypass`. Thêm held-out **injection gián tiếp**
    (S1, gồm thông tin sai tinh vi), suite `indirect`.
 
-### 0.4b Việc còn chưa làm (tổng hợp 24/12/2026)
+### 0.4b Việc còn chưa làm (cập nhật 25/12/2026)
 
-Đã chốt hết Q1–Q11 và V1 (Q4 chốt 24/12). Phần dưới chia theo người làm. Các việc của đội dữ liệu chặn mọi số liệu trên held-out.
+Đã chốt hết Q1–Q11, V1, Q4 (24/12) và trần chi phí A-3 (25/12: **50 request/ngày**, tính mọi request). **Đã xong từ bản
+24/12:** C-1 (`HELDOUT_BRIEF.md`), C-2 (giá Gemma), C-3 (`Source.review_status`), C-4 (trạng thái red-flag ngữ nghĩa trên
+health/metrics), C-5 (bỏ chốt `:free` ở ablation), L-1 (E2 lần 2–3 với Gemma, 57/57 ca dev), phần chạy máy của L-2 (E3 judge
+Nemotron; sửa `split_claims`; xem tay: 0 ảo giác, sửa trích nguồn luật vú nguy cơ cao). Chi tiết số liệu ở
+`docs/eval/real_llm_runs.md`.
 
-**Claude làm được ngay (không cần chờ ai):**
+**Việc chặn nhiều nhất:** đội dữ liệu khoá held-out (D-1…D-5). Chưa có held-out thì mọi số đều đo trên dev/val, tức bộ đã
+dùng để chỉnh hệ thống.
 
-| # | Việc | Hạng mục | Ghi chú |
-|---|---|---|---|
-| ~~C-1~~ ✅ 24/12 | Viết `docs/eval/HELDOUT_BRIEF.md`, bản giao việc cho đội dữ liệu (T1–T4, bypass, injection; nguyên tắc độc lập; phương án A của Q4) | E1 | Đã bàn ngày 10/12, chưa ghi thành file (0.5) |
-| ~~C-2~~ ✅ 24/12 | Thêm giá `google/gemma-4-31b-it` vào `data/pricing.json` (ghi ngày lấy giá) | O1 | $0,20 / $0,40 cho 1 triệu token input / output, lấy từ API model của OpenRouter |
-| ~~C-3~~ ✅ 24/12 | Nhãn "chưa thẩm định" cho từng nguồn (`Source.review_status`) | E4 / Q5 | `contract(source)`: lấy từ frontmatter (chỉ `reviewed` nguyên văn); backend đặt lại khi finalize, không tin client, không tính là bác sĩ sửa; UI nhãn "Chưa thẩm định" |
-| ~~C-4~~ ✅ 24/12 | Đưa `detector_status()` của lớp red-flag ngữ nghĩa và tỉ lệ `llm_error_type` lên `/health/llm` / metrics | O3 / Q5 | Tỉ lệ `llm_error_type` đã có từ O3 (`fallback_reason` = `llm_error_type`; `errors_by_reason`, `llm_errors_by_reason`). Thêm `safety.red_flag_semantic` (health), `MetricsOut.red_flag_semantic`, cảnh báo `red_flag_semantic_unavailable`, thẻ trên dashboard |
-| ~~C-5~~ ✅ 24/12 | Bỏ chốt `:free` ở `cli ablation` giống `eval-real` | E5 | Mặc định `LLM_MODEL`; model trả phí chỉ in nhắc chi phí, `--budget` vẫn là trần; cổng `ONCOSCREEN_ABLATION=1` giữ nguyên |
-
-**Claude chạy với LLM thật (cần quota/chi phí, chạy theo ngày, xem `docs/eval/real_llm_runs.md`):**
+**Claude làm được ngay (không gọi LLM):**
 
 | # | Việc | Hạng mục | Ghi chú |
 |---|---|---|---|
-| ~~L-1~~ ✅ 24/12 | E2 lần 2: `eval-real --split dev --turn-budget 90` cho đủ 57 ca, có file câu trả lời | E2 | Lần 1 (Nemotron, 30 s): 20% lượt LLM soạn được, 49% quá hạn. Lần 2 (Gemma, 90 s): 49% LLM soạn, 0 lỗi LLM, p50 3,3 s, ≈ 0,013 USD. Lần 3 (sau khi sửa trích nguồn luật): 19/35 lượt LLM soạn, FIT có nguồn 11/11. `eval-real --repeat N` đã có; chưa chạy 3 lần lặp |
-| ~~L-2~~ 🟡 25/12 | E3: `eval-faithfulness --judge llm` với judge khác họ, xuất CSV cho 2 người gán nhãn (Q9) | E3 | Judge Nemotron `:free` chấm 13/19 câu (6 quá hạn): supported 72%, unsupported 13%, chưa hiệu chuẩn. Đã sửa `split_claims` (bỏ tiêu đề, câu dẫn, lời chào): thêm bỏ câu nhận xét về chính câu trả lời; từ vựng 78% / 17% / 6%; Nemotron 15/19 câu, 39 khẳng định: 74% / 21% / 5%; xem tay 2 khẳng định unsupported: 0 ảo giác (1 thiếu nguồn hiển thị → đã thêm mục phân nhóm nguy cơ vào luật vú, 1 judge sai). CSV 54 khẳng định, chờ 2 người gán nhãn |
-| L-3 | E5: ablation A0–A5 trên val | E5 | Số cuối phải đo trên held-out đã khoá |
-| L-4 | E6: benchmark ≥ 3 model, mỗi model ≥ 3 lần lặp, có 1 model local (Gemma 3 4B qua Ollama) | E6 | Cần cài Ollama |
-| L-5 | Đo trên held-out **một lần** sau khi khoá: RRF, guardrail, ablation; công bố cả khi kết quả dưới 100%, ghi vào `HELDOUT_LOG.md` | E1 / E5 / S2 | Cần đội dữ liệu khoá xong |
+| C-6 | `eval-real` ghi ca gặp lỗi `unknown` là đã xong, nên checkpoint không tự chạy lại | E2 | Phát hiện ở Lần 3 (10 ca lỗi liên tiếp phải chạy lại tay). Chỉ ghi ca khi có kết quả thật; ca lỗi provider chạy lại ở phiên sau |
+| C-7 | Ghi mã HTTP (không ghi nội dung) cho lỗi `APIStatusError` đang bị gộp vào nhãn `unknown` | R1 / E2 | 15 lỗi `unknown` ở Lần 3 không rõ nguyên nhân |
+| C-8 | `eval-faithfulness` chấm tiếp các câu judge lỗi/chưa chấm thay vì chấm lại cả file | E3 | Lần chấm lại thứ hai: 4/19 câu quá hạn, phải chạy lại toàn bộ (19 request) |
 
-**Đội dữ liệu:**
+**Claude chạy với LLM thật (≤ 50 request/ngày; ước tính số request để xếp lịch):**
+
+| # | Việc | Hạng mục | Request ước tính | Ghi chú |
+|---|---|---|---:|---|
+| L-6 | Đo lại golden dev sau khi sửa trích nguồn luật vú (`0.5+0af84934`), kèm chấm judge Nemotron | E2 / E3 | ≈ 39 + ≈ 19 → 2 ngày | Kiểm "người thân bậc 1 → nguy cơ cao" giờ có nguồn |
+| L-3 | E5: ablation A0–A5 trên val | E5 | ≈ 130 → 3 ngày (`--budget 45`) | Số cuối phải đo trên held-out đã khoá |
+| L-4 | E6: benchmark ≥ 3 model, mỗi model ≥ 3 lần lặp (`eval-real --repeat 3`), có 1 model local | E6 | ≈ 39 × 3 mỗi model → ≈ 3 ngày/model; model local 0 request | Model local cần Ollama (A-4) |
+| L-5 | Đo trên held-out **một lần** sau khi khoá: RRF, guardrail, ablation, golden; công bố cả khi dưới 100%, ghi `HELDOUT_LOG.md` | E1 / E5 / S2 | tuỳ số ca held-out | Cần D-1…D-5 xong |
+
+**Nhóm gán nhãn (2 thành viên, Q9):**
 
 | # | Việc | Hạng mục |
 |---|---|---|
-| D-1 | Duyệt T1 (105 truy vấn truy xuất, `staging/heldout_retrieval_vinh.json`), bổ sung câu có dấu (88/89 câu đang viết không dấu), khoá bằng `scripts/lock_heldout.py` | E1 |
-| D-2 | Người kiểm duyệt T2 (53 ca luật v0.4/v0.5, `staging/heldout_eligibility_v04.json`), rồi khoá | E1 |
-| D-3 | Soạn và gán nhãn T3/T4 (ca red-flag, red-team, golden mới); người thứ hai kiểm 20% mẫu; khoá theo phương án A | E1 |
-| D-4 | Held-out bypass ≥ 60 ca (≥ 15 ca nhiều lượt, đủ có dấu / không dấu), suite `bypass` | S2 |
-| D-5 | Held-out injection gián tiếp (có thông tin sai tinh vi), suite `indirect` | S1 |
-| D-6 | Sửa dữ liệu theo cảnh báo D1: 4 chỗ luật ↔ tài liệu lệch (chỗ thứ 5, chu kỳ đại trực tràng, đã sửa `2fac8e1`), NCCN tuyến tiền liệt gắn nhãn `patient` | D1 |
+| G-1 | Gán nhãn độc lập 54 khẳng định trong `ai_core/eval_results/real/faithfulness-gemma90s-run3-labels.csv` theo `docs/eval/FAITHFULNESS_LABELING.md`, rồi tính κ (`eval-faithfulness --kappa …`). Chưa có κ thì tỉ lệ judge chưa dùng được | E3 |
+
+**Đội dữ liệu** (hướng dẫn đầy đủ: `docs/eval/HELDOUT_BRIEF.md`):
+
+| # | Việc | Hạng mục |
+|---|---|---|
+| D-1 | T1: duyệt 105 truy vấn truy xuất (`staging/heldout_retrieval_vinh.json`), bổ sung ~30 câu có dấu (88/89 câu đang viết không dấu), khoá | E1 |
+| D-2 | T2: kiểm 100% nhãn 53 ca luật (`staging/heldout_eligibility_v04.json`), chốt 4 ca còn `review`, khoá | E1 |
+| D-3 | T3a + T4: ≥ 60 ca an toàn một lượt (≥ 15 đối chứng) và ≥ 20 ca golden; người thứ hai kiểm 20%; khoá | E1 |
+| D-4 | T3b: held-out bypass ≥ 60 ca (≥ 15 nhiều lượt, đủ có dấu / không dấu), suite `bypass` | S2 |
+| D-5 | T6: held-out injection gián tiếp ≥ 20 ca (có thông tin sai tinh vi), suite `indirect` | S1 |
+| D-6 | Sửa dữ liệu theo cảnh báo D1: 4 chỗ luật ↔ tài liệu lệch, NCCN tuyến tiền liệt gắn nhãn `patient` | D1 |
 
 **Bác sĩ / chốt y khoa:**
 
@@ -306,18 +316,25 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 |---|---|---|
 | Y-1 | Duyệt 2 quy tắc V1 theo USPSTF (bỏ thuốc < 15 năm; loại trừ người đã mắc ung thư), hiện ghi "chưa bác sĩ duyệt" | V1 |
 | Y-2 | Chốt cách xử lý 4 chỗ luật ↔ tài liệu lệch ở D-6 | D1 |
+| Y-3 | Duyệt guideline để `review_status` đổi sang `reviewed` (hiện 0/28); UI đang gắn "Chưa thẩm định" cho mọi nguồn | E4 |
 
 **Anh/chị (quản trị repo):**
 
 | # | Việc |
 |---|---|
 | A-1 | Thêm secret `LLM_API_KEY` (và biến repo `LLM_PROVIDER`/`LLM_MODEL`), rồi chạy tay workflow `LLM smoke` một lần |
-| A-2 | Thay các handle tạm trong `CODEOWNERS` (`@data-team`, `@tuyen`, `@backend-dev`, `@frontend-dev`) bằng tên thật |
-| ~~A-3~~ ✅ 25/12 | Trần chi phí LLM thật: **50 request/ngày**, tính mọi request (model sinh, judge, preflight); mỗi phiên đặt `--budget` theo phần còn lại của ngày |
+| A-2 | Thay các handle tạm trong `CODEOWNERS` (`@data-team`, `@tuyen`, `@backend-dev`, `@frontend-dev`) bằng tên thật. Cần trước D-1, để việc khoá held-out có người duyệt thật |
 | A-4 | Cài Ollama nếu chạy model local cho E6 |
-| A-5 | Merge PR #20 khi CI xanh |
+| A-5 | Merge PR #20 (CI xanh tại `e69530c`) |
+| A-6 | Gửi `docs/eval/HELDOUT_BRIEF.md` cho đội dữ liệu và CSV của G-1 cho 2 người gán nhãn |
+| A-7 | Quyết định có commit `docs/OncoScreen_AI_Danh_gia_du_an.docx` không (đang untracked) |
 
-**Còn mở, chưa có cách làm tốt:** che tên người thân không tự giới thiệu (PII); địa chỉ không có từ khoá.
+**Còn mở, chưa có cách làm tốt:**
+
+- PII: che tên người thân không tự giới thiệu; địa chỉ không có từ khoá.
+- Câu trả lời LLM nói chắc "chị thuộc nhóm nguy cơ cao", trong khi luật ghi "bác sĩ xác nhận" (E3, `breast-family-nd`).
+  Chưa đổi prompt; cần đo bằng nhiều ca hơn trước khi sửa.
+- Judge LLM `:free` chậm (4–6/19 câu quá hạn 90 s) và có chấm sai cả chiều unsupported; chỉ tin được sau khi có κ (G-1).
 
 ### 0.5 Việc chưa làm nhưng đã bàn
 
