@@ -199,6 +199,16 @@ def test_liver_excerpt_defines_the_risk_groups_it_uses():
             assert "Nhóm nguy cơ cao:" in rule.source.excerpt and "Nhóm nguy cơ rất cao:" in rule.source.excerpt
 
 
+def test_breast_family_rule_excerpt_defines_first_degree_relative_as_high_risk():
+    # E3 (25/12): "Vì có người thân (mẹ) mắc bệnh, chị thuộc nhóm nguy cơ cao" bị chấm unsupported vì đoạn trích chỉ có
+    # lịch sàng lọc, không có định nghĩa nhóm nguy cơ cao của Bộ Y tế.
+    from ai_core.text import fold
+
+    rule = next(r for r in load_rules() if r.id == "breast_moh_high_risk_family")
+    text = fold(rule.source.excerpt)
+    assert "nguy co cao" in text and "bac 1" in text and "(me" in text
+
+
 def test_one_source_per_document_so_sections_do_not_overwrite_each_other():
     result = evaluate(IntakeProfile(age=55, gender=Gender.male, cirrhosis=True, hepatitis_b_or_c=True))
     for s in result.suggestions:

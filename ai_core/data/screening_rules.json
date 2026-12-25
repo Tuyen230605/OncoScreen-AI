@@ -59,6 +59,7 @@
       "cancer_type": "breast",
       "doc_id": "breast_moh_2025",
       "section": "Lịch sàng lọc ung thư vú theo hướng dẫn của Bộ Y tế Việt Nam",
+      "extra_sections": ["Phân nhóm nguy cơ ung thư vú (Bộ Y tế)"],
       "gender": "female",
       "min_age": 25,
       "max_age": 70,

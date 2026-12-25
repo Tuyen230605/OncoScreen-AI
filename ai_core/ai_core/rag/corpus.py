@@ -174,20 +174,23 @@ def load_chunks(guidelines_dir: Path | None = None) -> tuple[Chunk, ...]:
 
 
 def source_for(
-    doc_id: str, section: str | None = None, max_chars: int = 800, *, extra_sections: tuple[str, ...] = ()
+    doc_id: str, section: str | None = None, max_chars: int | None = 800, *, extra_sections: tuple[str, ...] = ()
 ) -> Source:
     """Nguồn trích dẫn cho một mục guideline; KeyError nếu doc/section không tồn tại (bộ luật cấu hình sai).
 
     `extra_sections`: mục khác của CÙNG tài liệu, nối vào cùng một Source (nơi dùng gom nguồn theo doc_id, nên hai
-    Source cùng doc_id sẽ ghi đè nhau).
+    Source cùng doc_id sẽ ghi đè nhau). `max_chars` áp cho TỪNG mục, để mục phụ không bị cắt mất khi mục chính dài;
+    None = lấy trọn mục (luật tầm soát: đoạn trích phải chứng minh được phương pháp, chu kỳ, nhóm nguy cơ).
     """
     doc = load_docs()[doc_id]
     if section is None:
         section = next(iter(doc.sections))
-    text = "\n\n".join([doc.sections[section], *(f"{name}:\n{doc.sections[name]}" for name in extra_sections)])
+    text = "\n\n".join(
+        [doc.sections[section][:max_chars], *(f"{name}:\n{doc.sections[name][:max_chars]}" for name in extra_sections)]
+    )
     section = "; ".join([section, *extra_sections])
     return Source(
-        doc_id=doc_id, title=display_title(doc.meta, doc_id), section=section, excerpt=text[:max_chars],
+        doc_id=doc_id, title=display_title(doc.meta, doc_id), section=section, excerpt=text,
         url=doc.meta.get("url"), review_status=review_status_of(doc.meta),
     )
 

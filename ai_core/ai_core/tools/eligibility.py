@@ -45,7 +45,7 @@ class Rule:
     @property
     def source(self) -> Source:
         """Đọc từ kho MỖI lần dùng (không cache trong luật): sau `ingest`, nguồn trích dẫn theo kho mới ngay."""
-        return source_for(self.doc_id, self.section, extra_sections=self.extra_sections)
+        return source_for(self.doc_id, self.section, max_chars=None, extra_sections=self.extra_sections)
 
 
 @dataclass
