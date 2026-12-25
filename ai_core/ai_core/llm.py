@@ -282,8 +282,18 @@ def _bind(schema: type, deadline: float | None) -> tuple[Any, bool]:
         return model.with_structured_output(schema), False
 
 
+_requests_sent = 0
+
+
+def requests_sent() -> int:
+    """Số request đã gửi tới provider trong tiến trình (kể cả lần tự thử lại) — để giữ trần request/ngày (A-3)."""
+    return _requests_sent
+
+
 def _invoke_once_or_retry(schema: type, messages: Sequence[Any], deadline: float | None) -> tuple[Any, bool]:
+    global _requests_sent
     bound, with_raw = _bind(schema, deadline)
+    _requests_sent += 1
     try:
         return invoke_with_deadline(bound, messages, deadline), with_raw
     except Exception as exc:
@@ -291,6 +301,7 @@ def _invoke_once_or_retry(schema: type, messages: Sequence[Any], deadline: float
         if deadline is None or not retryable or deadline - time.monotonic() < MIN_CALL_SECONDS + RETRY_MIN_SECONDS:
             raise
     bound, with_raw = _bind(schema, deadline)
+    _requests_sent += 1
     return invoke_with_deadline(bound, messages, deadline), with_raw
 
 

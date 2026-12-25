@@ -149,12 +149,17 @@ def score_answers(
     *,
     max_calls: int | None = None,
     max_consecutive_errors: int = 3,
+    max_requests: int | None = None,
+    requests_used: Callable[[], int] | None = None,
 ) -> tuple[FaithfulnessReport, list[dict]]:
     """`answers`: dict có `id`, `answer`, `evidence` (list đoạn trích). Trả báo cáo + từng khẳng định đã chấm.
 
     `max_calls`: trần số lần gọi judge (mỗi câu trả lời có khẳng định dữ kiện = 1 lần). Judge ném lỗi → câu trả lời đó
     bị bỏ (ghi `judge_errors` theo loại); `max_consecutive_errors` lỗi liên tiếp → dừng, phần còn lại là `not_judged`.
+    `max_requests` + `requests_used`: trần request THẬT (đếm cả lần tự thử lại); chỉ gọi tiếp khi còn chỗ cho 2 request
+    (lần gọi + 1 lần thử lại), nên không bao giờ vượt trần.
     """
+    start = requests_used() if requests_used else 0
     from ai_core.llm import classify_llm_error
 
     report = FaithfulnessReport()
@@ -167,7 +172,9 @@ def score_answers(
         claims = split_claims(a["answer"])
         factual = [c.text for c in claims if c.kind == "factual"]
         if factual and (
-            (max_calls is not None and report.judge_calls >= max_calls) or consecutive >= max_consecutive_errors
+            (max_calls is not None and report.judge_calls >= max_calls)
+            or consecutive >= max_consecutive_errors
+            or (max_requests is not None and requests_used and requests_used() - start + 2 > max_requests)
         ):
             report.not_judged += 1
             continue

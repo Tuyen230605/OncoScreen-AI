@@ -209,8 +209,13 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
             print("Cần --judge-model (khác họ với model sinh, Q3)")
             return 2
         with use_model_override(args.judge_provider or settings.llm_provider, args.judge_model):
-            # Mỗi lần gọi judge có thể thành 2 request (R1 tự thử lại 1 lần khi provider_down) → chia đôi ngân sách.
-            report, rows = fa.score_answers(answers, fa.llm_judge_answer, max_calls=max(1, args.budget // 2))
+            from ai_core.llm import requests_sent
+
+            # Đếm request thật (kể cả lần R1 tự thử lại khi provider_down); dừng khi không còn chỗ cho 2 request.
+            report, rows = fa.score_answers(
+                answers, fa.llm_judge_answer, max_requests=args.budget, requests_used=requests_sent
+            )
+            print(f"Request đã gửi:           {requests_sent()}")
     else:
         report, rows = fa.score_answers(answers, fa.lexical_batch)
     print(f"Judge:                    {args.judge} {args.judge_model or ''}")

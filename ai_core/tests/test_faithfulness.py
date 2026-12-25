@@ -147,3 +147,14 @@ def test_greeting_is_kept_when_text_is_not_nfc():
     text = unicodedata.normalize("NFD", "Chào chị, phụ nữ 40 tuổi nên chụp nhũ ảnh mỗi 2 năm.")
     (claim,) = fa.split_claims(text)
     assert claim.kind == "factual" and "2 năm" in unicodedata.normalize("NFC", claim.text)
+
+
+def test_request_budget_counts_real_requests_and_never_overshoots():
+    sent = [0]
+
+    def judge(claims, evidence):  # mỗi câu thứ 3 tốn 2 request (giả lập R1 tự thử lại)
+        sent[0] += 2 if sent[0] % 3 == 2 else 1
+        return ["supported"] * len(claims)
+
+    report, _ = fa.score_answers(_answers(30), judge, max_requests=10, requests_used=lambda: sent[0])
+    assert sent[0] <= 10 and report.judge_calls + report.not_judged == 30 and report.judge_calls >= 6
