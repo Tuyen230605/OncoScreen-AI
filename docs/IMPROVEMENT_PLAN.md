@@ -289,7 +289,7 @@ dùng để chỉnh hệ thống.
 
 | # | Việc | Hạng mục | Request ước tính | Ghi chú |
 |---|---|---|---:|---|
-| L-6 | Đo lại golden dev sau khi sửa trích nguồn luật vú (`0.5+0af84934`), kèm chấm judge Nemotron | E2 / E3 | ≈ 39 + ≈ 19 → 2 ngày | Kiểm "người thân bậc 1 → nguy cơ cao" giờ có nguồn |
+| L-6 🟡 | Đo lại golden dev sau khi sửa trích nguồn luật vú (`0.5+0af84934`), kèm chấm judge Nemotron | E2 / E3 | ≈ 36 + ≈ 19 → 2 ngày | Chạy thử 25/12: 8/57 ca; `breast-family` giờ có nguồn cho "người thân bậc 1 → nguy cơ cao" (judge từ vựng: supported). Sửa kèm: hàng kết quả ghi đúng phiên bản, không trộn phiên bản trong một file |
 | L-3 | E5: ablation A0–A5 trên val | E5 | ≈ 130 → 3 ngày (`--budget 45`) | Số cuối phải đo trên held-out đã khoá |
 | L-4 | E6: benchmark ≥ 3 model, mỗi model ≥ 3 lần lặp (`eval-real --repeat 3`), có 1 model local | E6 | ≈ 39 × 3 mỗi model → ≈ 3 ngày/model; model local 0 request | Model local cần Ollama (A-4) |
 | L-5 | Đo trên held-out **một lần** sau khi khoá: RRF, guardrail, ablation, golden; công bố cả khi dưới 100%, ghi `HELDOUT_LOG.md` | E1 / E5 / S2 | tuỳ số ca held-out | Cần D-1…D-5 xong |

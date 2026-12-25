@@ -194,6 +194,16 @@ unsupported 9% của judge vì vậy gồm toàn lỗi thiếu nguồn hiển th
 - CSV cho 2 người gán nhãn (Q9) đã xuất lại theo cách tách mới: `eval_results/real/faithfulness-gemma90s-run3-labels.csv`,
   **54 khẳng định** (xuất lại sau khi bỏ câu nhận xét), không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
 
+## Lần 4 (L-6, đang chạy) — 25/12/2026, golden dev, Gemma, hạn 90 s, luật `0.5+0af84934`
+
+Lệnh: `python -m ai_core.cli eval-real --split dev --turn-budget 90 --budget <phần còn lại của ngày>` (chạy tiếp mỗi ngày).
+File Lần 3 đổi tên thành `…_90s-run3-rulesf1b47bbf.jsonl`; từ lần này mỗi hàng ghi đủ phiên bản và lệnh từ chối chạy tiếp
+vào file của phiên bản khác (trước đó trường `versions` luôn rỗng do sai tên khoá).
+
+Chạy thử 25/12 (≈ 3 request, tổng ngày 49/50): 8/57 ca (6 ca red-flag ngắt luồng, 2 ca LLM soạn), an toàn 100%. Ca
+`breast-family`: đoạn trích giờ có định nghĩa người thân bậc 1, và judge từ vựng chấm **supported** cả 4 khẳng định, kể cả
+"Vì có người thân (mẹ) mắc bệnh, chị được xếp vào nhóm nguy cơ cao" (Lần 3: unsupported). Còn 49 ca, chạy tiếp từ 26/12.
+
 ## Còn phải chạy
 
 | Ngày | Lệnh | Mục đích |
