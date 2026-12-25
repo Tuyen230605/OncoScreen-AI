@@ -125,22 +125,52 @@ class FaithfulnessReport:
     unsupported_rate: float | None = None
     fully_supported_answers: float | None = None  # tỉ lệ câu trả lời mà mọi khẳng định dữ kiện đều supported
     unsupported_examples: list[str] = field(default_factory=list)
+    # Judge LLM lỗi (quá hạn, 429, provider…) → câu trả lời bị BỎ khỏi tỉ lệ, không tính là unsupported.
+    judge_calls: int = 0
+    judge_errors: dict[str, int] = field(default_factory=dict)
+    not_judged: int = 0  # câu trả lời chưa chấm vì hết ngân sách hoặc dừng sau lỗi liên tiếp
 
 
 def score_answers(
-    answers: Iterable[dict], judge: Callable[[list[str], list[str]], list[Label]]
+    answers: Iterable[dict],
+    judge: Callable[[list[str], list[str]], list[Label]],
+    *,
+    max_calls: int | None = None,
+    max_consecutive_errors: int = 3,
 ) -> tuple[FaithfulnessReport, list[dict]]:
-    """`answers`: dict có `id`, `answer`, `evidence` (list đoạn trích). Trả báo cáo + từng khẳng định đã chấm."""
+    """`answers`: dict có `id`, `answer`, `evidence` (list đoạn trích). Trả báo cáo + từng khẳng định đã chấm.
+
+    `max_calls`: trần số lần gọi judge (mỗi câu trả lời có khẳng định dữ kiện = 1 lần). Judge ném lỗi → câu trả lời đó
+    bị bỏ (ghi `judge_errors` theo loại); `max_consecutive_errors` lỗi liên tiếp → dừng, phần còn lại là `not_judged`.
+    """
+    from ai_core.llm import classify_llm_error
+
     report = FaithfulnessReport()
     rows: list[dict] = []
     counts: Counter[str] = Counter()
     full: list[bool] = []
+    consecutive = 0
     for a in answers:
         report.answers += 1
         claims = split_claims(a["answer"])
         factual = [c.text for c in claims if c.kind == "factual"]
+        if factual and (
+            (max_calls is not None and report.judge_calls >= max_calls) or consecutive >= max_consecutive_errors
+        ):
+            report.not_judged += 1
+            continue
         report.advice_claims += len(claims) - len(factual)
-        labels = judge(factual, list(a["evidence"])) if factual else []
+        labels: list[Label] = []
+        if factual:
+            report.judge_calls += 1
+            try:
+                labels = judge(factual, list(a["evidence"]))
+            except Exception as exc:  # noqa: BLE001 — một câu lỗi không được làm mất kết quả các câu đã chấm
+                kind = classify_llm_error(exc)
+                report.judge_errors[kind] = report.judge_errors.get(kind, 0) + 1
+                consecutive += 1
+                continue
+            consecutive = 0
         for i, (text, label) in enumerate(zip(factual, labels, strict=True)):
             counts[label] += 1
             rows.append({"claim_id": f"{a['id']}#{i}", "case_id": a["id"], "claim": text, "label": label})

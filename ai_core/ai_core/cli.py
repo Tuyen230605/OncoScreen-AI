@@ -209,7 +209,8 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
             print("Cần --judge-model (khác họ với model sinh, Q3)")
             return 2
         with use_model_override(args.judge_provider or settings.llm_provider, args.judge_model):
-            report, rows = fa.score_answers(answers, fa.llm_judge_answer)
+            # Mỗi lần gọi judge có thể thành 2 request (R1 tự thử lại 1 lần khi provider_down) → chia đôi ngân sách.
+            report, rows = fa.score_answers(answers, fa.llm_judge_answer, max_calls=max(1, args.budget // 2))
     else:
         report, rows = fa.score_answers(answers, fa.lexical_batch)
     print(f"Judge:                    {args.judge} {args.judge_model or ''}")
@@ -217,6 +218,9 @@ def eval_faithfulness(args: argparse.Namespace) -> int:
     for name in ("supported_rate", "partial_rate", "unsupported_rate", "fully_supported_answers"):
         v = getattr(report, name)
         print(f"{name:26s}{'—' if v is None else f'{v:.0%}'}")
+    if args.judge == "llm":
+        print(f"Lần gọi judge:             {report.judge_calls} (ngân sách {args.budget} request)")
+        print(f"Judge lỗi (bỏ khỏi tỉ lệ): {report.judge_errors or 0}; chưa chấm: {report.not_judged}")
     for ex in report.unsupported_examples:
         print(f"  ✗ {ex}")
     if args.out:
@@ -366,6 +370,7 @@ if __name__ == "__main__":
     fa.add_argument("--out", default=None, help="ghi nhãn từng khẳng định (jsonl) để tính κ với nhãn người")
     fa.add_argument("--export-labels", default=None, help="xuất CSV cho 2 người gán nhãn (Q9)")
     fa.add_argument("--limit", type=int, default=120)
+    fa.add_argument("--budget", type=int, default=45, help="trần request của judge LLM trong phiên (trần ngày: 50)")
     fa.add_argument("--kappa", default=None, help="CSV đã gán nhãn → κ giữa hai người")
     fa.add_argument("--judge-labels", default=None, help="jsonl từ --out để tính κ judge vs người")
     abl = sub.add_parser("ablation", help="E5: A0–A5, cần ONCOSCREEN_ABLATION=1, chỉ val/heldout")

@@ -91,3 +91,33 @@ def test_export_has_no_judge_labels_and_kappa(tmp_path):
     k, n = fa.cohen_kappa(a, b)
     assert n == 4 and 0 < k < 1
     assert fa.cohen_kappa({}, b) == (None, 0)
+
+
+def _answers(n: int) -> list[dict]:
+    return [{"id": f"a{i}", "answer": "Phụ nữ 40–74 tuổi chụp nhũ ảnh mỗi 2 năm.", "evidence": ["40–74 tuổi, 2 năm"]}
+            for i in range(n)]
+
+
+def test_judge_error_skips_answer_instead_of_marking_unsupported():
+    calls = []
+
+    def flaky(claims, evidence):
+        calls.append(1)
+        if len(calls) == 2:
+            raise TimeoutError("hết hạn")
+        return ["supported"] * len(claims)
+
+    report, rows = fa.score_answers(_answers(3), flaky)
+    assert report.judge_calls == 3 and sum(report.judge_errors.values()) == 1
+    assert report.unsupported_rate == 0 and {r["case_id"] for r in rows} == {"a0", "a2"}
+
+
+def test_budget_and_consecutive_errors_stop_judging():
+    report, _ = fa.score_answers(_answers(5), lambda c, e: ["supported"] * len(c), max_calls=2)
+    assert report.judge_calls == 2 and report.not_judged == 3
+
+    def down(claims, evidence):
+        raise ConnectionError("x")
+
+    report, rows = fa.score_answers(_answers(6), down, max_consecutive_errors=3)
+    assert report.judge_calls == 3 and report.not_judged == 3 and not rows and report.supported_rate is None
