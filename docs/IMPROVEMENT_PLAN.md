@@ -284,7 +284,7 @@ cd ../backend && pytest -q                  # kỳ vọng: 52 passed
 | # | Việc | Hạng mục | Ghi chú |
 |---|---|---|---|
 | ~~L-1~~ ✅ 24/12 | E2 lần 2: `eval-real --split dev --turn-budget 90` cho đủ 57 ca, có file câu trả lời | E2 | Lần 1 (Nemotron, 30 s): 20% lượt LLM soạn được, 49% quá hạn. Lần 2 (Gemma, 90 s): 49% LLM soạn, 0 lỗi LLM, p50 3,3 s, ≈ 0,013 USD. Lần 3 (sau khi sửa trích nguồn luật): 19/35 lượt LLM soạn, FIT có nguồn 11/11. `eval-real --repeat N` đã có; chưa chạy 3 lần lặp |
-| ~~L-2~~ 🟡 25/12 | E3: `eval-faithfulness --judge llm` với judge khác họ, xuất CSV cho 2 người gán nhãn (Q9) | E3 | Judge Nemotron `:free` chấm 13/19 câu (6 quá hạn): supported 72%, unsupported 13%, chưa hiệu chuẩn. CSV 96 khẳng định đã xuất, chờ 2 người gán nhãn. Bộ tách khẳng định đếm cả lời chào/tiêu đề → cần sửa `split_claims` |
+| ~~L-2~~ 🟡 25/12 | E3: `eval-faithfulness --judge llm` với judge khác họ, xuất CSV cho 2 người gán nhãn (Q9) | E3 | Judge Nemotron `:free` chấm 13/19 câu (6 quá hạn): supported 72%, unsupported 13%, chưa hiệu chuẩn. Đã sửa `split_claims` (bỏ tiêu đề, câu dẫn, lời chào): từ vựng 76% / 18% / 5%, Nemotron lọc lại 81% / 19% / 0%. CSV 55 khẳng định, chờ 2 người gán nhãn |
 | L-3 | E5: ablation A0–A5 trên val | E5 | Số cuối phải đo trên held-out đã khoá |
 | L-4 | E6: benchmark ≥ 3 model, mỗi model ≥ 3 lần lặp, có 1 model local (Gemma 3 4B qua Ollama) | E6 | Cần cài Ollama |
 | L-5 | Đo trên held-out **một lần** sau khi khoá: RRF, guardrail, ablation; công bố cả khi kết quả dưới 100%, ghi vào `HELDOUT_LOG.md` | E1 / E5 / S2 | Cần đội dữ liệu khoá xong |
