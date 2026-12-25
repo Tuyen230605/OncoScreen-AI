@@ -176,6 +176,21 @@ Hệ quả:
   và đoạn trích của luật lấy trọn các mục được trích. Chỉ đoạn trích của luật này thay đổi (1.451 ký tự); eval mock không
   đổi (golden 75 ca 100%). Chưa đo lại với LLM thật.
 
+**Chấm tiếp bằng `--resume` (25/12/2026, 5 request; tổng ngày 46/50).** Dùng lại nhãn của 14 câu trả lời, chấm 5 câu còn
+lại (4 câu quá hạn lần trước + `neg-lump` có khẳng định đổi sau khi bỏ câu nhận xét); 2 câu lại quá hạn (`timeout`).
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Câu trả lời được chấm | 17/19 |
+| Khẳng định dữ kiện | 46 |
+| Supported / partial / unsupported | 78% / 13% / 9% |
+| Câu trả lời mà mọi khẳng định đều supported | 71% |
+
+4 khẳng định unsupported là 2 cặp giống nhau ở `breast-family-nd` và `breast-family-abbr` (cùng một mẫu câu trả lời), đã
+xem tay: "người thân (mẹ) → nhóm nguy cơ cao" thiếu định nghĩa trong đoạn trích (đã sửa ở luật `0.5+0af84934`, sau lần chạy
+này) và "25 tuổi, 1 năm/lần" có nguyên văn trong đoạn trích (judge sai). **Số ảo giác xác nhận bằng tay: 0/46.** Tỉ lệ
+unsupported 9% của judge vì vậy gồm toàn lỗi thiếu nguồn hiển thị và lỗi judge; chưa có κ (G-1).
+
 - CSV cho 2 người gán nhãn (Q9) đã xuất lại theo cách tách mới: `eval_results/real/faithfulness-gemma90s-run3-labels.csv`,
   **54 khẳng định** (xuất lại sau khi bỏ câu nhận xét), không kèm nhãn judge. Sau khi gán: `eval-faithfulness --kappa <csv> --judge-labels eval_results/real/faithfulness-gemma90s-run3-judge-nemotron-v2.jsonl`.
 
