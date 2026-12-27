@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "notes": "O1: giá USD / 1 triệu token theo `provider:model` hoặc `model`. Chỉ ghi giá đã kiểm trên trang của provider, kèm ngày kiểm (`checked_on`). Model `:free` (OpenRouter), provider ollama và mock luôn tính 0 (pricing.py). Model không có ở đây → cost_usd = null (chưa biết), không đoán giá. Đợt đầu dùng gói free (Q2, 23/12/2026); từ 24/12/2026 thêm model trả phí đang đặt trong LLM_MODEL.",
+  "models": {
+    "openrouter:google/gemma-4-31b-it": {
+      "input_per_mtok": 0.2,
+      "output_per_mtok": 0.4,
+      "checked_on": "2026-12-24",
+      "source": "https://openrouter.ai/api/v1/models (pricing.prompt=0.0000002, pricing.completion=0.0000004 USD/token)"
+    }
+  }
+}

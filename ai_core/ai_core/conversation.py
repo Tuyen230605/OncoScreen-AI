@@ -26,6 +26,7 @@ from ai_core.schemas import ChatTurn
 logger = logging.getLogger(__name__)
 
 SUMMARY_MAX_CHARS = 1500
+SUMMARY_BUDGET_SECONDS = 10.0
 EXTRACTIVE_MAX_QUESTIONS = 12
 EXTRACTIVE_QUESTION_CHARS = 160
 _CACHE_SIZE = 512
@@ -87,22 +88,22 @@ def _format_turns(turns: list[ChatTurn]) -> str:
     return "\n".join(f"{who.get(t.role, t.role)}: {' '.join(t.content.split())}" for t in turns)
 
 
-def _llm_summary(previous: str, turns: list[ChatTurn]) -> str:
+def _llm_summary(previous: str, turns: list[ChatTurn], deadline: float | None = None) -> str:
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from ai_core.llm import get_chat_model
-    from ai_core.observability import llm_timer
+    from ai_core.llm import invoke_text, turn_deadline
     from ai_core.prompts import HISTORY_SUMMARY_PROMPT, HISTORY_SUMMARY_SYSTEM_PROMPT
 
     prompt = HISTORY_SUMMARY_PROMPT.format(previous=previous or "(chưa có)", turns=_format_turns(turns))
-    with llm_timer():
-        raw = get_chat_model().invoke(
-            [SystemMessage(content=HISTORY_SUMMARY_SYSTEM_PROMPT), HumanMessage(content=prompt)]
-        )
-    return str(getattr(raw, "content", "") or "").strip()[:SUMMARY_MAX_CHARS]
+    # Tóm tắt là phụ trợ: tối đa SUMMARY_BUDGET_SECONDS, để dành thời gian của lượt cho câu trả lời.
+    own = turn_deadline(SUMMARY_BUDGET_SECONDS)
+    messages = [SystemMessage(content=HISTORY_SUMMARY_SYSTEM_PROMPT), HumanMessage(content=prompt)]
+    return invoke_text(messages, own if deadline is None else min(own, deadline))[:SUMMARY_MAX_CHARS]
 
 
-def condense(history: list[ChatTurn], *, use_llm: bool = True) -> HistoryContext:
+def condense(
+    history: list[ChatTurn], *, use_llm: bool = True, deadline: float | None = None
+) -> HistoryContext:
     """Chia lịch sử theo cửa sổ và tóm tắt phần cũ. Không bao giờ ném lỗi (lỗi → bản trích xuất)."""
     from ai_core import tokens
 
@@ -123,7 +124,7 @@ def condense(history: list[ChatTurn], *, use_llm: bool = True) -> HistoryContext
             prev = _cache.get(_key(older[:-2])) if len(older) > 2 else None
             delta = older[-2:] if prev is not None else older
             try:
-                summary = _llm_summary(prev or "", delta)
+                summary = _llm_summary(prev or "", delta, deadline)
                 method = "llm_incremental" if prev is not None else "llm"
             except Exception as exc:  # noqa: BLE001 — tóm tắt là phụ trợ, không được làm hỏng lượt trả lời
                 logger.warning("history_summary_failed: %s", type(exc).__name__)

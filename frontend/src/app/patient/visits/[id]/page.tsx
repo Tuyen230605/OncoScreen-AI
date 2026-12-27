@@ -109,6 +109,12 @@ export default function VisitPage({ params }: { params: { id: string } }) {
 
               <section className="space-y-3">
                 <h2 className="text-base font-semibold text-slate-900">Kế hoạch tầm soát đã duyệt</h2>
+                {enc.integrity === "mismatch" && (
+                  <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                    Thông tin kế hoạch này có thể đã bị thay đổi sau khi bác sĩ duyệt. Vui lòng liên hệ cơ sở khám để
+                    xác nhận trước khi làm theo.
+                  </p>
+                )}
                 {enc.final_plan && enc.final_plan.items.length > 0 ? (
                   <PlanTable plan={enc.final_plan} />
                 ) : (

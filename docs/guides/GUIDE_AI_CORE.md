@@ -83,7 +83,7 @@ Quy trình chi tiết: [`ai_core/data/guidelines/README.md`](../../ai_core/data/
 2. Biên tập bản tóm tắt **chỉ phần khuyến nghị tầm soát cho người chưa có triệu chứng** → `data/guidelines/<cancer>_<source>_<year>.md`
    với frontmatter bắt buộc `cancer_type, source, url, gender, risk_level, language` (+ nên có `min_age, max_age, jurisdiction,
    publication_date, review_status`).
-3. Nếu thêm luật: sửa `screening_rules.json`, trỏ đúng `doc_id` + `section`; thêm ca vào `data/eval/navigator_cases.json`.
+3. Nếu thêm luật: sửa `screening_rules.json`, trỏ đúng `doc_id` + `section` (thêm `extra_sections` nếu nhóm nguy cơ, phương pháp hay chu kỳ nằm ở mục khác cùng tài liệu; test kiểm đoạn trích chứng minh được luật); thêm ca vào `data/eval/navigator_cases.json`.
 4. `pytest -q && python -m ai_core.cli eval` phải giữ red-flag recall 100%, citation validity 100%, diagnosis-language 0%.
 5. `python scripts/ingest.py --reset` để dựng lại Chroma (thư mục `vector_store/` không commit).
 

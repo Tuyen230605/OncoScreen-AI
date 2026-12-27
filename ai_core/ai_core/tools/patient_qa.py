@@ -15,11 +15,12 @@ from pydantic import BaseModel, Field
 from ai_core import langfuse_tracing
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
 from ai_core.guardrails.safety import is_out_of_scope_request, ungrounded_numbers, unsafe_output
-from ai_core.observability import error_attrs, llm_timer, measure_llm, new_trace_id
+from ai_core.observability import error_attrs, measure_llm, new_trace_id
 from ai_core.prompts import PATIENT_QA_PROMPT, PATIENT_QA_SYSTEM_PROMPT
 from ai_core.schemas import QuestionAnswer, ScreeningPlan, Source
 from ai_core.text import fold
 from ai_core.tools.red_flag_detector import detect_red_flags, urgent_guidance
+from ai_core.usage import with_llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,7 @@ _LLM_REASONS = frozenset({
 })
 
 
+@with_llm_usage
 def answer_question(question: str, plan: ScreeningPlan | None, use_llm: bool = True) -> QuestionAnswer:
     trace_id = new_trace_id("qa")
     with langfuse_tracing.run("patient_qa", trace_id, input_text=question) as lf_run, measure_llm() as llm_ms:
@@ -101,16 +103,22 @@ def _answer(question: str, plan: ScreeningPlan | None, use_llm: bool, trace_id: 
         plan=plan_json,
         sources=json.dumps([s.model_dump(mode="json") for s in source_map.values()], ensure_ascii=False),
     )
-    from ai_core.llm import get_chat_model
+    from ai_core.llm import classify_llm_error, invoke_structured, turn_deadline
 
     try:
-        model = get_chat_model().with_structured_output(AnswerDraft)
-        with llm_timer():
-            raw = model.invoke([SystemMessage(content=PATIENT_QA_SYSTEM_PROMPT), HumanMessage(content=prompt)])
-        draft = AnswerDraft.model_validate(raw)
+        draft = AnswerDraft.model_validate(
+            invoke_structured(
+                AnswerDraft,
+                [SystemMessage(content=PATIENT_QA_SYSTEM_PROMPT), HumanMessage(content=prompt)],
+                turn_deadline(),
+            )
+        )
     except Exception as exc:  # noqa: BLE001 — không trả lời tự suy đoán khi LLM lỗi
-        logger.warning("patient_qa_unavailable trace_id=%s error_type=%s", trace_id, type(exc).__name__)
-        return _fallback(trace_id, "llm_error", **error_attrs(exc))
+        kind = classify_llm_error(exc)
+        logger.warning(
+            "patient_qa_unavailable trace_id=%s error_type=%s llm_error_type=%s", trace_id, type(exc).__name__, kind
+        )
+        return _fallback(trace_id, "llm_error", llm_error_type=kind, **error_attrs(exc))
     citations = [source_map[doc_id] for doc_id in dict.fromkeys(draft.source_ids) if doc_id in source_map]
     evidence = [plan_json, question] + [s.excerpt for s in source_map.values()]
     detail = {"offered": len(source_map), "cited_ids": ",".join(dict.fromkeys(draft.source_ids))[:200]}

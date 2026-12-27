@@ -9,6 +9,7 @@ risk_level: high
 language: vi
 audience: patient
 jurisdiction: US
+publication_date: '2025-05-15'
 document_type: guideline_summary
 review_status: draft
 origin: vinh-data/guidelines/breast-nccn-2025-high-risk-genetic-assessment-vn.md@861a7cd

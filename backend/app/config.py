@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     # Một phiên Navigator tối đa N lượt (cặp hỏi–đáp); đủ N → phiên kết thúc, người dùng phải mở cuộc hội thoại mới.
     # Lượt cũ hơn NAVIGATOR_HISTORY_WINDOW_TURNS (ai_core, mặc định 8) được tóm tắt thay vì gửi nguyên văn.
     navigator_max_turns: int = 20
+    # O3 — sức khoẻ LLM & cảnh báo. Probe tốn 1 lời gọi: chỉ lúc khởi động + khi bác sĩ bấm, cache 1 giờ.
+    llm_probe_on_startup: bool = True
+    llm_probe_ttl_seconds: int = 3600
+    alert_window_minutes: int = 60
+    alert_min_runs: int = 5
+    alert_error_rate: float = 0.2
+    alert_check_seconds: int = 300
+    alert_webhook_url: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

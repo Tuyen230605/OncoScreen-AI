@@ -26,6 +26,7 @@ from pydantic_core import to_jsonable_python
 from ai_core import langfuse_tracing
 from ai_core.config import settings
 from ai_core.schemas import TraceEvent
+from ai_core.usage import usage_scope
 
 logger = logging.getLogger("ai_core.trace")
 Sink = Callable[[str, str, TraceEvent], None]  # (agent, trace_id, event)
@@ -128,7 +129,8 @@ def traced(
         node_input = _snapshot({key: state[key] for key in inputs if key in state}) if capture else None
         with langfuse_tracing.node(name, inputs=node_input) as span, measure_llm() as llm_ms:
             try:
-                output = fn(state)
+                with usage_scope() as usage:  # O1: node có gọi LLM → event mang token, model, chi phí
+                    output = fn(state)
             except Exception as exc:
                 event: TraceEvent = {
                     "node": name,
@@ -141,7 +143,7 @@ def traced(
                 langfuse_tracing.end_node(span, event)
                 emit(agent, state.get("trace_id", "?"), event)
                 raise
-            attrs: dict[str, Any] = output.pop("trace_attrs", None) or {}
+            attrs: dict[str, Any] = {**(output.pop("trace_attrs", None) or {}), **usage.attrs()}
             details = output.pop("trace_details", None)
             event = {"node": name, "status": "ok", "duration_ms": round((monotonic() - start) * 1000)}
             if llm_ms:

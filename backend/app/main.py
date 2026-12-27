@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.config import settings
 from app.database import init_db
-from app.services import scheduler
+from app.services import llm_health, scheduler
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ async def lifespan(_: FastAPI):
     if settings.is_sqlite:
         init_db()
     scheduler.start()
+    llm_health.probe_in_background()
     yield
     scheduler.shutdown()
     langfuse_tracing.flush()  # gửi nốt trace còn trong hàng đợi trước khi tắt

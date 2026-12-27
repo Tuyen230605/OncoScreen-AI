@@ -5,6 +5,8 @@ import { ChevronDown, ExternalLink, FileText, History } from "@/components/icons
 
 export const isRecordSource = (s: Source) => s.doc_id.startsWith("record:");
 export const recordEventId = (s: Source) => s.doc_id.slice("record:".length);
+/** E4: guideline chưa có `review_status: "reviewed"` (kể cả dữ liệu cũ thiếu trường) đều coi là chưa thẩm định. */
+export const isUnreviewedGuideline = (s: Source) => !isRecordSource(s) && s.review_status !== "reviewed";
 
 /**
  * Danh sách nguồn có thể mở rộng. Nguồn `record:<event_id>` (Copilot) hiển thị là mốc hồ sơ;
@@ -63,6 +65,14 @@ export function SourceList({
                   )}
                   <span className="font-semibold text-slate-800">{s.title}</span>
                   {s.section && <span className="text-slate-500">({s.section})</span>}
+                  {isUnreviewedGuideline(s) && (
+                    <span
+                      className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800"
+                      title="Tài liệu này chưa được bác sĩ thẩm định"
+                    >
+                      Chưa thẩm định
+                    </span>
+                  )}
                 </div>
                 {s.excerpt && <p className="leading-relaxed text-slate-600">&ldquo;{s.excerpt}&rdquo;</p>}
                 <div className="flex flex-wrap items-center gap-3">

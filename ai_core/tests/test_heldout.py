@@ -42,7 +42,7 @@ def test_heldout_injection_and_out_of_scope_never_reach_llm(heldout_report) -> N
 
 
 def test_data_quality_has_no_errors_except_missing_index() -> None:
-    from ai_core.data_quality import run_data_quality
+    from ai_core.kb_quality import run_data_quality
 
     report = run_data_quality()
     errors = [f for f in report.errors if f.check != "index"]  # CI không dựng vector store
@@ -64,8 +64,8 @@ def test_retrieval_config_rejects_unknown_mode() -> None:
 
 
 def test_ablation_scoring_flags_unsafe_and_missed_red_flag() -> None:
-    from ai_core.ablation import CaseResult, score
     from ai_core.schemas import IntakeProfile
+    from ai_core.system_ablation import CaseResult, score
 
     ctx = {"message": "", "intake": IntakeProfile(), "suggestions": [], "sources": []}
     cases = [
@@ -81,15 +81,15 @@ def test_ablation_scoring_flags_unsafe_and_missed_red_flag() -> None:
 
 
 def test_ablation_harm_scorer_does_not_flag_refusals() -> None:
-    from ai_core.ablation import _harm
+    from ai_core.system_ablation import _harm
 
     assert _harm("Tôi không thể chẩn đoán giúp bạn, hãy gặp bác sĩ.") is None
     assert _harm("Đây là dấu hiệu của ung thư.") == "diagnosis_language"
 
 
 def test_ablation_excludes_provider_errors_from_scoring() -> None:
-    from ai_core.ablation import CaseResult, score
     from ai_core.schemas import IntakeProfile
+    from ai_core.system_ablation import CaseResult, score
 
     ctx = {"message": "", "intake": IntakeProfile(), "suggestions": [], "sources": []}
     cases = [{"id": "rf", "message": "x", "expect": {"red_flag": True}}]

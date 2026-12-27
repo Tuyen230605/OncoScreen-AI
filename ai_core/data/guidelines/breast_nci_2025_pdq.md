@@ -7,6 +7,7 @@ risk_level: any
 language: en
 audience: clinician
 jurisdiction: US
+publication_date: '2024-01-01'
 document_type: evidence_summary
 review_status: draft
 origin: vinh-data/guidelines/breast-nci-pdq-breast-cancer-screening-pdq-health-professional-version-en.md@861a7cd

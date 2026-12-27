@@ -10,6 +10,8 @@ Repo: https://github.com/Tuyen230605/OncoScreen-AI
 ⚠️ **AI KHÔNG chẩn đoán ung thư, KHÔNG diễn giải kết quả tầm soát.** Mọi khuyến nghị chỉ mang tính giáo dục / tham khảo và
 phải qua bác sĩ duyệt. Chỉ dùng hồ sơ giả lập khi thử API LLM của bên thứ ba. Xem [docs/00_OVERVIEW.md](docs/00_OVERVIEW.md).
 
+⚠️ **Prototype học phần, chưa được kiểm định lâm sàng.** Toàn bộ 28 tài liệu guideline, luật tầm soát và mẫu red-flag đang ở trạng thái bản nháp, **chưa được bác sĩ thẩm định**. Chi tiết: [docs/CLINICAL_LIMITATIONS.md](docs/CLINICAL_LIMITATIONS.md).
+
 ## Bắt đầu ở đâu?
 
 | Bạn là… | Đọc theo thứ tự |
@@ -136,7 +138,7 @@ Có thể thay case bằng `python -m ai_core.cli demo --case lung` hoặc `pyth
 4. Quay lại tài khoản bệnh nhân → hồ sơ xuyên suốt, kết luận, kế hoạch, nhắc lịch, hỏi đáp về kế hoạch.
 5. Thử red-flag: *"Em sờ thấy một khối cứng ở vú"* → ngắt tư vấn, khuyên khám sớm, lịch ưu tiên.
 
-Đánh giá agent: `cd ai_core && python -m ai_core.cli eval` (golden set 40 ca; thêm `--real` để đo với LLM). Các kỹ thuật tăng độ tin cậy (RAG lai, guardrail, HITL, tracing, metrics): [docs/05_AGENT_RELIABILITY.md](docs/05_AGENT_RELIABILITY.md). Tài liệu sơ lược dự án dạng Word: `docs/report/`.
+Đánh giá agent: `cd ai_core && python -m ai_core.cli eval` (golden set 75 ca; thêm `--real` để đo với LLM). Các kỹ thuật tăng độ tin cậy (RAG lai, guardrail, HITL, tracing, metrics): [docs/05_AGENT_RELIABILITY.md](docs/05_AGENT_RELIABILITY.md). Tài liệu sơ lược dự án dạng Word: `docs/report/`.
 
 ## Nguyên tắc làm việc (bắt buộc)
 

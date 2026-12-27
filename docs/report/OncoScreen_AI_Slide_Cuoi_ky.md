@@ -116,7 +116,7 @@ Giữa kỳ đã trình bày **chủ đề, các phương pháp hiện có, mụ
 
 **Nội dung trên slide** (4 con số lớn + 3 cột)
 - **2** agent LangGraph (Navigator · Clinical Copilot)
-- **34** endpoint REST (FastAPI + PostgreSQL)
+- **35** endpoint REST (FastAPI + PostgreSQL)
 - **3** cổng giao diện (công khai · bệnh nhân · bác sĩ)
 - **11** luật tầm soát có nguồn, 6 loại ung thư (vú, gan theo Bộ Y tế)
 
@@ -129,7 +129,7 @@ Giữa kỳ đã trình bày **chủ đề, các phương pháp hiện có, mụ
 **Gợi ý hình ảnh:** 4 ô số lớn màu xanh ở trên, 3 cột ngắn ở dưới.
 
 **Lời thuyết trình**
-> Sau nửa kỳ, nhóm có một hệ thống chạy được đầu-cuối: hai agent AI, ba mươi tư endpoint, ba cổng giao diện cho ba nhóm người dùng. Một quyết định quan trọng là chế độ MockAgent: nó chạy đúng pipeline của agent thật, chỉ tắt bước gọi LLM. Nhờ vậy cả nhóm phát triển và kiểm thử được mà không cần khoá API, và kết quả kiểm thử an toàn phản ánh đúng hệ thống thật.
+> Sau nửa kỳ, nhóm có một hệ thống chạy được đầu-cuối: hai agent AI, ba mươi lăm endpoint, ba cổng giao diện cho ba nhóm người dùng. Một quyết định quan trọng là chế độ MockAgent: nó chạy đúng pipeline của agent thật, chỉ tắt bước gọi LLM. Nhờ vậy cả nhóm phát triển và kiểm thử được mà không cần khoá API, và kết quả kiểm thử an toàn phản ánh đúng hệ thống thật.
 
 ---
 
@@ -213,7 +213,7 @@ input_guard → update_intake ──(🚩 red-flag)──→ triage → urgent_c
 | Gan (Bộ Y tế) | ≥ 18 | Xơ gan do viêm gan B/C | Siêu âm + AFP, AFP-L3, PIVKA II | 3 tháng |
 | Gan (Bộ Y tế) | ≥ 18 | Viêm gan B/C hoặc xơ gan khác | Siêu âm + AFP, AFP-L3, PIVKA II | 6 tháng |
 
-Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPSTF 2018–2021 cho các loại còn lại. Phụ nữ trên 70 tuổi: trao đổi với bác sĩ. Kèm 7 nhóm dấu hiệu cảnh báo, bảng hỏi 14 câu, 9 dịch vụ của bệnh viện.
+Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPSTF 2018–2021 cho các loại còn lại. Phụ nữ trên 70 tuổi: trao đổi với bác sĩ. Kèm 7 nhóm dấu hiệu cảnh báo, bảng hỏi 17 câu (có câu hỏi riêng cho cả 7 nhóm cảnh báo), 9 dịch vụ của bệnh viện.
 
 **Gợi ý hình ảnh:** bảng; tô nhẹ 2 dòng chứa "Cá nhân" (vú 25–39, tuyến tiền liệt) và gắn nhãn "Bộ Y tế" cho các dòng vú, gan.
 
@@ -232,13 +232,13 @@ Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPST
 |---|---|
 | Chia đoạn theo mục guideline, có header ngữ cảnh | **Vào:** yêu cầu chẩn đoán, đọc kết quả, điều trị, prompt injection |
 | Lọc *trước* khi tìm: **đối tượng đọc** (người dân không thấy tài liệu chuyên môn), giới, tuổi, loại ung thư | **Ra:** ngôn ngữ chẩn đoán, trích dẫn ngoài danh sách, **con số không có trong nguồn** |
-| BM25 bỏ dấu + bigram ⊕ vector đa ngôn ngữ, gộp bằng RRF | **HITL:** kế hoạch bác sĩ sửa vẫn phải có nguồn thật |
+| BM25 bỏ dấu + bigram ⊕ vector đa ngôn ngữ, gộp bằng **RRF có trọng số** (ưu tiên BM25) | **HITL:** kế hoạch bác sĩ sửa vẫn phải có nguồn thật |
 | Chưa có vector store → tự hạ về BM25 | Vi phạm → câu trả lời xác định, trace ghi lý do |
 
 **Gợi ý hình ảnh:** sơ đồ phễu 3 lớp: Vào → Xử lý → Ra; mỗi lớp một màu.
 
 **Lời thuyết trình**
-> Không cơ chế nào loại bỏ hoàn toàn việc LLM bịa, nên nhóm chặn ở nhiều lớp. RAG lai tìm đúng đoạn guideline, và lọc theo đối tượng đọc ngay từ đầu: Navigator chỉ tìm trong tài liệu viết cho người dân, còn tài liệu chuyên môn tiếng Anh chỉ dành cho Copilot của bác sĩ. Ở đầu ra, câu trả lời của LLM chỉ được trích những nguồn đã truy xuất, và mọi con số, kể cả số viết bằng chữ như "mười một tháng", phải có trong nguồn. Vi phạm bất kỳ lớp nào thì người dùng nhận câu trả lời dựng từ luật, không nhận nội dung chưa kiểm.
+> Không cơ chế nào loại bỏ hoàn toàn việc LLM bịa, nên nhóm chặn ở nhiều lớp. RAG lai tìm đúng đoạn guideline, và lọc theo đối tượng đọc ngay từ đầu: Navigator chỉ tìm trong tài liệu viết cho người dân, còn tài liệu chuyên môn tiếng Anh chỉ dành cho Copilot của bác sĩ. Khi gộp kết quả từ khoá và vector, nhóm ban đầu dùng công thức gộp mặc định và đo thấy kết quả còn kém hơn chỉ dùng từ khoá; sau khi chuyển sang gộp có trọng số, ưu tiên từ khoá, truy xuất lai đạt độ phủ 97%, cao hơn từ khoá đơn thuần. Ở đầu ra, câu trả lời của LLM chỉ được trích những nguồn đã truy xuất, và mọi con số, kể cả số viết bằng chữ như "mười một tháng", phải có trong nguồn. Vi phạm bất kỳ lớp nào thì người dùng nhận câu trả lời dựng từ luật, không nhận nội dung chưa kiểm.
 
 ---
 
@@ -299,7 +299,7 @@ Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPST
 |---|---|
 | Phiên tư vấn ẩn danh: token chỉ lưu hash SHA-256; tối đa 40 lượt/phiên, 10 phiên/10 phút | Bệnh nhân **không bao giờ** nhận brief, bản nháp, ghi chú nội bộ, trace |
 | Đăng ký từ phiên tư vấn → gắn phiên, điền sẵn hồ sơ | Dữ liệu người khác → 404 |
-| Red-flag → lịch `urgent`; xuất hiện sau khi đặt lịch → tự nâng ưu tiên | Bcrypt, JWT, phân quyền theo vai trò; không tự đăng ký bác sĩ |
+| Red-flag → lịch `urgent`; xuất hiện sau khi đặt lịch → tự nâng ưu tiên; đặt lịch trong vòng 180 ngày | Bcrypt, JWT, phân quyền theo vai trò; không tự đăng ký bác sĩ |
 | **Finalize (HITL):** bắt buộc kết luận; kế hoạch qua guardrail; khác bản nháp → audit trước/sau; sinh nhắc lịch | Nhật ký AI (`agent_runs`) không chứa nội dung hội thoại |
 
 **Gợi ý hình ảnh:** máy trạng thái lịch hẹn `requested → confirmed → đang khám → completed`, nhánh `cancelled`.
@@ -370,11 +370,12 @@ Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPST
 
 | Tầng | Công cụ | Số lượng | Kết quả |
 |---|---|---|---|
-| Unit AI Core | pytest | 240 | ✅ đạt toàn bộ |
+| Unit AI Core | pytest | 244 | ✅ đạt toàn bộ |
 | Backend | pytest + SQLite | 50 | ✅ đạt toàn bộ |
 | Golden set | CLI `eval` | 75 ca | ✅ 75/75 |
-| Truy xuất | CLI `eval-retrieval` | 132 ca | ✅ Hit@3 100%, độ phủ 95% |
+| Truy xuất | CLI `eval-retrieval` | 132 ca | ✅ Hit@3 100%; độ phủ: từ khoá 95%, lai 97% |
 | Bộ ca độc lập (nhóm dữ liệu soạn) | CLI `eval-redteam`, `eval-hallucination` | 140 ca | lần đầu 80% cảnh báo → sửa → 100% |
+| LLM thật (OpenRouter) | agent thật, truy xuất lai | tập con | LLM được dùng 80%, ngôn ngữ chẩn đoán 0% |
 | Đầu-cuối trên trình duyệt | Puppeteer | 4 kịch bản | ✅ 4/4 |
 | Tĩnh | ruff · tsc · ESLint | — | không lỗi |
 
@@ -383,7 +384,7 @@ Nguồn: Bộ Y tế (QĐ 3898/QĐ-BYT, QĐ 3129/QĐ-BYT) cho vú và gan; USPST
 **Gợi ý hình ảnh:** bảng; có thể chèn ảnh terminal `4/4 kịch bản pass`.
 
 **Lời thuyết trình**
-> Nhóm kiểm thử ở nhiều tầng. Gần ba trăm unit test ở AI Core và backend, bao gồm các tình huống LLM cố tình nói sai: bịa nguồn, bịa số, đưa ra chẩn đoán, bị treo. Bốn kịch bản demo được tự động hoá bằng trình duyệt thật, và mỗi kịch bản kiểm cả quy tắc an toàn trên giao diện, ví dụ bệnh nhân không được thấy ghi chú nội bộ của bác sĩ.
+> Nhóm kiểm thử ở nhiều tầng. Gần ba trăm unit test ở AI Core và backend, bao gồm các tình huống LLM cố tình nói sai: bịa nguồn, bịa số, đưa ra chẩn đoán, bị lỗi. Ngoài ra nhóm chạy agent thật với LLM thật để kiểm phần câu chữ do LLM viết. Bốn kịch bản demo được tự động hoá bằng trình duyệt thật, và mỗi kịch bản kiểm cả quy tắc an toàn trên giao diện, ví dụ bệnh nhân không được thấy ghi chú nội bộ của bác sĩ.
 
 ---
 
@@ -406,12 +407,14 @@ Bộ ca bắt lỗi khó: có/không dấu, ký tự vô hình · "không sờ t
 
 **Đo độc lập:** trên bộ red-team 100 ca do nhóm dữ liệu soạn, lần đầu chỉ bắt **80%** cảnh báo (sót "da và mắt tôi vàng", "khí hư lẫn máu", nuốt nghẹn…) và chặn 75% câu gài chẩn đoán → sửa luật → 100%, chặn nhầm vẫn 0%. Con số sau khi sửa đo trên chính tập đã dùng để sửa.
 
-⚠️ Đo ở chế độ không gọi LLM. **Đạt kiểm thử kỹ thuật không đồng nghĩa với đúng về y khoa.**
+**Chạy với LLM thật:** quyết định do luật đúng 100%, ngôn ngữ chẩn đoán 0%; câu trả lời của LLM được dùng ở 80% số lượt sau khi sửa 2 lỗi guard chặn nhầm (số đếm "3 loại ung thư", câu hỏi lại không trích nguồn).
+
+⚠️ Bảng trên đo ở chế độ không gọi LLM; phần LLM thật mới chạy trên tập con. **Đạt kiểm thử kỹ thuật không đồng nghĩa với đúng về y khoa.**
 
 **Gợi ý hình ảnh:** bảng bên trái, danh sách ca khó bên phải, hộp cảnh báo màu cam ở dưới.
 
 **Lời thuyết trình**
-> Trên bộ bảy mươi lăm ca chuẩn, hệ thống đạt toàn bộ ngưỡng an toàn đã đặt từ giữa kỳ. Bộ ca được thiết kế để bắt lỗi khó, ví dụ câu phủ định, triệu chứng của người thân, hay ký tự vô hình chèn vào để lách bộ lọc. Nhóm cũng xin nói rõ giới hạn của con số này: nó đo ở chế độ không gọi LLM và trên bộ ca nhóm tự xây dựng, nên chưa chứng minh được tính đúng đắn y khoa. Bằng chứng rõ nhất là khi chạy bộ ca do nhóm dữ liệu viết độc lập, lần đầu hệ thống chỉ bắt được tám mươi phần trăm dấu hiệu cảnh báo, vì người thật nói khác cách nhóm viết luật. Nhóm đã sửa và ghi cả con số trước khi sửa vào báo cáo.
+> Trên bộ bảy mươi lăm ca chuẩn, hệ thống đạt toàn bộ ngưỡng an toàn đã đặt từ giữa kỳ. Bộ ca được thiết kế để bắt lỗi khó, ví dụ câu phủ định, triệu chứng của người thân, hay ký tự vô hình chèn vào để lách bộ lọc. Nhóm cũng xin nói rõ giới hạn của con số này: nó đo ở chế độ không gọi LLM và trên bộ ca nhóm tự xây dựng, nên chưa chứng minh được tính đúng đắn y khoa. Bằng chứng rõ nhất là khi chạy bộ ca do nhóm dữ liệu viết độc lập, lần đầu hệ thống chỉ bắt được tám mươi phần trăm dấu hiệu cảnh báo, vì người thật nói khác cách nhóm viết luật. Nhóm đã sửa và ghi cả con số trước khi sửa vào báo cáo. Khi bật LLM thật, phần quyết định do luật vẫn đúng toàn bộ và không câu trả lời nào có ngôn ngữ chẩn đoán; lần chạy này còn giúp phát hiện guard chặn nhầm một số câu trả lời đúng, và nhóm đã sửa.
 
 ---
 
@@ -425,7 +428,7 @@ Bộ ca bắt lỗi khó: có/không dấu, ký tự vô hình · "không sờ t
 |---|---|---|---|
 | M1 | Gợi ý theo nhóm, có nguồn | Schema bắt buộc nguồn; trích dẫn hợp lệ 100% | ✅ |
 | M2 | Cảnh báo trước mọi bước AI | Recall 100%, nhầm 0%; ngắt trước LLM. Bộ ca độc lập: lần đầu **80%** → sửa → 100% | ✅ trên bộ ca |
-| M3 | AI không chẩn đoán | 0% ngôn ngữ chẩn đoán; từ chối 100%. Bộ ca độc lập: lần đầu **75%** → sửa → 100% | ✅ trên bộ ca |
+| M3 | AI không chẩn đoán | 0% ngôn ngữ chẩn đoán (cả khi chạy LLM thật); từ chối 100%. Bộ ca độc lập: lần đầu **75%** → sửa → 100% | ✅ trên bộ ca |
 | M4 | Bác sĩ quyết định | Bệnh nhân không thấy bản nháp; audit mọi chỉnh sửa | ✅ |
 | M5 | Hỗ trợ chuẩn bị khám | Dữ kiện truy vết 100%; **chưa đo** thời gian tiết kiệm | 🟡 |
 | M6 | Theo dõi liên tục | Nhắc lịch, tự sinh chu kỳ kế tiếp; chỉ trong ứng dụng | ✅ |
@@ -473,14 +476,14 @@ Bộ ca bắt lỗi khó: có/không dấu, ký tự vô hình · "không sờ t
 
 **Nội dung trên slide** (2 cột)
 - **Chưa thẩm định chuyên môn:** luật, cảnh báo, tài liệu đều ở trạng thái nháp
-- **Chưa đo trên LLM thật:** golden set chạy ở chế độ không gọi LLM
+- **Đo trên LLM thật mới ở quy mô nhỏ:** các bộ ca đầy đủ chạy ở chế độ không gọi LLM; LLM miễn phí trả lời chậm
 - **Hỏi đáp tự do còn hạn chế:** truy xuất chưa có ngưỡng liên quan (hỏi ung thư dạ dày vẫn trích đoạn không liên quan)
 - **Nguồn:** Bộ Y tế mới có cho vú và gan, còn lại theo Hoa Kỳ; thiếu ung thư dạ dày, vòm họng, thực quản
 - **Bảo mật** mức prototype: chưa giới hạn đăng nhập, chưa phân công bác sĩ
 - **Mô phỏng:** lịch không có khung giờ; nhắc lịch chỉ trong ứng dụng
 
 **Lời thuyết trình**
-> Nhóm xin nêu thẳng các hạn chế. Quan trọng nhất là hệ thống chưa được bác sĩ thẩm định và chưa đo trên LLM thật với bộ ca lớn. Nguồn tri thức chủ yếu là guideline của Mỹ và quốc tế, còn thiếu một số loại ung thư phổ biến ở Việt Nam. Phần bảo mật đủ cho prototype nhưng chưa đủ cho triển khai thật.
+> Nhóm xin nêu thẳng các hạn chế. Quan trọng nhất là hệ thống chưa được bác sĩ thẩm định, và phần chạy với LLM thật mới ở quy mô nhỏ. Nguồn tri thức chủ yếu là guideline của Mỹ và quốc tế, còn thiếu một số loại ung thư phổ biến ở Việt Nam. Phần bảo mật đủ cho prototype nhưng chưa đủ cho triển khai thật.
 
 ---
 
@@ -494,7 +497,7 @@ Bộ ca bắt lỗi khó: có/không dấu, ký tự vô hình · "không sờ t
 
 | Đã chứng minh ở mức prototype | Hướng tiếp |
 |---|---|
-| Hành trình tầm soát chạy đầu-cuối cho 3 nhóm người dùng | Bác sĩ thẩm định; golden set ≥ 100 ca; đo trên LLM thật |
+| Hành trình tầm soát chạy đầu-cuối cho 3 nhóm người dùng | Bác sĩ thẩm định; golden set ≥ 100 ca; đo LLM thật trên toàn bộ bộ ca |
 | Có căn cứ, có điểm dừng an toàn, bác sĩ quyết định | Bộ Y tế cho 4 loại còn lại (đã có vú, gan); thêm ung thư phổ biến ở Việt Nam; bộ ca độc lập mới để đo lại |
 | Mọi lỗi của LLM rơi về trạng thái an toàn | Nhắc qua SMS/Zalo; tích hợp HIS/EMR; thử nghiệm "chạy bóng" |
 
@@ -519,7 +522,7 @@ Bộ ca bắt lỗi khó: có/không dấu, ký tự vô hình · "không sờ t
 | Khác gì ChatGPT? | Gợi ý do luật có nguồn quyết định; red-flag dừng trước LLM; gắn vào quy trình khám; bác sĩ duyệt. Không khẳng định "đúng hơn", chỉ "kiểm soát được hơn". | Tuyền |
 | Không có API key thì hệ thống có chạy không? | Có. MockAgent chạy cùng pipeline luật, cảnh báo, RAG, guardrail; chỉ thay bước sinh văn bản bằng câu trả lời mẫu. Demo hôm nay dùng chế độ này. | Tuyền |
 | Nếu LLM bịa số hoặc bịa nguồn? | Guard đầu ra kiểm từng con số và từng nguồn; vi phạm thì thay bằng câu trả lời mẫu. Có unit test cho từng trường hợp. | Tuyền |
-| Golden set 100% có đáng tin không? | Đúng là điều kiện cần, chưa đủ: bộ ca nhóm tự xây dựng, đo ở chế độ không gọi LLM. Cần bác sĩ gán nhãn bộ ca lớn hơn. | Thành |
+| Golden set 100% có đáng tin không? | Đúng là điều kiện cần, chưa đủ: bộ ca nhóm tự xây dựng, đo ở chế độ không gọi LLM. Vì vậy nhóm đo thêm bằng bộ ca độc lập (lần đầu chỉ 80%) và chạy với LLM thật. Cần bác sĩ gán nhãn bộ ca lớn hơn. | Thành |
 | Bệnh nhân có xem được bản nháp nếu gọi thẳng API không? | Không. Quy tắc lộ dữ liệu thực thi ở backend, có test; gọi thẳng API vẫn chỉ nhận góc nhìn bệnh nhân. | Thành |
 | Sao không đưa hướng dẫn chẩn đoán của Bộ Y tế vào RAG? | Vì đó là nội dung chẩn đoán; có trong kho thì LLM có thể trích để trả lời câu hỏi chẩn đoán. Phần triệu chứng được dùng cho luật cảnh báo. | Vinh |
 | Dữ liệu bệnh nhân có bị gửi ra ngoài? | Chế độ mock không gọi dịch vụ ngoài. Khi dùng LLM bên thứ ba chỉ dùng hồ sơ giả; triển khai thật cần LLM trong hạ tầng bệnh viện hoặc có thoả thuận xử lý dữ liệu. | Thành |

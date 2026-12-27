@@ -8,6 +8,7 @@ risk_level: any
 language: vi
 audience: patient
 jurisdiction: US
+publication_date: "2026-11-05"
 document_type: patient_education
 authored_by: ai_summary
 review_status: draft

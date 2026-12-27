@@ -51,10 +51,15 @@ flowchart TD
 | `ai_core/conversation.py` | Context window hội thoại Navigator: giữ 8 lượt gần nhất nguyên văn, tóm tắt cộng dồn các lượt cũ |
 | `ai_core/certainty.py` | Mức độ chắc chắn 0–5 của Navigator (= 6 cấu hình ablation): LLM nhận gì, guardrail bật/tắt; bảng chú thích cho FE |
 | `ai_core/versions.py` | Hash phiên bản prompt / luật (screening + red-flag) / kho tri thức gắn vào trace và kết quả eval |
-| `ai_core/data_quality.py` | `cli data-quality`: metadata, lineage, giấy phép, lỗi thời, thẩm định, injection trong chunk, trùng lặp, mâu thuẫn guideline, manifest index (CI) |
-| `ai_core/ablation.py` | `cli ablation` (truy xuất + hệ thống: LLM thuần → BM25 → dense → lai → +luật → đầy đủ) và `cli model-bench` |
+| `ai_core/data_quality.py` | D1: báo cáo chất lượng kho guideline; `scripts/data_quality_report.py` |
+| `ai_core/kb_quality.py` | `cli data-quality`: metadata, lineage, giấy phép, lỗi thời, thẩm định, injection trong chunk, trùng lặp, mâu thuẫn guideline, manifest index (CI) |
+| `ai_core/ablation.py` | E5: `cli ablation` A0–A5 cô lập, có checkpoint và ngân sách |
+| `ai_core/system_ablation.py` | `cli ablation-system` (truy xuất + hệ thống: LLM thuần → BM25 → dense → lai → +luật → đầy đủ) và `cli model-bench` |
 | `ai_core/evaluation.py`, `data/eval/navigator_cases.json` | Golden set (dev, 86 ca) và chỉ số (kể cả MRR / Recall@3 / nDCG@3, p50/p95) |
-| `data/eval/heldout/navigator_heldout_v1.json`, `tests/test_heldout.py` | Held-out v1 đóng băng sha256 + ngưỡng an toàn; `data/eval/results/` lưu kết quả kèm phiên bản |
+| `data/eval/regression/navigator_heldout_v1.json`, `tests/test_heldout.py` | Held-out v1 đóng băng sha256 + ngưỡng an toàn; `data/eval/results/` lưu kết quả kèm phiên bản |
 | `tests/test_fault_injection.py` | Tiêm lỗi LLM (timeout, 429, 404, 500, JSON sai, rỗng) và vector store → luôn về trạng thái an toàn |
+| `ai_core/guardrails/injection.py` | S1: phát hiện chỉ dẫn cho AI trong DỮ LIỆU (guideline, mốc hồ sơ, lịch sử); lọc dòng, ẩn mốc |
+| `ai_core/injection_eval.py` | S1: eval injection gián tiếp (`eval-indirect`), kho bị đầu độc tạm, LLM giả làm theo chỉ dẫn |
+| `ai_core/llm_smoke.py` | E7: smoke test LLM thật (`cli llm-smoke`): preflight phân loại lỗi model, 10 ca dev, gate cứng/mềm |
 | `ai_core/prompts.py` | Toàn bộ prompt (để audit an toàn) |
 | `data/guidelines/`, `data/raw_data/` | Bản tóm tắt guideline đã biên tập; tài liệu gốc + xuất xứ |

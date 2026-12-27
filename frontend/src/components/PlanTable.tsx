@@ -1,10 +1,29 @@
 "use client";
-import type { PlanItem, ScreeningPlan } from "@/types/api";
+import type { PlanItem, Provenance, ScreeningPlan } from "@/types/api";
 import { cancerLabel } from "@/lib/labels";
 import { daysUntil, formatDate, intervalLabel, todayISO } from "@/lib/format";
 import { DateInput } from "@/components/DateInput";
 import { SourceList } from "@/components/SourceList";
 import { Calendar, Trash2 } from "@/components/icons";
+
+const APPROVAL_LABEL: Record<Provenance["approval_status"], string> = {
+  draft: "Bản nháp AI, chưa duyệt",
+  approved: "Bác sĩ đã duyệt nguyên bản nháp",
+  edited: "Bác sĩ đã duyệt có chỉnh sửa",
+};
+
+/** V1: nguồn gốc kế hoạch (chỉ bác sĩ thấy) — luật, phiên bản, prompt, model, index, trạng thái duyệt. */
+export function ProvenanceNote({ p }: { p: Provenance }) {
+  return (
+    <p className="rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600">
+      <strong className="mr-1 text-slate-700">Nguồn gốc:</strong>
+      {APPROVAL_LABEL[p.approval_status]} · luật {p.rules_version} ({p.rule_ids.join(", ") || "không có"}) · prompt{" "}
+      {p.prompt_version} · model {p.model} · index {p.index_version ?? "chưa ingest"}
+      {p.index_stale && <span className="ml-1 font-medium text-amber-700">(index cũ hơn kho guideline)</span>} · tài liệu:{" "}
+      {p.evidence.join(", ") || "không có"}
+    </p>
+  );
+}
 
 /** `PlanItem.interval_months` ở backend là số nguyên > 0 (nhập 1.5 sẽ bị từ chối). */
 export const isValidInterval = (months: number) => Number.isInteger(months) && months >= 1;
@@ -136,6 +155,7 @@ export function PlanTable({
             <SourceList sources={it.sources} tone="doctor" />
           </div>
         ))}
+        {plan.provenance && <ProvenanceNote p={plan.provenance} />}
       </div>
     );
   }
@@ -225,6 +245,7 @@ export function PlanTable({
           {plan.general_advice}
         </p>
       )}
+      {tone === "doctor" && plan.provenance && <ProvenanceNote p={plan.provenance} />}
     </div>
   );
 }

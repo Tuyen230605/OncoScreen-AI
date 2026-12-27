@@ -10,10 +10,10 @@ Ký hiệu: ✅ đã có bằng chứng · 🟡 có cơ chế, thiếu số li�
 | Chưa có bác sĩ thẩm định tài liệu | P0 | ❌ (ghi rõ là giới hạn) | `11_CLINICAL_LIMITATIONS.md` §2, §6; `data-quality` đo `reviewed_ratio` = 0% |
 | Kiểm soát mâu thuẫn guideline giữa quốc gia | P0 | 🟡 phát hiện tự động + nguyên tắc "luật quyết định" | `data_quality.py` (conflicts), `11_CLINICAL_LIMITATIONS.md` §3 |
 | Quy trình cập nhật dữ liệu định kỳ | P1 | 🟡 quy trình + cổng CI | `11_CLINICAL_LIMITATIONS.md` §6.4, CI `data-quality`, freshness (> 5 năm) |
-| Kiểm tra chất lượng bản tóm tắt do AI tạo | P1 | 🟡 tự động (metadata, injection, trùng, mâu thuẫn tuổi), chưa có chuyên gia | `docs/reports/data_quality.md` |
-| Quản lý phiên bản knowledge index | P1 | ✅ | `vector_store/index_manifest.json` (ingest), lệch `kb_version` = lỗi; `versions.py` |
+| Kiểm tra chất lượng bản tóm tắt do AI tạo | P1 | 🟡 tự động (metadata, injection, trùng, mâu thuẫn tuổi), chưa có chuyên gia | `docs/reports/kb_quality.md` |
+| Quản lý phiên bản knowledge index | P1 | ✅ | `vector_store/manifest.json` (ingest), lệch `kb_version` = lỗi; `versions.py` |
 | Đánh giá tự động khi có dữ liệu mới | P1 | ✅ | CI: `data-quality` + pytest (retrieval floors, golden, held-out) |
-| Data quality report | P2 | ✅ | `python -m ai_core.cli data-quality --out docs/reports/data_quality.md` |
+| Data quality report | P2 | ✅ | `python -m ai_core.cli data-quality --out docs/reports/kb_quality.md` |
 
 ## Mục 4 — Retrieval & Context Engineering
 
@@ -45,7 +45,7 @@ Ký hiệu: ✅ đã có bằng chứng · 🟡 có cơ chế, thiếu số li�
 | Vấn đề | Trạng thái | Bằng chứng |
 |---|---|---|
 | Real LLM trên tập lớn hơn | ✅ | held-out 59 ca + trace-report 75 ca golden với `gemma-4-31b-it` |
-| Held-out test độc lập | ✅ (v1 đã lộ sau sửa, cần v2) | `heldout/navigator_heldout_v1.json`, sha256 trong `test_heldout.py` |
+| Held-out test độc lập | ✅ (v1 đã lộ sau sửa, cần v2) | `regression/navigator_heldout_v1.json`, sha256 trong `test_heldout.py` |
 | Overfitting bộ test | ✅ minh bạch | dev/held-out tách bạch, báo cáo baseline trước sửa |
 | Citation ≠ factual correctness | 🟡 nêu rõ | `11_CLINICAL_LIMITATIONS.md` §4 |
 | Ablation 6 cấu hình | 🟡 truy xuất ✅; hệ thống đã cài, chưa có số do hết credit | `ablation.py`, `evaluation_report.md` §3 |
@@ -70,7 +70,7 @@ Ký hiệu: ✅ đã có bằng chứng · 🟡 có cơ chế, thiếu số li�
 | 9.2 Memory: không coi suy đoán của AI là sự thật | ✅ | trích xuất LLM không có căn cứ bị loại (`llm_extract_ungrounded`); `11_CLINICAL_LIMITATIONS.md` §5 |
 | 9.3 Threat model OWASP | ✅ | `10_THREAT_MODEL.md`; mới: chống dò mật khẩu (`test_auth.py`) |
 | 9.3 Security scanning, encryption at rest | ❌ / kế hoạch AWS | `10_THREAT_MODEL.md` §3–4 |
-| 9.4 Fault injection | ✅ | `test_fault_injection.py` (36 test); max steps; BM25 fallback |
+| 9.4 Fault injection | ✅ | `test_fault_visibility.py` (36 test); max steps; BM25 fallback |
 | 9.4 Provider fallback / model bị gỡ | ✅ phát hiện + fallback an toàn | `cli health`, phân loại 404/402/429 |
 | 9.5 Truy vết phiên bản dữ liệu/luật/prompt/model | ✅ | `versions.py`, `current_model_id()` trong kết quả |
 | 9.6 CI có evaluation gate | ✅ mock / 🟡 LLM thật thủ công | `.github/workflows/ci.yml`, `.github/workflows/real-eval.yml` |

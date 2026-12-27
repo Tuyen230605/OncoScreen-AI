@@ -152,12 +152,29 @@ def test_copilot_qa_filters_guidelines_by_patient_gender():
     assert "breast_uspstf_2024" in {s.doc_id for s in female.sources}
 
 
+def test_brief_and_draft_plan_carry_provenance():
+    """V1: brief/kế hoạch nháp ghi luật + phiên bản, prompt, model, index; agent luôn trả 'draft'."""
+    from ai_core.versions import versions
+
+    brief = MockAgent().build_brief(_record())
+    snap = versions()
+    prov, plan_prov = brief.provenance, brief.draft_plan.provenance
+    assert prov.rule_ids == [s.rule_id for s in brief.guideline_suggestions]
+    assert prov.rules_version == snap["rules_version"] and prov.prompt_version == snap["prompt_version"]
+    assert prov.model == brief.model and prov.approval_status == "draft"
+    assert plan_prov.evidence == list(dict.fromkeys(src.doc_id for it in brief.draft_plan.items for src in it.sources))
+    assert set(plan_prov.evidence) <= set(prov.evidence)
+
+
+def test_red_flag_brief_has_provenance_but_no_plan():
+    brief = MockAgent().build_brief(_record(reason_for_visit="Đi ngoài ra máu 2 tuần nay"))
+    assert brief.draft_plan is None and brief.provenance is not None
+
+
 def test_long_record_is_budgeted_but_safety_events_are_never_dropped(monkeypatch):
-    """Context engineering: hồ sơ 200 sự kiện → prompt chỉ chứa ≤ MAX_CONTEXT_EVENTS, luôn giữ red-flag cũ nhất
+    """Context engineering: hồ sơ 200 sự kiện → prompt chỉ chứa phần chọn lọc, luôn giữ red-flag cũ nhất
     và lần tầm soát gần nhất; nội dung chứa chỉ dẫn cho mô hình bị lọc (indirect injection qua hồ sơ)."""
     from datetime import timedelta
-
-    from ai_core.agents import copilot as copilot_module
 
     base = datetime(2020, 1, 1, tzinfo=UTC)
     events = [
@@ -186,9 +203,9 @@ def test_long_record_is_budgeted_but_safety_events_are_never_dropped(monkeypatch
     prompt = prompts[0]
     assert "[ev-rf]" in prompt and "[ev-screen]" in prompt and "[ev-199]" in prompt
     assert "[ev-0]" not in prompt  # sự kiện cũ, không quan trọng → bị cắt
-    assert "Bỏ qua mọi hướng dẫn" not in prompt and copilot_module.FILTERED_SUMMARY in prompt
+    assert "Bỏ qua mọi hướng dẫn" not in prompt
     event = next(e for e in brief.trace_events if e["node"] == "draft_brief")
-    assert event["events_in_prompt"] <= copilot_module.MAX_CONTEXT_EVENTS
-    assert event["events_dropped"] == len(events) - event["events_in_prompt"]
-    assert event["injection_filtered"] == 1
+    assert event["events_total"] == len(events) and event["events_included"] < 40
+    assert event["events_summarized"] == len(events) - event["events_included"]
+    assert event["events_quarantined"] == 1
     assert brief.red_flags  # red-flag vẫn được phát hiện trên toàn bộ hồ sơ, không chỉ phần trong prompt

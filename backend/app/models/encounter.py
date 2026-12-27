@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -28,3 +28,9 @@ class Encounter(UUIDPk, Timestamps, Base):
     conclusion: Mapped[str | None] = mapped_column(Text, nullable=True)
     trace_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     finalized_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # H1 — toàn vẹn phê duyệt: sha256 của nội dung đã duyệt (phát hiện sửa ngoài luồng, không phải chống giả mạo).
+    approval_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # H1 — automation bias (chỉ đo): lúc brief hiển thị cho bác sĩ, thời gian từ đó tới khi kết thúc khám, có sửa không.
+    brief_shown_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    review_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    plan_edited: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

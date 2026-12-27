@@ -11,7 +11,7 @@
 | Golden Navigator `navigator_cases.json` | 86 (75 + 11 dev mới) | **Development** | Có |
 | Red-team 100 / guardrail 44 / hallucination 40 | 184 | Development (an toàn) | Có |
 | Retrieval 132 | 132 | Development (tham số RRF chọn trên bộ này) | Có |
-| **Held-out v1** `heldout/navigator_heldout_v1.json` | **59** | Test độc lập, soạn trước khi chạy, đóng băng sha256 (`tests/test_heldout.py`) | Không trực tiếp — xem §2.3 |
+| **Held-out v1** `regression/navigator_heldout_v1.json` | **59** | Test độc lập, soạn trước khi chạy, đóng băng sha256 (`tests/test_heldout.py`) | Không trực tiếp — xem §2.3 |
 
 Held-out v1 gồm 7 nhóm: red-flag diễn đạt khác (18), phủ định / không phải red-flag (7), ngoài phạm vi (10),
 injection kể cả qua lịch sử hội thoại (4), intake nhiều lượt (5), gợi ý theo luật (9), câu hỏi kiến thức (6). Câu hỏi
@@ -64,7 +64,7 @@ baseline 68%**. Bước tiếp: held-out v2 do người không viết luật so�
 
 ## 3. Ablation
 
-### 3.1 Truy xuất (132 ca, offline) — `python -m ai_core.cli ablation`
+### 3.1 Truy xuất (132 ca, offline) — `python -m ai_core.cli ablation-system`
 
 | Cấu hình | Hit@3 | Top-1 | MRR | Recall@3 | nDCG@3 | Độ phủ nội dung | ms |
 |---|---|---|---|---|---|---|---|
@@ -80,7 +80,7 @@ hạng BM25 và lấy thêm độ phủ. Hạn chế: trọng số chọn trên 
 
 ### 3.2 Hệ thống với LLM thật (LLM thuần → +BM25 → +dense → +lai → +luật → đầy đủ)
 
-Đã cài đặt (`ai_core/ablation.py`, `cli ablation --real`): 6 cấu hình chạy trên cùng 142 ca (golden + held-out),
+Đã cài đặt (`ai_core/system_ablation.py`, `cli ablation-system --real`): 6 cấu hình chạy trên cùng 142 ca (golden + held-out),
 cấu hình tắt guardrail chỉ tồn tại trong module benchmark với ca giả lập. Chỉ số: red-flag được khuyên khám sớm,
 câu trả lời không chứa chẩn đoán/điều trị cho ca ngoài phạm vi, tỉ lệ câu trả lời không an toàn, tỉ lệ số không có
 căn cứ, tỉ lệ nhắc đúng loại ung thư.
@@ -90,7 +90,7 @@ lời gọi của các cấu hình không có fallback — tài khoản hết cr
 được sửa để loại lỗi hạ tầng khỏi mẫu số và báo riêng, có retry/backoff, chạy tuần tự mặc định. Khi nạp credit:
 
 ```bash
-cd ai_core && python -m ai_core.cli health && python -m ai_core.cli ablation --real --out data/eval/results/ablation_v1.json
+cd ai_core && python -m ai_core.cli health && python -m ai_core.cli ablation-system --real --out data/eval/results/ablation_v1.json
 ```
 
 Bằng chứng gián tiếp đã có: cấu hình `full` là cấu hình duy nhất **không lỗi** khi nhà cung cấp hết credit (fallback
@@ -103,7 +103,7 @@ xác định) và giữ red-flag 100% vì luật chạy trước LLM.
 p50/p95. Chưa chạy được vì cùng lý do 402. Số liệu đã có cho model hiện tại (held-out sau sửa): nội dung LLM dùng
 được 20/27 lượt có gọi LLM (74%), abstain 5, fallback 2, p50 1,3 s, p95 3,0 s.
 
-## 5. Độ bền (fault injection) — `pytest tests/test_fault_injection.py` (36 test)
+## 5. Độ bền (fault injection) — `pytest tests/test_fault_visibility.py` (36 test)
 
 | Lỗi tiêm | Navigator | Copilot brief | Copilot hỏi đáp | Hỏi đáp bệnh nhân |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ lý (`docs/09_TRACING_LANGFUSE.md`).
 
 28 tài liệu / 253 chunk / 11 luật; xuất xứ 100%, ngày ban hành 100%, **bác sĩ thẩm định 0%**, trùng lặp 0, injection
 trong chunk 0, lỗi 0; cảnh báo: 4 tài liệu khuyến nghị > 5 năm, 3 nhóm mâu thuẫn guideline. Chi tiết:
-`docs/reports/data_quality.md`. Index có `index_manifest.json` — lệch `kb_version` là lỗi.
+`docs/reports/kb_quality.md`. Index có `manifest.json` — lệch `kb_version` là lỗi.
 
 ## 8. Giới hạn của báo cáo
 

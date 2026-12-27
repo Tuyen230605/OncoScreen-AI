@@ -1,5 +1,24 @@
 {
-  "version": "0.4",
+  "version": "0.5",
+  "review_status": "draft",
+  "review_note": "v0.5 (24/12/2026): ghi vào đặc tả hai quy tắc engine đã áp dụng (người đã từng mắc ung thư; người đã bỏ thuốc) theo USPSTF. CHƯA được bác sĩ duyệt.",
+  "fields": {
+    "smoking": "true = đang hút HOẶC đã bỏ trong vòng 15 năm (cùng nghĩa câu hỏi `smoking` của bảng hỏi); false = chưa từng hút hoặc đã bỏ từ 15 năm trở lên",
+    "years_since_quit": "số năm đã bỏ thuốc; nếu có thì quyết định tiêu chí 15 năm (ưu tiên hơn `smoking`)"
+  },
+  "requirements": {
+    "pack_years>=20": "tổng số gói-năm từ 20 trở lên (thiếu số gói-năm mà có hút/đã bỏ → chưa kết luận, hỏi thêm)",
+    "smoked_within_15y": "USPSTF 2021: còn hút, hoặc đã bỏ dưới 15 năm (years_since_quit < 15). smoking=false nhưng có số gói-năm và chưa biết số năm đã bỏ → chưa kết luận, hỏi thêm"
+  },
+  "exclusions": [
+    {
+      "id": "personal_cancer_history",
+      "field": "personal_cancer_history",
+      "effect": "no_general_screening",
+      "applies_because": "Hướng dẫn tầm soát đại trà dành cho người chưa mắc ung thư; người đã từng mắc ung thư cần kế hoạch theo dõi do bác sĩ chuyên khoa lập. Yếu tố nguy cơ vẫn được ghi nhận.",
+      "review_status": "draft"
+    }
+  ],
   "rules": [
     {
       "id": "breast_moh_25_39_average",
@@ -40,6 +59,7 @@
       "cancer_type": "breast",
       "doc_id": "breast_moh_2025",
       "section": "Lịch sàng lọc ung thư vú theo hướng dẫn của Bộ Y tế Việt Nam",
+      "extra_sections": ["Phân nhóm nguy cơ ung thư vú (Bộ Y tế)"],
       "gender": "female",
       "min_age": 25,
       "max_age": 70,
@@ -102,6 +122,7 @@
       "cancer_type": "colorectal",
       "doc_id": "colorectal_uspstf_2021",
       "section": "Khuyến nghị",
+      "extra_sections": ["Phương pháp & khoảng cách"],
       "gender": "any",
       "min_age": 45,
       "max_age": 75,
@@ -121,7 +142,8 @@
       "min_age": 50,
       "max_age": 80,
       "requires": [
-        "pack_years>=20"
+        "pack_years>=20",
+        "smoked_within_15y"
       ],
       "method": "Chụp CT phổi liều thấp (LDCT)",
       "start_age": 50,
@@ -149,6 +171,7 @@
       "cancer_type": "liver",
       "doc_id": "liver_moh_2020",
       "section": "Phương tiện và tần suất tầm soát (Bộ Y tế)",
+      "extra_sections": ["Đối tượng tầm soát ung thư gan theo Bộ Y tế Việt Nam"],
       "gender": "any",
       "min_age": 18,
       "max_age": null,
@@ -166,6 +189,7 @@
       "cancer_type": "liver",
       "doc_id": "liver_moh_2020",
       "section": "Phương tiện và tần suất tầm soát (Bộ Y tế)",
+      "extra_sections": ["Đối tượng tầm soát ung thư gan theo Bộ Y tế Việt Nam"],
       "gender": "any",
       "min_age": 18,
       "max_age": null,

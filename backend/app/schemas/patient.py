@@ -15,6 +15,7 @@ class Lifestyle(BaseModel):
 
     smoking: bool | None = None
     pack_years: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    years_since_quit: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     hepatitis_b_or_c: bool | None = None
     cirrhosis: bool | None = None
     alcohol: Literal["none", "light", "heavy"] | None = None

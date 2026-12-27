@@ -18,7 +18,7 @@ Kiểu JSON: `sqlalchemy.JSON`. ID: UUID string(36). Mọi bảng (trừ `record
 | user_id | UUID PK FK→users | 1-1 |
 | age, gender | INT, VARCHAR(16) | |
 | genetics_history | JSON | `["breast_cancer_mother", "colorectal_cancer_family"]` |
-| lifestyle | JSON | `smoking, pack_years, hepatitis_b_or_c, cirrhosis, …` |
+| lifestyle | JSON | `smoking, pack_years, years_since_quit, hepatitis_b_or_c, cirrhosis, …` |
 | lifestyle_score | FLOAT NULL | |
 
 ## consultations

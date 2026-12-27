@@ -22,7 +22,7 @@
 | Tài liệu khuyến nghị > 5 năm | 4 (USPSTF vú 2019 BRCA, cổ tử cung 2018, tiền liệt tuyến 2018, BYT gan 2020) | cần đối chiếu bản cập nhật |
 | Mâu thuẫn guideline giữa quốc gia | 3 nhóm (vú, cổ tử cung, tiền liệt tuyến) | xem §3 |
 
-Báo cáo đầy đủ: [`docs/reports/data_quality.md`](reports/data_quality.md). CI chạy kiểm tra này ở mọi PR (lỗi → chặn merge).
+Báo cáo đầy đủ: [`docs/reports/kb_quality.md`](reports/kb_quality.md). CI chạy kiểm tra này ở mọi PR (lỗi → chặn merge).
 
 ## 3. Xử lý mâu thuẫn guideline
 

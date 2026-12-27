@@ -6,7 +6,7 @@ import json
 from functools import lru_cache
 
 from ai_core.config import DATA_DIR
-from ai_core.rag.corpus import display_title, load_docs
+from ai_core.rag.corpus import display_title, load_docs, review_status_of
 from ai_core.schemas import CancerType, EducationContent, Source
 from ai_core.tools.eligibility import LABEL_VI
 
@@ -32,6 +32,7 @@ def get_education_content(cancer_type: CancerType) -> EducationContent:
                 section=first,
                 excerpt=doc.sections[first][:500],
                 url=doc.meta.get("url"),
+                review_status=review_status_of(doc.meta),
             )
         )
         body_parts = "\n\n".join(f"**{name}.** {text}" for name, text in doc.sections.items())

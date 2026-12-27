@@ -31,3 +31,25 @@ def init_db() -> None:
     import app.models  # noqa: F401 — đăng ký models
 
     Base.metadata.create_all(bind=engine)
+    if settings.is_sqlite:
+        _add_missing_nullable_columns()
+
+
+def _add_missing_nullable_columns() -> None:
+    """DB SQLite dev đã có từ trước: create_all không thêm cột mới → thêm cột nullable còn thiếu.
+
+    Chỉ THÊM (không đổi/xoá); cột NOT NULL bỏ qua — cần xoá file DB dev. Postgres vẫn đi qua Alembic.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing or not column.nullable:
+                    continue
+                ddl = column.type.compile(dialect=engine.dialect)
+                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl}'))

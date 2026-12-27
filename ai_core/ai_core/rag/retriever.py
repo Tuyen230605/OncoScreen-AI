@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from ai_core.config import settings
-from ai_core.rag.corpus import Chunk, display_title, load_chunks
+from ai_core.rag.corpus import Chunk, display_title, load_chunks, review_status_of
 from ai_core.rag.lexical import BM25, tokenize
 from ai_core.schemas import CancerType, Gender, Source
 
@@ -70,6 +70,8 @@ def reset_caches() -> None:
     _collection.cache_clear()
 
 
+RERANK_CANDIDATES = 4  # số ứng viên đưa vào cross-encoder = k × hệ số (sau RRF)
+
 # Ablation (chỉ dùng trong benchmark): ép chế độ truy xuất / tham số RRF cho lời gọi hiện tại.
 # mode: "bm25" (chỉ từ khoá) | "dense" (chỉ vector) | "hybrid" (mặc định). Không có giá trị → hành vi production.
 _ABLATION: ContextVar[dict | None] = ContextVar("ai_core_retrieval_ablation", default=None)
@@ -91,6 +93,9 @@ class RetrievalResult:
     sources: list[Source]
     mode: str  # hybrid | lexical | empty
     dense_status: str  # ok | skipped | unavailable
+    rerank_status: str = "skipped"  # ok | skipped | unavailable | error
+    top_score: float | None = None  # điểm cross-encoder cao nhất (None khi không rerank)
+    below_threshold: int = 0  # số ứng viên bị bỏ vì dưới ngưỡng liên quan
 
 
 def rrf(rankings: list[list[str]], k: int = RRF_K, weights: list[float] | None = None) -> dict[str, float]:
@@ -236,6 +241,8 @@ def retrieve(
     k: int | None = None,
     dense: bool = True,
     prefer_recommendation: bool = True,
+    rerank: bool = True,
+    threshold: float | None = None,
 ) -> RetrievalResult:
     """`audiences`: chỉ lấy tài liệu cho đối tượng này (+ `any`), vd. Navigator chỉ {"patient"}.
     `risk_levels`: chỉ lấy tài liệu thuộc nhóm nguy cơ này (+ `any`). None = không lọc.
@@ -273,6 +280,7 @@ def retrieve(
     weight = ablation.get("dense_weight", DENSE_WEIGHT)
     fused = rrf([lexical, dense_ids], k=rrf_k, weights=[1.0, weight]) if dense_ids else rrf([lexical], k=rrf_k)
     ranked = sorted(fused, key=lambda cid: -fused[cid])
+    ranked, rerank_status, top_score, dropped = _rerank(query, ranked, by_id, k, rerank, threshold)
     sources: list[Source] = []
     seen: set[tuple[str, str]] = set()
     for cid in ranked:
@@ -288,6 +296,7 @@ def retrieve(
                 section=chunk.section,
                 excerpt=chunk.content[:800],
                 url=chunk.meta.get("url"),
+                review_status=review_status_of(chunk.meta),
             )
         )
         if len(sources) >= k:
@@ -295,4 +304,34 @@ def retrieve(
     if prefer_recommendation:
         sources = recommendation_first(sources)
     mode = "empty" if not sources else ("hybrid" if dense_ids else "lexical")
-    return RetrievalResult(sources=sources, mode=mode, dense_status=dense_status)
+    return RetrievalResult(
+        sources=sources,
+        mode=mode,
+        dense_status=dense_status,
+        rerank_status=rerank_status,
+        top_score=top_score,
+        below_threshold=dropped,
+    )
+
+
+def _rerank(
+    query: str, ranked: list[str], by_id: dict[str, Chunk], k: int, enabled: bool, threshold: float | None
+) -> tuple[list[str], str, float | None, int]:
+    """Cross-encoder chấm top ứng viên RRF, bỏ ứng viên dưới ngưỡng, xếp theo điểm. Không có model → giữ nguyên."""
+    if not enabled or not ranked or settings.rerank.lower() == "off":
+        return ranked, "skipped", None, 0
+    from ai_core.rag import rerank
+
+    scorer = rerank.get_scorer()  # RERANK=on mà thiếu model → RuntimeError (cấu hình sai phải lộ ra)
+    if scorer is None:
+        return ranked, "unavailable", None, 0
+    head = ranked[: k * RERANK_CANDIDATES]
+    try:
+        scores = scorer(query, [by_id[cid].content for cid in head])
+    except Exception as exc:  # noqa: BLE001 — lỗi model không được làm hỏng truy xuất: giữ thứ tự RRF
+        logger.warning("rerank_failed error_type=%s", type(exc).__name__)
+        return ranked, "error", None, 0
+    limit = settings.relevance_threshold if threshold is None else threshold
+    kept = [(cid, s) for cid, s in zip(head, scores, strict=True) if s >= limit]
+    kept.sort(key=lambda x: -x[1])
+    return [cid for cid, _ in kept], "ok", (max(scores) if scores else None), len(head) - len(kept)

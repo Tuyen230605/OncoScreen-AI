@@ -118,6 +118,15 @@ def _sections(body: str) -> list[tuple[str, str]]:
     return [(name, "\n".join(lines).strip()) for name, lines in out]
 
 
+def _publication_date(doc_id: str) -> str | None:
+    """Ngày xuất bản ghi trong `data/raw_data/**/source.yaml` của tài liệu (D1: frontmatter không được thiếu)."""
+    for path in sorted((AI_CORE_DIR / "data" / "raw_data").rglob("source.yaml")):
+        src = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if src.get("guideline_doc_id") == doc_id and src.get("publication_date"):
+            return str(src["publication_date"])
+    return None
+
+
 def build(spec: Import) -> tuple[str, list[str]]:
     """Trả (nội dung file, các mục đã bỏ)."""
     post = frontmatter.loads(read_source(spec.src))
@@ -144,6 +153,7 @@ def build(spec: Import) -> tuple[str, list[str]]:
         "language": "vi" if spec.audience == "patient" else "en",
         "audience": spec.audience,
         "jurisdiction": "US",
+        **({"publication_date": d} if (d := _publication_date(spec.doc_id)) else {}),
         "document_type": spec.document_type,
         "review_status": "draft",
         "origin": f"{SOURCE_PATH}/{spec.src}@{SOURCE_REF[:7]}",

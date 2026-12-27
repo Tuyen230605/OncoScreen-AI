@@ -37,7 +37,7 @@ jobs:
           python -m ai_core.cli eval --heldout --real ${LIMIT:+--limit $LIMIT} --out heldout_real.json
           python -m ai_core.cli trace-report --real ${LIMIT:+--limit $LIMIT} --out trace_report.json
       - name: Ablation
-        run: cd ai_core && python -m ai_core.cli ablation --real ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }} --out ablation.json
+        run: cd ai_core && python -m ai_core.cli ablation-system --real ${{ inputs.limit && format('--limit {0}', inputs.limit) || '' }} --out ablation.json
       - name: Model benchmark
         if: ${{ inputs.models != '' }}
         run: cd ai_core && python -m ai_core.cli model-bench --models "${{ inputs.models }}" --out model_bench.json
