@@ -83,7 +83,9 @@ def test_trace_carries_details_needed_to_debug_without_reading_the_conversation(
     assert retrieve["top_docs"].split(",")[0].startswith("breast_")
     eligibility = next(e for e in reply.trace_events if e["node"] == "eligibility")
     assert "breast_moh_40_70_average" in eligibility["rules"].split(",")
-    assert {k: reply.trace_events[0][k] for k in versions()} == versions()
+    # Chưa ingest (CI): index_version/index_stale là None và không được ghi vào trace
+    expected = {k: v for k, v in versions().items() if v is not None}
+    assert {k: reply.trace_events[0].get(k) for k in expected} == expected
 
 
 def test_llm_error_records_error_type(monkeypatch):
