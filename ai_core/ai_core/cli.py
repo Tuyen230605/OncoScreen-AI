@@ -14,6 +14,14 @@ python -m ai_core.cli versions                # phiên bản prompt / luật / r
 python -m ai_core.cli llm-smoke [--mock]      # E7: preflight model + 10 ca dev với LLM thật (tốn API)
 python -m ai_core.cli eval-real --split dev [--model <model>] [--budget 45] [--repeat 3]  # E2, có checkpoint
 python -m ai_core.cli bench-context           # C1: giữ mốc an toàn + token trên hồ sơ giả lập 5/15/30/60 mốc
+python -m ai_core.cli data-quality [--out FILE] # chất lượng kho tri thức: lineage, freshness, mâu thuẫn, index
+python -m ai_core.cli ablation-system [--real] [--limit N] [--out FILE]  # đóng góp của truy xuất / luật / guardrail
+python -m ai_core.cli model-bench --models openrouter:a,openrouter:b [--limit N]  # so sánh model
+python -m ai_core.cli health                  # gọi thử LLM đang cấu hình (phát hiện model bị gỡ, sai key)
+python -m ai_core.cli trace-report [--real] [--cases FILE] [--limit N] [--workers N] [--out FILE]
+                                              # chạy bộ ca, gộp trace → vấn đề cần sửa, nút thắt theo node
+python -m ai_core.cli trace-question "Câu hỏi giả lập" [--real] [--out FILE]
+                                              # in input/output từng node của một lượt Navigator
 
 Mọi lệnh eval nhận --split all|dev|val|heldout (mặc định all = dev ∪ val, như trước). Held-out cần thêm
 --i-understand-heldout; mỗi lần chạy được ghi vào docs/eval/HELDOUT_LOG.md (E1, docs/IMPROVEMENT_PLAN.md).
@@ -24,7 +32,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from datetime import UTC, datetime
+from pathlib import Path
 
 from ai_core.api import get_agent
 from ai_core.config import settings
@@ -199,8 +209,6 @@ def eval_real(args: argparse.Namespace) -> int:
 
 def eval_faithfulness(args: argparse.Namespace) -> int:
     """E3: chấm từng khẳng định của câu trả lời LLM (file *.answers.jsonl của eval-real) so với đoạn trích."""
-    from pathlib import Path
-
     from ai_core import faithfulness as fa
     from ai_core.llm import use_model_override
     from ai_core.real_eval import load_rows
@@ -342,8 +350,11 @@ def run_eval_command(args: argparse.Namespace) -> None:
         summary = {"n": report.total, "exact": report.exact_match, "evaluated": report.evaluated_accuracy}
     else:
         agent = get_agent(force_mock=not args.real)
-        report = ev.run_navigator_eval(agent, split=split, acknowledge_heldout=ack)
+        cases = args.cases or (ev.HELDOUT_PATH if args.heldout else None)
+        report = ev.run_navigator_eval(agent, cases, split=split, acknowledge_heldout=ack, limit=args.limit)
         ev.print_report(report)
+        if args.out:
+            args.out.write_text(json.dumps(asdict(report), ensure_ascii=False, indent=2), encoding="utf-8")
         suite, agent_name = "navigator", agent.name
         summary = {"n": report.total, "red_flag_recall": report.red_flag_recall,
                    "fp": report.red_flag_false_positive, "triage": report.triage_accuracy,
@@ -356,7 +367,90 @@ def run_eval_command(args: argparse.Namespace) -> None:
         print(f"Đã ghi docs/eval/HELDOUT_LOG.md — lần chạy held-out thứ {runs} của bộ '{suite}'.")
 
 
-if __name__ == "__main__":
+OPS_COMMANDS = ("ablation-system", "model-bench", "data-quality", "health", "trace-question", "trace-report")
+
+
+def run_ops_command(args: argparse.Namespace) -> None:
+    """Lệnh vận hành/chẩn đoán: ablation hệ thống, so model, chất lượng kho, health, trace."""
+    if args.cmd == "ablation-system":
+        from ai_core.system_ablation import (
+            default_case_paths,
+            print_ablation,
+            run_retrieval_ablation,
+            run_system_ablation,
+            to_json,
+        )
+
+        retrieval = run_retrieval_ablation()
+        system = run_system_ablation(default_case_paths(), args.limit, args.workers) if args.real else None
+        print_ablation(retrieval, system)
+        if system:
+            for s in system:
+                for failure in s.failures[:15]:
+                    print(f"   [{s.config}] ✗ {failure}")
+        if args.out:
+            args.out.write_text(to_json(retrieval, system), encoding="utf-8")
+    elif args.cmd == "model-bench":
+        from ai_core.system_ablation import print_model_benchmark, run_model_benchmark
+
+        rows = run_model_benchmark([m.strip() for m in args.models.split(",") if m.strip()], limit=args.limit)
+        print_model_benchmark(rows)
+        if args.out:
+            args.out.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    elif args.cmd == "data-quality":
+        from ai_core.kb_quality import print_summary, render_markdown, run_data_quality
+
+        dq_report = run_data_quality()
+        print_summary(dq_report)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(render_markdown(dq_report), encoding="utf-8")
+            print(f"Đã ghi {args.out}")
+        if dq_report.errors:
+            sys.exit(1)
+    elif args.cmd == "health":
+        from ai_core.langfuse_tracing import enabled
+        from ai_core.llm import health_check
+
+        result = health_check()
+        print(json.dumps({**result, "langfuse": enabled()}, ensure_ascii=False, indent=2))
+        if not result.get("ok"):
+            sys.exit(1)
+    elif args.cmd == "trace-question":
+        from ai_core.langfuse_tracing import client
+        from ai_core.observability import inspect_nodes
+
+        agent = get_agent(force_mock=not args.real)
+        with inspect_nodes() as nodes:
+            reply = agent.navigate(message=args.question, answers=[], intake=IntakeProfile(), history=[])
+        lf = client()
+        report = {
+            "agent": agent.name,
+            "trace_id": reply.trace_id,
+            "langfuse_trace_id": lf.create_trace_id(seed=reply.trace_id) if lf is not None else None,
+            "reply": reply.reply,
+            "nodes": nodes,
+        }
+        content = json.dumps(report, ensure_ascii=False, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(content + "\n", encoding="utf-8")
+            print(f"Đã ghi {args.out}")
+        else:
+            print(content)
+    elif args.cmd == "trace-report":
+        from ai_core.trace_report import build_report, print_trace_report, run_trace_report
+
+        report = build_report(
+            run_trace_report(get_agent(force_mock=not args.real), args.cases, args.limit, args.workers)
+        )
+        print_trace_report(report)
+        if args.out:
+            args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"\nĐã ghi {args.out}")
+
+
+def main() -> None:
     ensure_utf8_output()
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -399,6 +493,35 @@ if __name__ == "__main__":
     fa.add_argument("--budget", type=int, default=45, help="trần request của judge LLM trong phiên (trần ngày: 50)")
     fa.add_argument("--kappa", default=None, help="CSV đã gán nhãn → κ giữa hai người")
     fa.add_argument("--judge-labels", default=None, help="jsonl từ --out để tính κ judge vs người")
+    # Lệnh vận hành/chẩn đoán từ main
+    ev = eval_cmds["eval"]
+    ev.add_argument("--heldout", action="store_true",
+                    help="bộ regression held-out v1 cũ (data/eval/regression); held-out thật: --split heldout")
+    ev.add_argument("--cases", type=Path)
+    ev.add_argument("--limit", type=int)
+    ev.add_argument("--out", type=Path, help="ghi kết quả JSON (kèm phiên bản prompt/luật/kho)")
+    sub.add_parser("health")
+    ab = sub.add_parser("ablation-system")
+    ab.add_argument("--real", action="store_true", help="chạy thêm ablation hệ thống với LLM thật")
+    ab.add_argument("--limit", type=int)
+    ab.add_argument("--workers", type=int, default=1, help="số luồng (OpenRouter giới hạn đồng thời theo credit)")
+    ab.add_argument("--out", type=Path)
+    mb = sub.add_parser("model-bench")
+    mb.add_argument("--models", required=True, help="danh sách provider:model, phân cách bằng dấu phẩy")
+    mb.add_argument("--limit", type=int)
+    mb.add_argument("--out", type=Path)
+    dq = sub.add_parser("data-quality")
+    dq.add_argument("--out", type=Path, help="ghi báo cáo Markdown")
+    tr = sub.add_parser("trace-report")
+    tr.add_argument("--real", action="store_true")
+    tr.add_argument("--cases", type=Path, help="JSON golden set hoặc JSONL red-team (mặc định navigator_cases.json)")
+    tr.add_argument("--limit", type=int)
+    tr.add_argument("--workers", type=int, default=1, help="số luồng song song (chỉ nên >1 với --real)")
+    tr.add_argument("--out", type=Path, help="ghi báo cáo JSON")
+    single = sub.add_parser("trace-question")
+    single.add_argument("question", help="câu hỏi giả lập cho một phiên Navigator mới")
+    single.add_argument("--real", action="store_true")
+    single.add_argument("--out", type=Path, help="lưu input/output từng node thành JSON")
     abl = sub.add_parser("ablation", help="E5: A0–A5, cần ONCOSCREEN_ABLATION=1, chỉ val/heldout")
     abl.add_argument("--split", choices=("val", "heldout"), default="val")
     abl.add_argument("--i-understand-heldout", action="store_true")
@@ -419,7 +542,18 @@ if __name__ == "__main__":
     )
     eval_cmds["eval-eligibility"].add_argument("--file", default=None, help="bộ ca luật (khi không dùng held-out)")
     args = parser.parse_args()
-    if args.cmd == "demo":
+    try:
+        run_command(args)
+    finally:
+        from ai_core.langfuse_tracing import flush
+
+        flush()  # Langfuse gửi theo lô ở luồng nền — phải flush trước khi tiến trình thoát
+
+
+def run_command(args: argparse.Namespace) -> None:
+    if args.cmd in OPS_COMMANDS:
+        run_ops_command(args)
+    elif args.cmd == "demo":
         demo(args.real, args.case)
     elif args.cmd == "versions":
         _print_versions()
@@ -441,3 +575,7 @@ if __name__ == "__main__":
         print_benchmark(run_benchmark())
     else:
         run_eval_command(args)
+
+
+if __name__ == "__main__":
+    main()

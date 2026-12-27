@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
+from ai_core import langfuse_tracing
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -22,6 +23,7 @@ async def lifespan(_: FastAPI):
     llm_health.probe_in_background()
     yield
     scheduler.shutdown()
+    langfuse_tracing.flush()  # gửi nốt trace còn trong hàng đợi trước khi tắt
 
 
 app = FastAPI(

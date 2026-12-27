@@ -532,6 +532,7 @@ export function runNavigator(intake: IntakeProfile, message: string | null): Nav
         disclaimer: DISCLAIMER,
         trace_id,
         trace_events: [],
+        certainty_level: 5,
       },
     };
   }
@@ -623,6 +624,7 @@ export function runNavigator(intake: IntakeProfile, message: string | null): Nav
       disclaimer: DISCLAIMER,
       trace_id,
       trace_events: [],
+      certainty_level: 5,
     },
   };
 }

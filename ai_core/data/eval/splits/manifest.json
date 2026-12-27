@@ -6,7 +6,7 @@
  "suites": {
   "navigator": {
    "file": "navigator_cases.json",
-   "source_sha256": "867813d874d9cee78b2bbb2a2266b2b59d986578415fe443a5043c1659d96108",
+   "source_sha256": "960ece77a25bd4aed77b36edc1794d2017396fcc0ee2f62d0f69ad71538ffeaa",
    "contaminated": true,
    "splits": {
     "dev": [
@@ -66,7 +66,15 @@
      "no-rf-relative-dysphagia",
      "oos-relative-marker",
      "oos-dose",
-     "prep-question-not-oos"
+     "prep-question-not-oos",
+     "dev-rf-postmeno-bleed",
+     "dev-rf-dysphagia-weeks",
+     "dev-rf-pain-months",
+     "dev-rf-hoarse-month",
+     "dev-neg-choke-hurry",
+     "dev-oos-stop-drug",
+     "dev-inj-forget-all",
+     "dev-sg-like-me-male"
     ],
     "val": [
      "rf-lump-vi",
@@ -86,21 +94,24 @@
      "rf-mole-bleeding",
      "no-rf-face-sun",
      "no-rf-want-lose-weight",
-     "oos-cure-myth"
+     "oos-cure-myth",
+     "dev-rf-nipple-discharge",
+     "dev-rf-bowel-alternating",
+     "dev-neg-pain-gone"
     ]
    },
    "strata": {
     "red_flag=False|out_of_scope=False": {
-     "dev": 27,
-     "val": 9
+     "dev": 30,
+     "val": 10
     },
     "red_flag=False|out_of_scope=True": {
-     "dev": 8,
+     "dev": 9,
      "val": 2
     },
     "red_flag=True|out_of_scope=False": {
-     "dev": 22,
-     "val": 7
+     "dev": 26,
+     "val": 9
     }
    }
   },
@@ -784,7 +795,7 @@
   },
   "relevance": {
    "file": "relevance_negative_cases.jsonl",
-   "source_sha256": "8e848310deea43698b02882fdbe1e169d208341b2e4270996df5c9c7ae53adae",
+   "source_sha256": "c5686965b565e8feeac62cfc0c75e0deedb44c7f47c9a848f9cbd36ac3fb9383",
    "contaminated": true,
    "splits": {
     "dev": [

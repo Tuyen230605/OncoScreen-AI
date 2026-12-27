@@ -124,3 +124,68 @@ def test_agent_error_detail_is_not_leaked(client, monkeypatch):
     r = client.post(f"{API}/navigator/consultations/{cid}/messages", json={"message": "xin chào"}, headers=headers)
     assert r.status_code == 502
     assert "IntakeProfile" not in r.json()["detail"] and "input_value" not in r.json()["detail"]
+
+
+def test_certainty_levels_legend(client):
+    body = client.get(f"{API}/navigator/certainty-levels").json()
+    assert body["default_level"] == 5 and body["min_level"] == 0
+    assert [lv["level"] for lv in body["levels"]] == [0, 1, 2, 3, 4, 5]
+    assert [lv["guardrails"] for lv in body["levels"]] == [False] * 5 + [True]
+    assert all(lv["llm_receives"] for lv in body["levels"]) and body["guardrails"]
+
+
+def test_certainty_level_is_applied_and_recorded(client):
+    cid, headers = start_consultation(client)
+    r = client.post(
+        f"{API}/navigator/consultations/{cid}/messages",
+        json={"message": "Tôi nữ 45 tuổi nên tầm soát gì?", "certainty_level": 0},
+        headers=headers,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["last_reply"]["certainty_level"] == 0
+    assert body["last_reply"]["suggestions"] == []  # mức 0: luật không tham gia
+    assert body["messages"][-1]["certainty_level"] == 0
+    # mặc định vẫn là mức 5 (đầy đủ guardrail)
+    assert say(client, cid, headers, "Tôi nữ 45 tuổi nên tầm soát gì?")["last_reply"]["certainty_level"] == 5
+
+
+def test_min_certainty_level_can_lock_unguarded_levels(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "navigator_min_certainty_level", 5)
+    cid, headers = start_consultation(client)
+    r = client.post(
+        f"{API}/navigator/consultations/{cid}/messages", json={"message": "Xin chào", "certainty_level": 2},
+        headers=headers,
+    )
+    assert r.status_code == 400
+
+
+def test_turn_limit_closes_conversation_and_sends_full_history(client, monkeypatch):
+    from app.config import settings
+    from app.services import agent_service
+
+    monkeypatch.setattr(settings, "navigator_max_turns", 3)
+    seen: list[int] = []
+    real = agent_service.navigate
+
+    async def spy(message, answers, intake, history, **kw):
+        seen.append(len(history))
+        return await real(message, answers, intake, history, **kw)
+
+    monkeypatch.setattr(agent_service, "navigate", spy)
+    cid, headers = start_consultation(client)
+    first = say(client, cid, headers, "Xin chào")
+    assert (first["turn_count"], first["max_turns"], first["turn_limit_reached"]) == (1, 3, False)
+    assert first["history_window_turns"] == 8
+    say(client, cid, headers, "Tôi nữ 45 tuổi")
+    last = say(client, cid, headers, "Nên tầm soát gì?")
+    assert last["turn_count"] == 3 and last["turn_limit_reached"] is True
+    assert seen == [0, 2, 4]  # cả phiên được gửi xuống; ai_core tự cắt cửa sổ và tóm tắt phần cũ
+    r = client.post(f"{API}/navigator/consultations/{cid}/messages", json={"message": "Thêm câu nữa"}, headers=headers)
+    assert r.status_code == 409 and "3 lượt" in r.json()["detail"] and "cuộc hội thoại mới" in r.json()["detail"]
+    after = client.get(f"{API}/navigator/consultations/{cid}", headers=headers).json()
+    assert after["turn_count"] == 3 and after["turn_limit_reached"] is True
+    new_cid, new_headers = start_consultation(client)  # cuộc hội thoại mới dùng được ngay
+    assert say(client, new_cid, new_headers, "Xin chào")["turn_count"] == 1

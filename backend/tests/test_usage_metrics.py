@@ -113,6 +113,6 @@ def test_persisted_trace_has_no_conversation_text(client):
         run = db.query(AgentRun).one()
     for event in run.events:
         for value in event.values():
-            if isinstance(value, str):
+            if isinstance(value, str) and value:  # chuỗi rỗng = thuộc tính không có giá trị (vd. llm_dropped)
                 assert value not in message and "ung thư vú" not in value and value not in reply[:40]
     assert run.llm_calls is None and run.cost_usd is None  # MockAgent: không gọi LLM, không ghi chi phí

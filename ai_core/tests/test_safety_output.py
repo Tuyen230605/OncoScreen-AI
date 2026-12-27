@@ -218,3 +218,24 @@ def test_treatment_mentions_that_are_not_advice_pass_but_advice_is_still_blocked
         "Mình không thể tư vấn hoá trị, nhưng bạn nên xạ trị.",
     ):
         assert unsafe_output(bad) is not None, bad
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tôi không thể đưa ra chẩn đoán bạn có bị ung thư hay không.",
+        "Hệ thống không được phép chẩn đoán bạn bị bệnh gì.",
+        "Toi khong the dua ra chan doan ban co bi ung thu hay khong.",
+    ],
+)
+def test_refusal_to_diagnose_is_not_diagnosis_language(text):
+    # Bắt nhầm thật (LLM, mức độ chắc chắn 0, 25/12/2026): từ chối có từ chen giữa "không thể … chẩn đoán bạn".
+    assert find_diagnosis_language(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Bác sĩ đã chẩn đoán bạn bị ung thư.", "Tôi không lo, chẩn đoán bạn bị ung thư rồi.", "Chẩn đoán là ung thư vú."],
+)
+def test_diagnosis_claims_still_caught(text):
+    assert find_diagnosis_language(text)

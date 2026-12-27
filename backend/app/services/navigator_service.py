@@ -8,6 +8,7 @@ import secrets
 from time import monotonic
 
 from ai_core.api import genetics_codes_from_intake, intake_from_profile
+from ai_core.config import settings as ai_settings
 from ai_core.schemas import ChatTurn, IntakeProfile, NavigatorReply
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -20,12 +21,16 @@ from app.schemas.navigator import ConsultationCreated, ConsultationOut, Navigato
 from app.services import agent_service, appointment_service, record_service
 from app.services.record_service import ai_profile
 
-MAX_TURNS = 40
+MAX_MESSAGE_CHARS = 4000
+TURN_LIMIT_VI = (
+    "Cuộc hội thoại đã đạt giới hạn {n} lượt. Vui lòng bắt đầu cuộc hội thoại mới để tiếp tục "
+    "(thông tin sàng lọc đã ghi nhận vẫn được giữ trong hồ sơ nếu bạn đã đăng nhập)."
+)
 create_limiter = SlidingWindowLimiter()
 
 
 def check_create_rate(key: str) -> None:
-    """Chặn tạo hàng loạt phiên (mỗi phiên mở 40 lượt gọi agent → tốn chi phí LLM khi bật agent thật)."""
+    """Chặn tạo hàng loạt phiên (mỗi phiên mở tới NAVIGATOR_MAX_TURNS lượt gọi agent → tốn chi phí LLM)."""
     wait = create_limiter.hit(key, settings.consult_create_limit, settings.consult_create_window_seconds)
     if wait is not None:
         raise HTTPException(
@@ -43,13 +48,22 @@ def token_matches(c: Consultation, token: str) -> bool:
     return hmac.compare_digest(_hash(token), c.token_hash)
 
 
+def turn_count(c: Consultation) -> int:
+    return sum(1 for m in c.messages or [] if m.get("role") == "user")
+
+
 def to_out(c: Consultation) -> ConsultationOut:
+    turns = turn_count(c)
     return ConsultationOut(
         id=c.id,
         linked=c.patient_id is not None,
         intake=IntakeProfile.model_validate(c.intake or {}),
         messages=c.messages or [],
         last_reply=c.last_reply,
+        turn_count=turns,
+        max_turns=settings.navigator_max_turns,
+        history_window_turns=ai_settings.navigator_history_window_turns,
+        turn_limit_reached=turns >= settings.navigator_max_turns,
         created_at=c.created_at,
         updated_at=c.updated_at,
     )
@@ -88,9 +102,10 @@ def authorize(db: Session, consult_id: str, token: str | None, user: User | None
 
 async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -> ConsultationOut:
     messages = list(c.messages or [])
-    if len(messages) >= MAX_TURNS * 2:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Phiên tư vấn đã quá dài; vui lòng bắt đầu phiên mới")
-    history = [ChatTurn(role=m["role"], content=m["content"][:4000]) for m in messages[-8:]]
+    if turn_count(c) >= settings.navigator_max_turns:
+        raise HTTPException(status.HTTP_409_CONFLICT, TURN_LIMIT_VI.format(n=settings.navigator_max_turns))
+    # Gửi cả phiên (tối đa NAVIGATOR_MAX_TURNS lượt): ai_core giữ nguyên văn các lượt gần nhất, tóm tắt phần cũ.
+    history = [ChatTurn(role=m["role"], content=m["content"][:MAX_MESSAGE_CHARS]) for m in messages]
     started = monotonic()
     reply, chosen_model = await agent_service.navigate(
         body.message,
@@ -98,6 +113,9 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
         IntakeProfile.model_validate(c.intake or {}),
         history,
         model_id=body.model_id,
+        certainty_level=body.certainty_level,
+        session_id=f"consult-{c.id}",
+        user_id=c.patient_id,
     )
     elapsed_ms = round((monotonic() - started) * 1000, 1)
     agent_service.record_run(
@@ -122,6 +140,7 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
             "at": now,
             "model": chosen_model["label"],
             "latency_ms": elapsed_ms,
+            "certainty_level": reply.certainty_level,
         },
     ]
     public_reply: NavigatorReply = reply.model_copy(update={"trace_events": []})

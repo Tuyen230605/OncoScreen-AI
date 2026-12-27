@@ -3,7 +3,26 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+
+class AgentIssueOut(BaseModel):
+    reason: str
+    count: int
+    stage: str
+    component: str
+
+
+class RunDiagnosisOut(BaseModel):
+    outcome: str
+    stage: str | None = None
+    reason: str | None = None
+    component: str | None = None
+    hint: str | None = None
+    bottleneck: str | None = None
+    bottleneck_share: float = 0.0
+    warnings: list[str] = Field(default_factory=list)
+    needs_attention: bool = False
 
 
 class AlertOut(BaseModel):
@@ -33,6 +52,9 @@ class MetricsOut(BaseModel):
     agent_insufficient_rate: float
     agent_latency_ms_p50: float
     agent_latency_ms_p95: float
+    # Chẩn đoán gộp từ trace (ai_core.diagnostics): kết cục và vấn đề cần sửa, xếp theo tần suất.
+    agent_outcomes: dict[str, int] = Field(default_factory=dict)
+    agent_issues: list[AgentIssueOut] = Field(default_factory=list)
     # O1 — kinh tế. Chi phí chỉ cộng lượt đã biết giá; cost_known_ratio = tỉ lệ lượt gọi LLM có giá.
     llm_runs: int = 0
     llm_calls_per_request: float = 0.0
@@ -79,5 +101,14 @@ class AgentRunOut(BaseModel):
     cost_usd: float | None = None
     fallback_reason: str | None = None
     created_at: datetime
+    diagnosis: RunDiagnosisOut | None = None  # lượt này kết thúc ra sao, hỏng ở bước nào, sửa phần nào
 
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def _diagnose(self) -> AgentRunOut:
+        if self.diagnosis is None:
+            from ai_core.diagnostics import diagnose
+
+            self.diagnosis = RunDiagnosisOut.model_validate(diagnose(self.events).to_dict())
+        return self

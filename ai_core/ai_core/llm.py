@@ -194,6 +194,13 @@ def available_models(*, force_mock: bool = False) -> tuple[str, list[dict[str, s
 def _build_chat_model(
     provider: str, model: str, timeout: float = LLM_TIMEOUT_SECONDS, max_retries: int = LLM_MAX_RETRIES
 ) -> BaseChatModel:
+    from ai_core.langfuse_tracing import langchain_callbacks
+    from ai_core.tokens import USAGE_CALLBACK
+
+    # Callback Langfuse gắn một lần lúc tạo model: mọi lời gọi LLM thành `generation` lồng dưới node đang chạy
+    # (prompt, output, token, độ trễ). Rỗng khi chưa cấu hình Langfuse.
+    # UsageCallback luôn gắn: cộng token thật của từng lời gọi vào lượt đang chạy (ai_core/tokens.py).
+    callbacks = [USAGE_CALLBACK, *langchain_callbacks()]
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
@@ -203,6 +210,7 @@ def _build_chat_model(
             max_tokens=4096,
             timeout=timeout,
             max_retries=max_retries,
+            callbacks=callbacks,
         )
     if provider in {"openai", "openrouter", "google"}:
         from langchain_openai import ChatOpenAI  # pip install -e ".[openai]"
@@ -220,14 +228,42 @@ def _build_chat_model(
             temperature=0,
             timeout=timeout,
             max_retries=max_retries,
+            callbacks=callbacks,
             **options,
         )
     if provider == "ollama":
         from langchain_ollama import ChatOllama  # pip install -e ".[ollama]"
 
         # ChatOllama không có max_retries; timeout đặt trên httpx client bên dưới.
-        return ChatOllama(model=model, temperature=0, client_kwargs={"timeout": timeout})
+        return ChatOllama(model=model, temperature=0, client_kwargs={"timeout": timeout}, callbacks=callbacks)
     raise ValueError(f"Unknown LLM_PROVIDER={provider!r}")
+
+
+def current_model_id() -> str:
+    """`provider:model` dùng cho lời gọi hiện tại (tính cả ghi đè theo request)."""
+    provider, model = _MODEL_OVERRIDE.get() or (settings.llm_provider.lower(), settings.llm_model)
+    return f"{provider}:{model}"
+
+
+def health_check() -> dict[str, str | float | bool]:
+    """Gọi thử model hiện tại bằng một prompt rất ngắn, không chứa dữ liệu người dùng.
+
+    Sự cố thực tế (29/11/2026): model `:free` bị gỡ khỏi OpenRouter → mọi lượt rơi về câu mẫu mà không ai biết.
+    Chạy `python -m ai_core.cli health` trước khi demo/eval.
+    """
+    from time import monotonic
+
+    from langchain_core.messages import HumanMessage
+
+    start = monotonic()
+    result: dict[str, str | float | bool] = {"model": current_model_id()}
+    try:
+        reply = get_chat_model().invoke([HumanMessage(content="Trả lời đúng một từ: OK")])
+        result["ok"] = bool(str(getattr(reply, "content", "")).strip())
+    except Exception as exc:  # noqa: BLE001 — báo lỗi dạng dữ liệu
+        result.update(ok=False, error_type=type(exc).__name__, error=str(exc)[:200])
+    result["latency_ms"] = round((monotonic() - start) * 1000, 1)
+    return result
 
 
 def get_chat_model() -> BaseChatModel:
@@ -272,10 +308,12 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 3)
 
 
-def _bind(schema: type, deadline: float | None) -> tuple[Any, bool]:
+def _bind(schema: type | None, deadline: float | None) -> tuple[Any, bool]:
     model = get_chat_model()
     if deadline is not None:
         model = for_remaining_time(model, deadline - time.monotonic())
+    if schema is None:
+        return model, False
     try:
         return model.with_structured_output(schema, include_raw=True), True
     except TypeError:  # model giả trong test không nhận include_raw
@@ -290,7 +328,7 @@ def requests_sent() -> int:
     return _requests_sent
 
 
-def _invoke_once_or_retry(schema: type, messages: Sequence[Any], deadline: float | None) -> tuple[Any, bool]:
+def _invoke_once_or_retry(schema: type | None, messages: Sequence[Any], deadline: float | None) -> tuple[Any, bool]:
     global _requests_sent
     bound, with_raw = _bind(schema, deadline)
     _requests_sent += 1
@@ -312,7 +350,18 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
     giả trong test → token ước lượng theo ký tự, đánh dấu `usage_estimated`. Lỗi parse → ném lại để agent rơi về
     câu trả lời mẫu như trước (`classify_llm_error` → `schema_error`).
     """
+    return _invoke(schema, messages, deadline)
+
+
+def invoke_text(messages: Sequence[Any], deadline: float | None) -> str:
+    """Như `invoke_structured` nhưng trả văn bản tự do (mức độ chắc chắn 0, tóm tắt hội thoại). Mọi lời gọi LLM có dữ
+    liệu người dùng phải đi qua một trong hai hàm này để được che PII, giới hạn thời gian và đếm chi phí."""
+    return str(getattr(_invoke(None, messages, deadline), "content", "") or "").strip()
+
+
+def _invoke(schema: type | None, messages: Sequence[Any], deadline: float | None) -> Any:
     from ai_core.guardrails.pii import redact_messages
+    from ai_core.observability import llm_timer
     from ai_core.pricing import cost_usd
     from ai_core.usage import current_usage
 
@@ -321,8 +370,9 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
         messages, redacted = redact_messages(messages)
     usage = current_usage()
     try:
-        out, with_raw = _invoke_once_or_retry(schema, messages, deadline)
-        raw = None
+        with llm_timer():
+            out, with_raw = _invoke_once_or_retry(schema, messages, deadline)
+        raw = out if schema is None else None
         if with_raw and isinstance(out, dict) and "parsed" in out and "raw" in out:
             if out.get("parsing_error") is not None:
                 raise out["parsing_error"]
@@ -337,7 +387,10 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
         counted = _usage_from_raw(raw)
         if counted is None:
             prompt = "\n".join(str(getattr(m, "content", m)) for m in messages)
-            result = out.model_dump_json() if hasattr(out, "model_dump_json") else json.dumps(out, default=str)
+            if schema is None:
+                result = str(getattr(out, "content", "") or "")
+            else:
+                result = out.model_dump_json() if hasattr(out, "model_dump_json") else json.dumps(out, default=str)
             counted, estimated = (_estimate_tokens(prompt), _estimate_tokens(result)), True
         else:
             estimated = False

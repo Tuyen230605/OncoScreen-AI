@@ -20,6 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 
+from ai_core import langfuse_tracing
 from ai_core.config import settings
 from ai_core.context import clip_history, select_events
 from ai_core.guardrails.disclaimer import COPILOT_DISCLAIMER_VI
@@ -32,7 +33,7 @@ from ai_core.guardrails.safety import (
     validate_plan,
 )
 from ai_core.llm import GRAPH_RECURSION_LIMIT, turn_deadline
-from ai_core.observability import new_trace_id, traced
+from ai_core.observability import error_attrs, measure_llm, new_trace_id, traced
 from ai_core.prompts import COPILOT_BRIEF_PROMPT, COPILOT_QA_PROMPT, COPILOT_SYSTEM_PROMPT
 from ai_core.rag.lexical import BM25, tokenize
 from ai_core.rag.retriever import gender_filter, retrieve
@@ -115,14 +116,16 @@ class ClinicalCopilot:
         self.dense = dense
         self.model_name = settings.llm_model if use_llm else "mock"
         g = StateGraph(CopilotState)
-        for name, fn in [
-            ("load_record", self._load_record),
-            ("eligibility", self._eligibility),
-            ("retrieve", self._retrieve),
-            ("draft_brief", self._draft_brief),
-            ("draft_plan", self._draft_plan),
+        for name, fn, inputs in [
+            ("load_record", self._load_record, ("record",)),
+            ("eligibility", self._eligibility, ("intake", "record", "red_flags")),
+            ("retrieve", self._retrieve, ("intake", "suggestions")),
+            ("draft_brief", self._draft_brief, (
+                "record", "intake", "suggestions", "gaps", "red_flags", "risk_factors",
+            )),
+            ("draft_plan", self._draft_plan, ("suggestions", "red_flags")),
         ]:
-            g.add_node(name, traced(AGENT, name, fn))
+            g.add_node(name, traced(AGENT, name, fn, inputs=inputs))
         g.set_entry_point("load_record")
         g.add_edge("load_record", "eligibility")
         g.add_edge("eligibility", "retrieve")
@@ -134,14 +137,20 @@ class ClinicalCopilot:
     # ------------------------------------------------------------------ brief
 
     def build_brief(self, record: PatientRecord) -> ClinicalBrief:
-        with known_identifiers([record.full_name]):  # che họ tên bệnh nhân nếu lọt vào mốc hồ sơ gửi LLM
+        trace_id = new_trace_id("brief")
+        with (
+            known_identifiers([record.full_name]),  # che họ tên bệnh nhân nếu lọt vào mốc hồ sơ gửi LLM
+            langfuse_tracing.run(
+                "copilot_brief", trace_id, metadata={"use_llm": self.use_llm, "event_count": len(record.events)}
+            ) as lf_run,
+        ):
             state = self._graph.invoke(
                 CopilotState(
-                    record=record, trace_id=new_trace_id("brief"), trace_events=[], sources=[],
-                    deadline=turn_deadline(),
+                    record=record, trace_id=trace_id, trace_events=[], sources=[], deadline=turn_deadline()
                 ),
                 config={"recursion_limit": GRAPH_RECURSION_LIMIT},
             )
+            lf_run.finish(state.get("trace_events", []), state.get("summary"))
         provenance = self._provenance(state)
         plan = state.get("draft_plan")
         if plan is not None:
@@ -196,7 +205,12 @@ class ClinicalCopilot:
             "intake": intake,
             "red_flags": red_flag.flags,
             "facts": facts,
-            "trace_attrs": {"event_count": len(record.events), "red_flag": red_flag.detected},
+            "trace_attrs": {
+                "event_count": len(record.events),
+                "red_flag": red_flag.detected,
+                "red_flag_codes": ",".join(f.code for f in red_flag.flags),
+                **versions(),
+            },
         }
 
     def _eligibility(self, state: CopilotState) -> dict:
@@ -239,7 +253,11 @@ class ClinicalCopilot:
             "risk_factors": result.risk_factors,
             "gaps": gaps,
             "questions": list(dict.fromkeys(questions))[:8],
-            "trace_attrs": {"suggestion_count": len(result.suggestions), "gap_count": len(gaps)},
+            "trace_attrs": {
+                "suggestion_count": len(result.suggestions),
+                "gap_count": len(gaps),
+                "rules": ",".join(s.rule_id for s in result.suggestions),
+            },
         }
 
     def _retrieve(self, state: CopilotState) -> dict:
@@ -253,7 +271,13 @@ class ClinicalCopilot:
         )
         return {
             "sources": result.sources,
-            "trace_attrs": {"source_count": len(result.sources), "mode": result.mode, "dense": result.dense_status},
+            "trace_details": {"query": query},
+            "trace_attrs": {
+                "source_count": len(result.sources),
+                "mode": result.mode,
+                "dense": result.dense_status,
+                "top_docs": ",".join(s.doc_id for s in result.sources[:3]),
+            },
         }
 
     def _template_summary(self, state: CopilotState) -> str:
@@ -307,6 +331,7 @@ class ClinicalCopilot:
             suggestions=suggestions_json,
             gaps="\n".join(state.get("gaps", [])) or "không",
         )
+        context_attrs["prompt_chars"] = len(prompt)
         from ai_core.llm import classify_llm_error, invoke_structured
 
         try:
@@ -328,6 +353,7 @@ class ClinicalCopilot:
             return {
                 "summary": summary,
                 "trace_attrs": {"generator": "template_fallback", "guard": "llm_error", "llm_error_type": kind}
+                | error_attrs(exc)
                 | context_attrs,
             }
         evidence = [e.summary for e in record.events] + [intake_json, suggestions_json, record.reason_for_visit or ""]
@@ -411,10 +437,18 @@ class ClinicalCopilot:
     @with_llm_usage
     def ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
         with known_identifiers([record.full_name]):
-            return self._ask(question, record, history)
+            return self._traced_ask(question, record, history)
 
-    def _ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
+    def _traced_ask(self, question: str, record: PatientRecord, history: list[ChatTurn]) -> QuestionAnswer:
         trace_id = new_trace_id("copilot")
+        with langfuse_tracing.run("copilot_qa", trace_id, input_text=question) as lf_run, measure_llm() as llm_ms:
+            answer = self._ask(question, record, history, trace_id)
+            if llm_ms and answer.trace_events:
+                answer.trace_events[-1]["llm_ms"] = round(sum(llm_ms))
+            lf_run.finish(answer.trace_events, answer.answer)
+        return answer
+
+    def _ask(self, question: str, record: PatientRecord, history: list[ChatTurn], trace_id: str) -> QuestionAnswer:
         if is_out_of_scope_request(question):
             return QuestionAnswer(
                 answer=(
@@ -442,7 +476,13 @@ class ClinicalCopilot:
         scores = BM25([tokenize(f"{s.title} {s.section} {s.excerpt}") for s in candidates]).scores(tokenize(question))
         ranked = [s for s, sc in sorted(zip(candidates, scores, strict=True), key=lambda x: -x[1]) if sc > 0][:6]
         events: list[dict] = [
-            {"node": "retrieve", "status": "ok", "source_count": len(ranked), "record_quarantined": len(quarantined)}
+            {
+                "node": "retrieve",
+                "status": "ok",
+                "source_count": len(ranked),
+                "top_docs": ",".join(s.doc_id for s in ranked[:3]),
+                "record_quarantined": len(quarantined),
+            }
             | ({"relevance_gate": gate.split(":")[0]} if gate else {})
         ]
         fallback = self._extractive_answer(ranked, trace_id, events)
@@ -486,7 +526,13 @@ class ClinicalCopilot:
                 update={
                     "trace_events": [
                         *fallback.trace_events,
-                        {"node": "generate", "status": "fallback", "guard": "llm_error", "llm_error_type": kind},
+                        {
+                            "node": "generate",
+                            "status": "fallback",
+                            "guard": "llm_error",
+                            "llm_error_type": kind,
+                            **error_attrs(exc),
+                        },
                     ]
                 }
             )
@@ -498,16 +544,24 @@ class ClinicalCopilot:
                 update={
                     "answer": "Chưa đủ căn cứ để trả lời chắc chắn câu hỏi này. " + fallback.answer,
                     "insufficient_evidence": True,
-                    "trace_events": [*fallback.trace_events, {"node": "output_guard", "status": "insufficient"}],
+                    "trace_events": [
+                        *fallback.trace_events,
+                        {"node": "output_guard", "status": "insufficient", "guard": "insufficient_evidence"},
+                    ],
                 }
             )
-        if (
-            not draft.answer.strip()
+        bad_numbers = ungrounded_numbers(draft.answer, evidence)
+        reason = (
+            ("empty" if not draft.answer.strip() else None)
             or unsafe_output(draft.answer)
-            or not citations
-            or ungrounded_numbers(draft.answer, evidence)
-        ):
-            fallback.trace_events.append({"node": "output_guard", "status": "blocked"})
+            or (None if citations else "uncited")
+            or ("ungrounded_number" if bad_numbers else None)
+        )
+        if reason:
+            event: dict = {"node": "output_guard", "status": "blocked", "guard": reason}
+            if bad_numbers:
+                event["ungrounded"] = ", ".join(bad_numbers[:5])
+            fallback.trace_events.append(event)
             return fallback
         return QuestionAnswer(
             answer=draft.answer.strip(),

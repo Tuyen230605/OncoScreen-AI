@@ -15,6 +15,7 @@ import type {
   AppointmentStatus,
   AvailableModelsOut,
   CancerType,
+  CertaintyLevelsOut,
   ConfirmAppointmentIn,
   ConsultationCreated,
   ConsultationOut,
@@ -48,13 +49,16 @@ import { getToken } from "@/lib/auth";
 import { ApiRequestError } from "@/lib/errors";
 import { addDaysISO, parseISODate, todayISO } from "@/lib/format";
 import {
+  CERTAINTY_LEVELS,
   DISCLAIMER,
   EDUCATION,
   LABEL_VI,
+  HISTORY_WINDOW_TURNS,
   MAX_CONSULT_TURNS,
   MOCK_PASSWORD,
   NAVIGATOR_QUESTIONNAIRE,
   SERVICES,
+  UNGUARDED_NO_LLM,
 } from "./fixtures";
 import {
   assertNavigatorInvariants,
@@ -373,11 +377,11 @@ function accessConsult(id: string, consultToken?: string | null): ConsultRow {
   const row = getDb().consultations.find((c) => c.consultation.id === id) ?? fail(404, "Không tìm thấy phiên tư vấn.");
   if (row.owner_id) {
     const u = optionalUser();
-    if (u?.id === row.owner_id) return row;
+    if (u?.id === row.owner_id) return syncTurns(row);
     return fail(401, "Phiên tư vấn đã gắn với tài khoản. Vui lòng đăng nhập bằng tài khoản đó.");
   }
   if (!consultToken || consultToken !== row.token) return fail(401, "Mã truy cập phiên tư vấn không hợp lệ.");
-  return row;
+  return syncTurns(row);
 }
 
 /** Xử lý một lượt Navigator (dùng cả khi seed dữ liệu). */
@@ -395,11 +399,27 @@ function processTurn(row: ConsultRow, body: NavigatorMessageIn, at: string = now
   const t0 = performance.now();
   const outcome = runNavigator(intake, message);
   assertNavigatorInvariants(outcome.reply);
-  const reply: NavigatorReply = outcome.reply;
+  const level = body.certainty_level ?? CERTAINTY_LEVELS.default_level;
+  // Mock không có LLM: mức 0–4 (không guardrail) chỉ báo cần LLM thật — giống MockAgent ở backend.
+  const reply: NavigatorReply =
+    level >= 5
+      ? { ...outcome.reply, certainty_level: level }
+      : {
+          ...outcome.reply,
+          certainty_level: level,
+          reply: UNGUARDED_NO_LLM,
+          sources: [],
+          red_flag: { detected: false, flags: [], message: null },
+          insufficient_evidence: false,
+          ...(level < 4
+            ? { suggestions: [], risk_factors: [], missing_info: [], next_action: "continue_chat" as const,
+                booking_hint: null }
+            : {}),
+        };
 
   c.intake = intake;
   c.messages.push({ role: "user", content: message ?? summarizeAnswers(answers), at });
-  c.messages.push({ role: "assistant", content: reply.reply, at });
+  c.messages.push({ role: "assistant", content: reply.reply, at, certainty_level: level });
   c.last_reply = reply;
   c.updated_at = at;
 
@@ -427,6 +447,7 @@ function processTurn(row: ConsultRow, body: NavigatorMessageIn, at: string = now
       at,
     );
   }
+  syncTurns(row);
 }
 
 function newConsultRow(ownerId: string | null, at: string = nowIso()): ConsultRow {
@@ -441,11 +462,25 @@ function newConsultRow(ownerId: string | null, at: string = nowIso()): ConsultRo
       intake: profile ? intakeFromProfile(profile) : emptyIntake(),
       messages: [],
       last_reply: null,
+      turn_count: 0,
+      max_turns: MAX_CONSULT_TURNS,
+      history_window_turns: HISTORY_WINDOW_TURNS,
+      turn_limit_reached: false,
       created_at: at,
       updated_at: at,
     },
   };
   d.consultations.push(row);
+  return row;
+}
+
+/** Tính lại trạng thái lượt (cả với phiên lưu từ bản mock cũ chưa có các trường này). */
+function syncTurns(row: ConsultRow): ConsultRow {
+  const c = row.consultation;
+  c.turn_count = c.messages.filter((m) => m.role === "user").length;
+  c.max_turns = MAX_CONSULT_TURNS;
+  c.history_window_turns = HISTORY_WINDOW_TURNS;
+  c.turn_limit_reached = c.turn_count >= MAX_CONSULT_TURNS;
   return row;
 }
 
@@ -715,6 +750,8 @@ export const listNavigatorModels = () =>
     50,
   );
 
+export const getCertaintyLevels = () => respond<CertaintyLevelsOut>(() => CERTAINTY_LEVELS, 50);
+
 export const createConsultation = () =>
   respond<ConsultationCreated>(() => {
     const u = optionalUser();
@@ -731,20 +768,24 @@ export const sendConsultMessage = (id: string, body: NavigatorMessageIn, consult
     const message = body.message?.trim();
     if (!message && !body.answers?.length) fail(400, "Cần gửi tin nhắn hoặc câu trả lời bảng hỏi.");
     if (message && message.length > 2000) fail(400, "Tin nhắn tối đa 2000 ký tự.");
-    const turns = row.consultation.messages.filter((m) => m.role === "user").length;
-    if (turns >= MAX_CONSULT_TURNS) fail(429, "Phiên tư vấn đã đạt giới hạn 40 lượt. Hãy bắt đầu cuộc trò chuyện mới.");
+    if (row.consultation.turn_limit_reached) {
+      fail(
+        409,
+        `Cuộc hội thoại đã đạt giới hạn ${MAX_CONSULT_TURNS} lượt. Vui lòng bắt đầu cuộc hội thoại mới để tiếp tục.`,
+      );
+    }
     processTurn(row, body);
-    return row.consultation;
+    return syncTurns(row).consultation;
   }, 700);
 
 export const claimConsultation = (id: string, consultToken: string) =>
   respond<ConsultationOut>(() => {
     const u = requirePatient();
     const row = getDb().consultations.find((c) => c.consultation.id === id) ?? fail(404, "Không tìm thấy phiên tư vấn.");
-    if (row.owner_id === u.id) return row.consultation;
+    if (row.owner_id === u.id) return syncTurns(row).consultation;
     if (row.owner_id || row.token !== consultToken) fail(401, "Mã truy cập phiên tư vấn không hợp lệ.");
     linkConsultation(row, u.id);
-    return row.consultation;
+    return syncTurns(row).consultation;
   });
 
 export const listServices = () => respond<ServiceOut[]>(() => SERVICES, 120);

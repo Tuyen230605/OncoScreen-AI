@@ -40,6 +40,23 @@ class SlidingWindowLimiter:
                 self._evict(now, window_seconds)
             return None
 
+    def _live(self, key: str, window_seconds: float) -> deque[float]:
+        now = self._clock()
+        hits = self._hits.get(key, deque())
+        while hits and hits[0] <= now - window_seconds:
+            hits.popleft()
+        return hits
+
+    def blocked(self, key: str, limit: int, window_seconds: float) -> bool:
+        """Đã chạm giới hạn chưa — không ghi nhận lượt mới (dùng khi chỉ đếm lượt thất bại)."""
+        with self._lock:
+            return len(self._live(key, window_seconds)) >= limit
+
+    def wait(self, key: str, window_seconds: float) -> float:
+        with self._lock:
+            hits = self._live(key, window_seconds)
+            return max(hits[0] + window_seconds - self._clock(), 0.001) if hits else 0.001
+
     def _evict(self, now: float, window_seconds: float) -> None:
         """Bỏ key đã hết hạn để bộ nhớ không phình khi có nhiều IP khác nhau."""
         for key in [k for k, h in self._hits.items() if not h or h[-1] <= now - window_seconds]:

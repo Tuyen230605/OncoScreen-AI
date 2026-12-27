@@ -2,6 +2,7 @@
 import { FormEvent, KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type {
   Answer,
+  CertaintyLevelsOut,
   ConsultationOut,
   ModelOption,
   NavigatorMessageIn,
@@ -20,6 +21,7 @@ import { SourceList } from "@/components/SourceList";
 import { InlineError, SkeletonList } from "@/components/ui";
 import { QuickCheckForm, valuesFromIntake } from "@/components/navigator/QuickCheckForm";
 import { ResultPanel } from "@/components/navigator/ResultPanel";
+import { CertaintySelector, certaintyBadge } from "@/components/navigator/CertaintySelector";
 import { AlertTriangle, Bot, ChevronDown, ListChecks, RefreshCw, Send, User } from "@/components/icons";
 
 const QUICK_PROMPTS = [
@@ -61,6 +63,8 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const [services, setServices] = useState<ServiceOut[]>([]);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("");
+  const [certainty, setCertainty] = useState<CertaintyLevelsOut | null>(null);
+  const [selectedLevel, setSelectedLevel] = useState<number>(5);
   const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -113,6 +117,13 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
         setSelectedModel((prev) => (prev && res.models.some((m) => m.id === prev) ? prev : res.default_id));
       })
       .catch(() => setModels([]));
+    api
+      .getCertaintyLevels()
+      .then((res) => {
+        setCertainty(res);
+        setSelectedLevel((prev) => Math.max(prev, res.min_level));
+      })
+      .catch(() => setCertainty(null));
     if (stored) restore(stored, owner);
     else setInitializing(false);
   }, [restore]);
@@ -150,7 +161,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   }, [consult, consultToken, unrestored]);
 
   async function send(body: NavigatorMessageIn, label: string): Promise<boolean> {
-    if (sending) return false;
+    if (sending || consult?.turn_limit_reached) return false;
     setSending(true);
     setPending(label);
     setError("");
@@ -175,6 +186,10 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
           // JWT vừa hết hạn: phiên của tài khoản không truy cập được ở chế độ ẩn danh, giữ lại để đăng nhập lại
           setError(SESSION_EXPIRED_NOTE);
         }
+      } else if (isStatus(err, 409)) {
+        // Phiên đã đủ số lượt (vd. mở ở tab khác): khoá ô nhập, mời mở cuộc hội thoại mới
+        setConsult((prev) => (prev ? { ...prev, turn_limit_reached: true } : prev));
+        setError(errorMessage(err, "Cuộc hội thoại đã đạt giới hạn lượt. Vui lòng bắt đầu cuộc hội thoại mới."));
       } else {
         setError(errorMessage(err, "Chưa gửi được tin nhắn. Vui lòng thử lại."));
       }
@@ -193,14 +208,22 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
       return;
     }
     setInput("");
-    const ok = await send({ message: value, ...(selectedModel ? { model_id: selectedModel } : {}) }, value);
+    const ok = await send({ message: value, ...turnOptions() }, value);
     if (!ok) setInput(value);
     inputRef.current?.focus();
   }
 
+  /** Tuỳ chọn gửi kèm mỗi lượt: model và mức độ chắc chắn (chỉ gửi khi backend có bảng mức). */
+  function turnOptions(): Pick<NavigatorMessageIn, "model_id" | "certainty_level"> {
+    return {
+      ...(selectedModel ? { model_id: selectedModel } : {}),
+      ...(certainty ? { certainty_level: selectedLevel } : {}),
+    };
+  }
+
   async function sendAnswers(answers: Answer[]) {
     const ok = await send(
-      { answers, ...(selectedModel ? { model_id: selectedModel } : {}) },
+      { answers, ...turnOptions() },
       `Đã trả lời bảng hỏi nhanh (${answers.length} câu).`,
     );
     if (ok) {
@@ -251,6 +274,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const lastAssistantIndex = messages.map((m) => m.role).lastIndexOf("assistant");
   const redFlag = Boolean(reply?.red_flag.detected);
   const initial = patient ? initials(patient.full_name) : null;
+  const limitReached = Boolean(consult?.turn_limit_reached);
 
   return (
     <div className="grid gap-6 lg:grid-cols-5">
@@ -271,7 +295,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            {!showForm && (
+            {!showForm && !limitReached && (
               <button type="button" onClick={() => void openQuickCheck()} className="btn-secondary min-h-[36px] px-3 text-xs">
                 <ListChecks className="h-4 w-4" aria-hidden="true" />
                 Bảng hỏi nhanh
@@ -314,7 +338,13 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
                 m.role === "user" ? (
                   <UserBubble key={i} content={m.content} initial={initial} />
                 ) : (
-                  <AssistantBubble key={i} content={m.content} model={m.model} latencyMs={m.latency_ms}>
+                  <AssistantBubble
+                    key={i}
+                    content={m.content}
+                    model={m.model}
+                    latencyMs={m.latency_ms}
+                    level={m.certainty_level}
+                  >
                     {i === lastAssistantIndex && reply && (
                       <>
                         {reply.insufficient_evidence && (
@@ -349,7 +379,13 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
           </button>
         )}
 
-        {!showForm && (
+        {!showForm && limitReached && (
+          <div className="border-t border-slate-200 bg-white px-4 py-3">
+            <TurnLimitNotice maxTurns={consult?.max_turns ?? 0} onRestart={resetConversation} disabled={sending} />
+          </div>
+        )}
+
+        {!showForm && !limitReached && (
           <div className="border-t border-slate-200 bg-white px-4 py-3">
             {messages.length === 0 && !initializing && (
               <div className="mb-3 flex flex-wrap gap-2" aria-label="Gợi ý câu hỏi">
@@ -375,6 +411,15 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
               <div className="mb-3">
                 <InlineError message={error} />
               </div>
+            )}
+            {certainty && (
+              <CertaintySelector
+                data={certainty}
+                value={selectedLevel}
+                onChange={setSelectedLevel}
+                disabled={sending || initializing}
+                idSuffix={mode}
+              />
             )}
             {models.length > 1 && (
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -425,6 +470,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
             <p className="mt-2 text-xs text-slate-500">
               Enter để gửi, Shift + Enter để xuống dòng. Không nhập số CCCD, số điện thoại hay thông tin định danh.
             </p>
+            {consult && consult.turn_count > 0 && <TurnCounter consult={consult} />}
           </div>
         )}
       </section>
@@ -454,14 +500,17 @@ function AssistantBubble({
   content,
   model,
   latencyMs,
+  level,
   children,
 }: {
   content: string;
   model?: string | null;
   latencyMs?: number | null;
+  level?: number | null;
   children?: ReactNode;
 }) {
   const latencyText = formatLatency(latencyMs);
+  const badge = certaintyBadge(level);
   return (
     <li className="flex items-start gap-2.5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
@@ -472,8 +521,18 @@ function AssistantBubble({
         <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-4 py-2.5 text-sm leading-relaxed text-slate-800">
           {content}
         </div>
-        {(model || latencyText) && (
+        {(model || latencyText || badge) && (
           <p className="px-1 text-[11px] text-slate-500">
+            {badge && (
+              <span
+                className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${
+                  badge.unguarded ? "bg-rose-100 text-rose-800" : "bg-teal-50 text-teal-800"
+                }`}
+                title={badge.unguarded ? "Không có lớp bảo vệ — câu trả lời nguyên văn của mô hình" : "Đầy đủ lớp bảo vệ"}
+              >
+                {badge.text}
+              </span>
+            )}
             {[model, latencyText].filter(Boolean).join(" · ")}
           </p>
         )}
@@ -512,5 +571,49 @@ function TypingBubble() {
         <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:0.3s]" />
       </div>
     </li>
+  );
+}
+
+/** Số lượt đã dùng; báo khi các lượt cũ đã được tóm tắt và khi sắp hết lượt. */
+function TurnCounter({ consult }: { consult: ConsultationOut }) {
+  const left = consult.max_turns - consult.turn_count;
+  const summarized = consult.turn_count > consult.history_window_turns;
+  return (
+    <p className="mt-1 text-xs text-slate-500" aria-live="polite">
+      Lượt {consult.turn_count}/{consult.max_turns}
+      {summarized && (
+        <> · Các lượt trước {consult.history_window_turns} lượt gần nhất đã được tóm tắt để trợ lý ghi nhớ.</>
+      )}
+      {left > 0 && left <= 3 && (
+        <span className="font-medium text-amber-700"> Còn {left} lượt trong cuộc hội thoại này.</span>
+      )}
+    </p>
+  );
+}
+
+function TurnLimitNotice({
+  maxTurns,
+  onRestart,
+  disabled,
+}: {
+  maxTurns: number;
+  onRestart: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+      <p className="flex items-start gap-2 font-medium">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+        Cuộc hội thoại đã đủ {maxTurns} lượt.
+      </p>
+      <p className="mt-1 text-xs text-amber-800">
+        Mỗi cuộc hội thoại tối đa {maxTurns} lượt để trợ lý giữ đúng ngữ cảnh. Vui lòng bắt đầu cuộc hội thoại mới
+        để hỏi tiếp.
+      </p>
+      <button type="button" onClick={onRestart} disabled={disabled} className="btn-primary mt-2.5 min-h-[36px] px-3 text-xs">
+        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        Bắt đầu cuộc hội thoại mới
+      </button>
+    </div>
   );
 }

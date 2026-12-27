@@ -9,7 +9,9 @@
       "noi (cuc|hach|u)\\b",
       "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot cai |1 cai |mot |1 |cai |them )?(cuc|hach)\\b(?! (bo|toan|thuoc|ky|qua|kho|nhoc|diem|tinh))",
       "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot cai |1 cai |mot |1 |cai |them )?khoi (u|cung|la|bat thuong|o|tren|trong|nho|to|lon|sung)\\b",
-      "\\bu cuc\\b"
+      "\\bu cuc\\b",
+      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot |1 |cai |them )?(cuc|hach)\\b(?! (bo|toan|thuoc|ky|qua|kho|nhoc|diem|tinh))",
+      "(?<!the )(?<!giup )(?<!de )(?<!se )(?<!biet )\\b(co|thay|phat hien|moc|noi) (mot |1 |cai |them )?khoi (u|cung|la|bat thuong|o|tren|trong|nho|to|lon|sung)\\b"
     ]
   },
   {
@@ -28,13 +30,17 @@
       "ra (mau|huyet) (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)",
       "chay mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|khi (di ngoai|di cau|di tieu))",
       "xuat huyet (am dao|tieu hoa)",
-      "num vu (tiet|chay|ra) (dich|mau)",
+      "num vu( \\w+){0,3} (tiet|chay|ra|ri) (dich|mau)",
       "\\bkhi hu( \\w+){0,2} (co|lan|dinh|kem|ra) mau\\b",
       "\\bkhi hu (mau|co mau)\\b",
       "\\b(chay|xi|hi|ra) mau (cam|mui)( \\w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\\b",
       "\\b(xi|hi) mui (ra |co |lan )mau( \\w+){0,4} (mot ben|nhieu lan|tai di tai lai|lien tuc|thuong xuyen|keo dai)\\b",
       "\\bnot ruoi( \\w+){0,5} (chay mau|ra mau|loet)\\b",
-      "\\bra (mau|huyet)( \\w+){0,2} sau (khi )?(man kinh|tat kinh)\\b"
+      "\\bra (mau|huyet)( \\w+){0,2} sau (khi )?(man kinh|tat kinh)\\b",
+      "(di ngoai|di cau|di tieu|tieu|dai tien|dai) ra mau",
+      "ra mau (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)",
+      "\\b(man kinh|tat kinh|het kinh)( [\\w,.]+){0,8} (lai |bong |tu nhien )?(ra|chay|thay) (mau|huyet)\\b",
+      "\\bra huyet (am dao|bat thuong|sau quan he|sau (khi )?(man kinh|tat kinh)|ngoai (ky|chu ky) kinh)"
     ]
   },
   {
@@ -60,7 +66,9 @@
     "patterns": [
       "dau (\\w+ ){0,2}(keo dai|lien tuc|mai khong (het|khoi|giam)|hoai khong (het|khoi|giam)?)",
       "\\bdau( \\w+){0,4} (suot |da |hon |tren |gan |ca )?(\\d{2,}|[3-9]|ba|bon|nam|sau|bay|tam|chin|muoi|may|nhieu) tuan\\b(?! (truoc|sau|mot lan|1 lan))",
-      "\\bdau( \\w+){0,4} (suot |da |hon |tren |gan |ca )?(\\d+|mot|hai|ba|bon|nam|sau|may|nhieu) thang\\b(?! (truoc|sau|mot lan|1 lan))"
+      "\\bdau( \\w+){0,4} (suot |da |hon |tren |gan |ca )?(\\d+|mot|hai|ba|bon|nam|sau|may|nhieu) thang\\b(?! (truoc|sau|mot lan|1 lan))",
+      "\\bdau( \\w+){0,6} ((suot|ca|hon|tren)( (may|nhieu|\\d+|mot|hai|ba|bon|nam|sau))?|may|nhieu) thang\\b(?! (truoc|nay (da )?(het|khoi)))",
+      "\\bdau( \\w+){0,6} (suot|nhieu|may) tuan (nay|roi|lien|khong)\\b"
     ]
   },
   {
@@ -72,7 +80,9 @@
       "(thay doi|roi loan) (thoi quen )?(di ngoai|dai tien|di cau)",
       "tao bon xen (ke )?(tieu chay|di long)",
       "\\b(luc|khi|hom) (long|tao|tao bon|tieu chay|di long)( \\w+){0,2} (luc|khi|hom) (long|tao|tao bon|tieu chay|di long)\\b",
-      "\\b(di ngoai|dai tien|di cau)( \\w+){0,3} (that thuong|bat thuong)\\b"
+      "\\b(di ngoai|dai tien|di cau)( \\w+){0,3} (that thuong|bat thuong)\\b",
+      "\\bluc (long|tao|tieu chay|di long)( \\w+){0,2} luc (tao|long|tao bon|tieu chay)\\b",
+      "\\b(tieu chay|di long|phan long) xen (ke )?(tao bon|tao)\\b"
     ]
   },
   {
@@ -84,7 +94,9 @@
       "vang (da|mat)\\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan)\\b)",
       "\\b(da|mat|long trang (cua )?mat)( (va|voi) (da|mat))?( cua)?( (toi|t|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))",
       "\\b(da|mat|long trang (cua )?mat) va (da|mat)( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b",
-      "\\b(da|mat|long trang (cua )?mat) (bi|hoi|rat|bong|dang|co ve)( (bi|hoi|rat|bong|dang))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))"
+      "\\b(da|mat|long trang (cua )?mat) (bi|hoi|rat|bong|dang|co ve)( (bi|hoi|rat|bong|dang))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))",
+      "vang (da|mat)\\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan))",
+      "\\b(da|mat|long trang (cua )?mat)( va (da|mat))?( (toi|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\\b(?! (bac|kim|bong|nhat|lam|khoi))"
     ]
   },
   {
@@ -102,7 +114,12 @@
       "\\bho (ca|may|nhieu) (tuan|thang) (nay|roi|khong (het|khoi|do|giam))\\b",
       "\\bho (khan |co dom )?(keo dai|dai dang|lien tuc|hoai)( \\w+){0,4} (khong (het|khoi|do|giam)|(\\d+|mot|hai|ba|bon|may) (tuan|thang))\\b",
       "\\bnot ruoi( \\w+){0,5} (to ra|lon nhanh|lan rong|doi mau|thay doi (mau|hinh dang|kich thuoc))\\b",
-      "\\bnuot (khong|ko|chang|k) troi\\b"
+      "\\bnuot (khong|ko|chang|k) troi\\b",
+      "\\bnuot (nghen|vuong)\\b",
+      "\\b(an|nuot)( \\w+){0,3} (bi )?(vuong|nghen) (o )?(co|hong|nguc)\\b",
+      "\\b(vuong nghen|nghen vuong)\\b",
+      "\\b(an|nuot)( \\w+){0,3} (thay |bi )?nghen( \\w+){0,3} (keo dai|lien tuc|tang dan|(ca|may|nhieu|suot) (tuan|thang))\\b",
+      "\\b(khan|mat) (tieng|giong)( \\w+){0,2} (ca|suot) (tuan|thang)\\b"
     ]
   }
 ]

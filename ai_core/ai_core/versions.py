@@ -76,6 +76,15 @@ def corpus_version(guidelines_dir: Path = GUIDELINES_DIR) -> str:
     return digest.hexdigest()[:_SHORT]
 
 
+def kb_version() -> str:
+    """Tên khác của `corpus_version()` cho kho hiện tại (trace Langfuse và báo cáo kb_quality dùng tên này)."""
+    return corpus_version()
+
+
+def reset_cache() -> None:
+    versions.cache_clear()
+
+
 def write_index_manifest(vector_store_dir: Path, *, chunk_count: int, guidelines_dir: Path = GUIDELINES_DIR) -> dict:
     manifest = {
         "corpus_version": corpus_version(guidelines_dir),
@@ -119,6 +128,7 @@ def versions() -> dict[str, str | bool | None]:
         "red_flags_version": red_flags_version(),
         "red_flag_semantic_version": red_flag_semantic_version(),
         "corpus_version": corpus_version(),
+        "kb_version": kb_version(),
         "index_version": manifest.get("index_version") if manifest else None,
         "index_stale": index_stale(),
     }

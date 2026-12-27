@@ -1,11 +1,15 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from app.api.deps import DB, CurrentUser
+from app.config import settings
+from app.core.rate_limit import SlidingWindowLimiter, retry_after_header
 from app.models import AuditLog, Consultation
 from app.schemas.auth import LoginIn, RegisterIn, TokenOut, UserOut
 from app.services import auth_service, navigator_service, record_service
 
 router = APIRouter()
+# Đếm lần đăng nhập sai theo (IP, email). Lượt đúng không bị tính → người dùng thật không bị khoá vì gõ đúng.
+login_fail_limiter = SlidingWindowLimiter()
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -41,9 +45,18 @@ def register(body: RegisterIn, db: DB):
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, db: DB):
+def login(body: LoginIn, request: Request, db: DB):
+    key = f"{request.client.host if request.client else 'unknown'}|{body.email.lower()}"
+    limit, window = settings.login_fail_limit, settings.login_fail_window_seconds
+    if limit > 0 and login_fail_limiter.blocked(key, limit, window):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Đăng nhập sai quá nhiều lần; vui lòng thử lại sau ít phút.",
+            headers=retry_after_header(login_fail_limiter.wait(key, window)),
+        )
     user = auth_service.authenticate(db, body.email, body.password)
     if not user:
+        login_fail_limiter.hit(key, limit, window)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai email hoặc mật khẩu")
     return TokenOut(access_token=auth_service.issue_token(user), user=UserOut.model_validate(user))
 

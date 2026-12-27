@@ -128,3 +128,26 @@ def test_metrics_endpoint_counts_journey(client, doctor):
     assert m["consultations"] == 1 and m["linked_consultations"] == 1 and m["booking_suggested"] == 1
     assert m["encounters_finalized"] == 1 and m["appointments_by_status"] == {"completed": 1}
     assert m["agent_runs"] >= 2  # navigator + copilot brief
+
+
+def test_metrics_and_runs_explain_which_part_to_fix():
+    """Dashboard không chỉ báo 'fallback x%' mà nói lỗi tập trung ở bước nào, cần sửa phần nào."""
+    fallback = [
+        {"node": "retrieve", "status": "ok", "source_count": 3, "duration_ms": 5},
+        {"node": "respond", "status": "ok", "generator": "template_fallback", "guard": "uncited", "duration_ms": 900},
+    ]
+    rate_limited = [{"node": "respond", "generator": "template_fallback", "guard": "llm_error", "status_code": 429}]
+    ok = [{"node": "respond", "status": "ok", "generator": "llm", "guard": "pass"}]
+    with SessionLocal() as db:
+        for i, events in enumerate([fallback, fallback, rate_limited, ok]):
+            db.add(AgentRun(agent="navigator", trace_id=f"d{i}", latency_ms=1.0, events=events))
+        db.commit()
+        m = metrics_service.metrics(db)
+        runs = metrics_service.agent_runs(db, "navigator", page=1, page_size=10)
+    assert m.agent_outcomes == {"fallback": 3, "llm_ok": 1}
+    assert [(i.reason, i.count) for i in m.agent_issues] == [("uncited", 2), ("llm_rate_limit", 1)]
+    assert all(i.component for i in m.agent_issues)
+    by_trace = {r.trace_id: r.diagnosis for r in runs.items}
+    assert by_trace["d0"].reason == "uncited" and by_trace["d0"].needs_attention
+    assert by_trace["d0"].bottleneck == "respond"
+    assert by_trace["d3"].outcome == "llm_ok" and not by_trace["d3"].needs_attention

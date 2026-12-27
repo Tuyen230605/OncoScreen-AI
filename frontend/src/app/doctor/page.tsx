@@ -9,7 +9,7 @@ import { addDaysISO, formatDate, formatDateTime, todayISO } from "@/lib/format";
 import type { AppointmentOut, AppointmentStatus, MetricsOut, Page, ReminderOut } from "@/types/api";
 import { AgentRunsPanel } from "@/components/doctor/AgentRunsPanel";
 import { DateInput } from "@/components/DateInput";
-import { MetricsCards } from "@/components/doctor/MetricsCards";
+import { AgentIssues, MetricsCards } from "@/components/doctor/MetricsCards";
 import { AppointmentStatusBadge, PriorityBadge } from "@/components/StatusBadge";
 import { EmptyState, InlineError, MetaDivider, SkeletonList } from "@/components/ui";
 import {
@@ -315,6 +315,7 @@ export default function DoctorDashboard() {
           </div>
         )}
         {metrics && <MetricsCards m={metrics} />}
+        {metrics && <AgentIssues m={metrics} />}
       </section>
 
       <AgentRunsPanel />

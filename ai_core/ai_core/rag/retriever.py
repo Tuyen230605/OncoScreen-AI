@@ -9,6 +9,9 @@ from __future__ import annotations
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -68,6 +71,21 @@ def reset_caches() -> None:
 
 
 RERANK_CANDIDATES = 4  # số ứng viên đưa vào cross-encoder = k × hệ số (sau RRF)
+
+# Ablation (chỉ dùng trong benchmark): ép chế độ truy xuất / tham số RRF cho lời gọi hiện tại.
+# mode: "bm25" (chỉ từ khoá) | "dense" (chỉ vector) | "hybrid" (mặc định). Không có giá trị → hành vi production.
+_ABLATION: ContextVar[dict | None] = ContextVar("ai_core_retrieval_ablation", default=None)
+
+
+@contextmanager
+def retrieval_config(mode: str = "hybrid", rrf_k: int = RRF_K, dense_weight: float = DENSE_WEIGHT) -> Iterator[None]:
+    if mode not in {"bm25", "dense", "hybrid"}:
+        raise ValueError(f"mode không hợp lệ: {mode}")
+    token = _ABLATION.set({"mode": mode, "rrf_k": rrf_k, "dense_weight": dense_weight})
+    try:
+        yield
+    finally:
+        _ABLATION.reset(token)
 
 
 @dataclass
@@ -195,8 +213,14 @@ def _collection(path: str):
     return client.get_collection(COLLECTION, embedding_function=get_embedding_function())
 
 
+_collection_lock = threading.Lock()
+
+
 def _dense_ids(query: str, gender: Gender | None, n: int) -> list[str]:
-    col = _collection(str(settings.vector_store_dir))
+    # Trace LLM thật chạy song song (18/12/2026): nhiều luồng cùng mở Chroma + nạp model embedding lần đầu → các
+    # truy vấn đầu lỗi, rơi về BM25 (`dense=unavailable`). Khoá để chỉ một luồng khởi tạo; lần sau lấy từ cache.
+    with _collection_lock:
+        col = _collection(str(settings.vector_store_dir))
     count = col.count()
     if count == 0:
         raise LookupError("collection rỗng")
@@ -231,8 +255,16 @@ def retrieve(
         return RetrievalResult(sources=[], mode="empty", dense_status="skipped")
     by_id = {c.id: c for c in pool}
 
+    ablation = _ABLATION.get() or {}
+    mode_override = ablation.get("mode")
     scores = _bm25_for(pool).scores(tokenize(query))
     lexical = [c.id for c, s in sorted(zip(pool, scores, strict=True), key=lambda x: -x[1]) if s > 0][: k * 3]
+    if mode_override == "dense":
+        lexical = []
+    if mode_override == "bm25":
+        dense = False
+    elif mode_override in {"dense", "hybrid"}:
+        dense = True
 
     dense_ids: list[str] = []
     dense_status = "skipped"
@@ -244,7 +276,9 @@ def retrieve(
             logger.info("dense_retrieval_unavailable error_type=%s", type(exc).__name__)
             dense_status = "unavailable"
 
-    fused = rrf([lexical, dense_ids], weights=[1.0, DENSE_WEIGHT]) if dense_ids else rrf([lexical])
+    rrf_k = ablation.get("rrf_k", RRF_K)
+    weight = ablation.get("dense_weight", DENSE_WEIGHT)
+    fused = rrf([lexical, dense_ids], k=rrf_k, weights=[1.0, weight]) if dense_ids else rrf([lexical], k=rrf_k)
     ranked = sorted(fused, key=lambda cid: -fused[cid])
     ranked, rerank_status, top_score, dropped = _rerank(query, ranked, by_id, k, rerank, threshold)
     sources: list[Source] = []
