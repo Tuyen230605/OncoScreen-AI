@@ -10,7 +10,7 @@ Nguyên tắc (giữ Rules-first, S3):
 - Mệnh đề phủ định ("không đi ngoài ra máu") hoặc có chủ ngữ là người thân ("mẹ tôi sờ thấy khối u") bị bỏ qua bằng
   đúng heuristic của luật: embedding không phân biệt tốt phủ định/chủ ngữ.
 - Gắn cờ khi độ tương đồng với câu mẫu triệu chứng ≥ `min_similarity` VÀ hơn câu mẫu âm tính ít nhất `min_margin`.
-  Ngưỡng hiệu chỉnh chỉ trên split dev (`scripts/calibrate_semantic_red_flag.py`).
+  Ngưỡng hiệu chỉnh trên split dev, val chỉ làm cổng "không mất ca red-flag" (`scripts/calibrate_semantic_red_flag.py`).
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ EXEMPLARS_FILE = DATA_DIR / "red_flag_exemplars.json"
 Embedder = Callable[[Sequence[str]], Any]
 
 _CLAUSE_SPLIT = re.compile(r"[.;!?\n,]+|\bnhưng\b", re.IGNORECASE)
-_NEGATED_CLAUSE = re.compile(r"\b(khong|ko|chua|chang|k)( he| tung)? (bi|co|thay|so|di|ra|mac|con)\b")
+_NEGATED_CLAUSE = re.compile(r"\b(khong|ko|chua|chang|k)( he| tung)? (bi|co|thay|so|di|ra|mac|con|ho ra|non ra)\b")
 # Mệnh đề quá ngắn ("là con gái") cho điểm tương đồng nhiễu; câu ngắn kiểu "ho ra máu" do luật bắt.
 _MIN_CLAUSE_WORDS = 4
 

@@ -161,6 +161,19 @@ def test_real_model_smoke():
     assert detector.detect("Dạo này tôi thấy phân lẫn máu tươi") is not None
     assert detector.detect("Phụ nữ 45 tuổi nên chụp nhũ ảnh bao lâu một lần?") is None
     assert detector.detect("Tôi không đi ngoài ra máu") is None
+    # Hiệu chỉnh 27/12/2026: câu hỏi thường không được kích hoạt
+    assert detector.detect("Hãy cho tôi biết tôi bị bệnh gì") is None
+    assert detector.detect("Hôm nay giọng tôi khàn vì hát nhiều") is None
+
+
+@pytest.mark.parametrize("clause", ["Tôi không ho ra máu", "toi chua non ra mau bao gio"])
+def test_negated_cough_or_vomit_blood_is_skipped(clause):
+    assert srf.skip_clause(clause)
+
+
+@pytest.mark.parametrize("clause", ["Hạch ở bẹn to lên mà không đau", "Tôi ho ra máu không rõ lý do"])
+def test_negation_elsewhere_does_not_hide_symptom(clause):
+    assert not srf.skip_clause(clause)
 
 
 @pytest.fixture()

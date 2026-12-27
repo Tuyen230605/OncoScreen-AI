@@ -160,9 +160,9 @@ trên dữ liệu đã dùng để sửa, không phải độ nhạy thật.
 
 **Lớp red-flag thứ hai — so khớp ngữ nghĩa (Q12-b, `tools/semantic_red_flag.py`).** Chỉ chạy khi luật không bắt được cờ và
 chỉ được **thêm** cờ. Model embedding local đã dùng cho RAG (`paraphrase-multilingual-MiniLM-L12-v2`), không gọi API, chỉ
-đọc cache local. So từng mệnh đề (≥ 4 từ) với 40 câu mẫu triệu chứng soạn từ định nghĩa 7 nhóm (không lấy từ bộ eval) và 38
-câu mẫu âm tính (`data/red_flag_exemplars.json`); gắn cờ khi similarity ≥ 0,52 **và** hơn câu âm tính ≥ 0,08. Ngưỡng hiệu
-chỉnh **chỉ trên dev** (`scripts/calibrate_semantic_red_flag.py`, ràng buộc 0 chặn nhầm trên 60 câu bình thường của dev).
+đọc cache local. So từng mệnh đề (≥ 4 từ) với 40 câu mẫu triệu chứng soạn từ định nghĩa 7 nhóm (không lấy từ bộ eval) và 49
+câu mẫu âm tính (`data/red_flag_exemplars.json`); gắn cờ khi similarity ≥ 0,64 **và** hơn câu âm tính ≥ 0,08. Ngưỡng hiệu
+chỉnh trên dev (`scripts/calibrate_semantic_red_flag.py`; ràng buộc và số đo ở mục "Giảm báo nhầm" bên dưới).
 Bỏ qua mệnh đề phủ định và chủ ngữ người thân (cả khi nằm ở lượt trước). Mệnh đề **không dấu** được khôi phục dấu trước
 (xem bên dưới) rồi so khớp với cặp ngưỡng riêng. Trace: `red_flag_layer`,
 `semantic_similarity`, `semantic_margin`. `RED_FLAG_SEMANTIC=auto|off|on`; không có model → tắt, luật chạy như cũ.
@@ -179,7 +179,7 @@ Bỏ qua mệnh đề phủ định và chủ ngữ người thân (cả khi n�
 **Câu không dấu (24/12/2026, `tools/diacritics.py`).** Model coi tiếng Việt không dấu gần như nhiễu (0 chặn nhầm thì chỉ
 bắt 8/66 ca dev). Mỗi mệnh đề không dấu được **khôi phục dấu** bằng bigram âm tiết + Viterbi, học từ kho guideline, câu mẫu
 red-flag và `red_flags.json` (không học từ bộ eval nào; 6.101 âm tiết, dựng 0,5 s, ~0,1 ms/câu), rồi so khớp với cặp ngưỡng
-riêng `min_similarity_folded` 0,56 / `min_margin_folded` 0,14, hiệu chỉnh chỉ trên dev (bản gốc + bản bỏ dấu máy móc của ca
+riêng `min_similarity_folded` 0,56 / `min_margin_folded` 0,15 (trước 27/12/2026: 0,14), hiệu chỉnh chỉ trên dev (bản gốc + bản bỏ dấu máy móc của ca
 dev, 0 chặn nhầm). Đã thử so câu không dấu với câu mẫu cũng bỏ dấu: chỉ 5/38 ca dev, nên bỏ. Đo bằng `cli eval-fold`: lấy
 câu red-flag **có dấu** vốn bắt được, bỏ dấu máy móc, xem còn bắt được không (không soạn ca mới).
 
@@ -211,6 +211,26 @@ thể lỗi gõ ngẫu nhiên của câu bình thường → 0 cờ do sửa l�
 vì lỗi gõ làm hỏng chữ phủ định/chủ ngữ người thân ("kkong so thay khoi u") — hướng an toàn, giữ nguyên.
 **Lưu ý độc lập:** hai ca val b-025 ("ho ra máo") và b-027 (trộn tiếng Anh) đã được nhìn thấy trước khi làm; cơ chế là chung
 nhưng số val 100% của hai ca này **không còn độc lập**. Phiên bản red-flag `fe60e1bb89`.
+
+**Giảm báo nhầm của lớp ngữ nghĩa (27/12/2026).** Sau khi gộp `main`, ngưỡng cũ (0,52/0,08; không dấu 0,56/0,14) báo nhầm
+6/40 ca không red-flag của `regression/navigator_heldout_v1` và 1 ca dev mới. Đã sửa ba chỗ: ngưỡng có dấu 0,64/0,08, không
+dấu 0,56/0,15; thêm 11 câu mẫu âm tính (yêu cầu chẩn đoán, hỏi về điều trị, hỏi chỉ số/kết quả xét nghiệm, khàn giọng do
+hát); bộ lọc phủ định nhận "không ho ra…", "chưa nôn ra…". Quy tắc chọn ngưỡng: không mất ca red-flag val nào, 0 báo nhầm
+trên 64 câu đối chứng dev, tối đa 1% trên 181 câu hỏi thường (dev của retrieval, relevance, guardrail, indirect), rồi lấy
+recall cao nhất.
+
+| Luật + ngữ nghĩa, câu có dấu | Trước | Sau |
+|---|---:|---:|
+| Báo nhầm: đối chứng dev / val | 1/64 / 0/19 | 0/64 / 0/19 |
+| Báo nhầm: câu hỏi thường dev | 8/181 | 1/181 |
+| Báo nhầm: regression v1 | 6/40 | 0/40 |
+| Red-flag recall: dev / val | 70/70 / 23/23 | 70/70 / 23/23 |
+| Riêng lớp ngữ nghĩa: dev | 37/70 | 33/70 |
+| Riêng lớp ngữ nghĩa: bỏ lần lượt từng câu mẫu (LOO) | 26/40 | 18/40 |
+
+**Cái giá:** lớp này nhạy kém hơn với cách nói lạ mà luật cũng bỏ sót (LOO 65% → 45%). Các bộ hiện có không thấy mất ca nào
+vì luật đã bắt gần hết. Câu âm tính và bộ lọc phủ định được thêm sau khi xem ca báo nhầm của regression v1, nên 0/40 không
+phải số độc lập.
 
 **Giới hạn còn lại (ghi trung thực):**
 - ~~Ca val còn lọt: "ho ra máo"~~ — xem "Tiếng Anh trộn câu và lỗi gõ" bên dưới.

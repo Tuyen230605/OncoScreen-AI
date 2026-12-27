@@ -181,6 +181,8 @@ luật `0.4+95fdd75e`, red-flag `e217e0eed6`, kho `4b505d767f`, index chưa inge
      rõ trong `red_flag_exemplars.json` và `05` §4 rằng số chặn nhầm golden-val không còn độc lập.
    - Môi trường chạy cần `pip install -e "./ai_core[local-embed]"` và model trong cache (như RAG dense); không có thì lớp này
      tắt (`detector_status()` = `unavailable`). Chưa đưa trạng thái này lên `/health` (thuộc O3).
+   - 27/12/2026: nâng ngưỡng lên 0,64/0,08 (không dấu 0,56/0,15), thêm 11 câu mẫu âm tính và phủ định "không ho ra…" để giảm
+     báo nhầm; đổi lại LOO câu mẫu 26/40 → 18/40. Số đo ở `05` §4.
    - Chỉ áp cho Navigator (văn bản người dân gõ). Copilot vẫn quét red-flag bằng luật trên lý do khám/hồ sơ.
 9. **Chưa có bộ dev cho luật tầm soát:** `eval-eligibility` hiện chỉ chạy với `--file` hoặc held-out. Có thể tách một phần
    T2 làm dev nếu cần tinh chỉnh luật.
