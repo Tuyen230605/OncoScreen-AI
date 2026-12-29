@@ -140,6 +140,12 @@ def is_booking_request(message: str | None, history: list[ChatTurn]) -> bool:
     return bool(_AFFIRMATIVE.match(folded) and question.endswith("?") and _BOOKING_INTENT.search(fold(question)))
 
 
+def _uncited(retrieved: list[Source], cited: list[Source]) -> list[Source]:
+    """Tài liệu đã tìm được, bỏ cái đã trích dẫn và bỏ trùng tài liệu."""
+    seen = {s.doc_id for s in cited}
+    return [s for s in {s.doc_id: s for s in reversed(retrieved)}.values() if s.doc_id not in seen][::-1]
+
+
 def _is_short_pain(code: str, history: list[ChatTurn], message: str) -> bool:
     """Lớp ngữ nghĩa báo "đau kéo dài" nhưng người dùng không nhắc thời gian dài; care_guide vẫn chỉ nơi khám."""
     if code != "symptom_persistent_pain" or care_guide.match_topic(message) is None:
@@ -487,6 +493,7 @@ class NavigatorAgent:
         return NavigatorReply(
             reply=state["reply"],
             sources=state.get("reply_sources", []),
+            retrieved_sources=_uncited(state.get("sources", []), state.get("reply_sources", [])),
             intake=state["intake"],
             missing_info=state.get("missing", []),
             suggestions=state.get("suggestions", []),
@@ -690,6 +697,7 @@ class NavigatorAgent:
             return {  # app không đặt lịch trong hội thoại: câu cố định, giao diện hiện liên kết đăng ký/đăng nhập
                 "reply": note + BOOKING_GUIDE_VI,
                 "reply_sources": [],
+                "sources": [],  # câu cố định, không dùng tài liệu đã tìm
                 "insufficient": False,
                 "trace_attrs": {"generator": "template", "booking_request": True},
             }
@@ -706,6 +714,7 @@ class NavigatorAgent:
             return {
                 "reply": note + template,
                 "reply_sources": template_sources,
+                "sources": [] if blocked else state.get("sources", []),
                 "insufficient": insufficient,
                 "trace_attrs": {"generator": "template"},
             }
@@ -826,6 +835,7 @@ class NavigatorAgent:
         return {
             "reply": text,
             "reply_sources": [],
+            "sources": [],  # trả lời theo bảng care_guide, không dùng tài liệu đã tìm
             "insufficient": False,
             "trace_attrs": {"generator": "template", "care_topic": topic},
         }

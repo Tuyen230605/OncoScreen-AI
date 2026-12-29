@@ -5,6 +5,7 @@ import type {
   Answer,
   CertaintyLevelsOut,
   ConsultationOut,
+  MessageDocument,
   ModelOption,
   NavigatorMessageIn,
   Questionnaire,
@@ -361,6 +362,7 @@ export function NavigatorChat({
                     latencyMs={m.latency_ms}
                     level={m.certainty_level}
                     sources={latest?.sources}
+                    documents={m.documents}
                     alert={
                       latest?.red_flag.detected && consult ? (
                         <RedFlagResultAlert reply={latest} consultId={consult.id} isPatient={Boolean(patient)} />
@@ -571,6 +573,7 @@ function AssistantMessage({
   latencyMs,
   level,
   sources = [],
+  documents,
   alert,
   onOpenQuickCheck,
 }: {
@@ -579,6 +582,7 @@ function AssistantMessage({
   latencyMs?: number | null;
   level?: number | null;
   sources?: Source[];
+  documents?: MessageDocument[] | null;
   alert?: ReactNode;
   /** Có khi trợ lý thiếu căn cứ: thêm một dòng gợi ý nhẹ, không dùng khung cảnh báo. */
   onOpenQuickCheck?: () => void;
@@ -586,7 +590,7 @@ function AssistantMessage({
   const [showDetails, setShowDetails] = useState(false);
   const latencyText = formatLatency(latencyMs);
   const badge = certaintyBadge(level);
-  const hasDetails = Boolean(model || latencyText);
+  const hasDetails = Boolean(model || latencyText || documents);
   return (
     <li className={`space-y-4 ${alert ? "" : "animate-rise"}`}>
       {alert}
@@ -649,12 +653,56 @@ function AssistantMessage({
                   </div>
                 )}
               </dl>
+              {documents && <DocumentList documents={documents} />}
               </Collapse>
             )}
           </div>
         )}
       </div>
     </li>
+  );
+}
+
+/** Tài liệu của câu trả lời, trong "Chi tiết": phân biệt cái được trích dẫn với cái chỉ tìm được. */
+function DocumentList({ documents }: { documents: MessageDocument[] }) {
+  if (documents.length === 0) {
+    return <p className="mt-2 text-sm text-slate-500">Câu trả lời này không dùng tài liệu.</p>;
+  }
+  const groups: Array<[string, MessageDocument[]]> = [
+    ["Tài liệu được trích dẫn", documents.filter((d) => d.cited)],
+    ["Tài liệu tìm được, không trích dẫn", documents.filter((d) => !d.cited)],
+  ];
+  return (
+    <div className="mt-2 space-y-2 text-sm text-slate-600">
+      {groups.map(
+        ([label, items]) =>
+          items.length > 0 && (
+            <div key={label}>
+              <p className="font-medium text-slate-700">{label}:</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {items.map((d) => (
+                  <li key={d.doc_id} className="break-words">
+                    {d.url ? (
+                      <a
+                        href={d.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-teal-700 underline underline-offset-2 hover:text-teal-800"
+                      >
+                        {d.title}
+                      </a>
+                    ) : (
+                      d.title
+                    )}
+                    {d.section && ` (${d.section})`}
+                    {d.review_status !== "reviewed" && <span className="text-slate-500">, chưa thẩm định</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+      )}
+    </div>
   );
 }
 

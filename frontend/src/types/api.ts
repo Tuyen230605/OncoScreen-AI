@@ -201,6 +201,7 @@ export interface BookingHint {
 export interface NavigatorReply {
   reply: string;
   sources: Source[];
+  retrieved_sources?: Source[]; // tìm được nhưng không trích dẫn; thiếu ở phiên cũ
   intake: IntakeProfile;
   missing_info: string[]; // "age" | "gender" | "pack_years" | "years_since_quit"
   suggestions: ScreeningSuggestion[];
@@ -214,6 +215,15 @@ export interface NavigatorReply {
   trace_events: TraceEvent[]; // luôn [] ở API công khai
   certainty_level: number; // 1–3; < 3 = không guardrail (chế độ so sánh)
 }
+/** Tài liệu gắn với một câu trả lời (bản gọn, không trích đoạn). */
+export interface MessageDocument {
+  doc_id: string;
+  title: string;
+  section: string | null;
+  url: string | null;
+  review_status?: SourceReviewStatus | null;
+  cited: boolean; // false: tìm được nhưng câu trả lời không trích dẫn
+}
 export interface ConsultMessage {
   role: "user" | "assistant";
   content: string;
@@ -221,6 +231,7 @@ export interface ConsultMessage {
   model?: string | null;
   latency_ms?: number | null;
   certainty_level?: number | null;
+  documents?: MessageDocument[] | null; // null/thiếu: tin nhắn cũ; []: không dùng tài liệu
 }
 export interface ModelOption {
   id: string;

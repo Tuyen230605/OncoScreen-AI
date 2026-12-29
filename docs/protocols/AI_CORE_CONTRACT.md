@@ -56,7 +56,7 @@ IntakeProfile       { age?, gender?, family_history: CancerType[], personal_canc
 ScreeningSuggestion { rule_id, cancer_type, method, start_age?, interval_months? (null = quyết định cùng bác sĩ),
                       applies_because, note?, elevated_risk, sources: Source[≥1] }
 BookingHint         { priority, service_codes: str[≥1], reason }
-NavigatorReply      { reply, sources, intake, missing_info, suggestions, risk_factors, red_flag: RedFlagResult,
+NavigatorReply      { reply, sources, retrieved_sources /* tìm được, không trích dẫn */, intake, missing_info, suggestions, risk_factors, red_flag: RedFlagResult,
                       next_action, booking_hint?, insufficient_evidence, disclaimer, trace_id, trace_events,
                       certainty_level: 1..3 }
 ```

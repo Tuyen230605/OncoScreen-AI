@@ -276,6 +276,8 @@ class NavigatorReply(BaseModel):
     disclaimer: str
     trace_id: str
     trace_events: list[TraceEvent] = Field(default_factory=list)
+    # Tài liệu đã tìm được và đưa vào bước trả lời nhưng KHÔNG được trích dẫn (minh bạch; không phải căn cứ).
+    retrieved_sources: list[Source] = Field(default_factory=list)
     # Mức độ chắc chắn đã dùng (1–3, ai_core/certainty.py). < 3: câu trả lời LLM không được kiểm nguồn/con số.
     certainty_level: int = Field(default=3, ge=1, le=3)
 

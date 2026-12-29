@@ -40,7 +40,8 @@ CertaintyLevelsOut  = { default_level: 3, min_level: int, guardrails: string[],
                         levels: { level, label, llm_receives: string[], protections: string[], guardrails: boolean }[] }
 ConsultationCreated = { access_token: string, consultation: ConsultationOut }   // token chỉ trả một lần
 ConsultationOut     = { id, linked:boolean, intake: IntakeProfile,
-                        messages: {role,content,at,model?,latency_ms?,certainty_level?}[],
+                        messages: {role,content,at,model?,latency_ms?,certainty_level?,
+                                   documents?: {doc_id,title,section,url,review_status?,cited}[]|null}[],  // [] = không dùng tài liệu
                         last_reply: NavigatorReply|null,
                         turn_count:int, max_turns:int, history_window_turns:int, turn_limit_reached:boolean,
                         created_at, updated_at }

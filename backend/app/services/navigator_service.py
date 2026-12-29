@@ -100,6 +100,13 @@ def authorize(db: Session, consult_id: str, token: str | None, user: User | None
     return c
 
 
+def _documents(reply: NavigatorReply) -> list[dict]:
+    fields = {"doc_id", "title", "section", "url", "review_status"}
+    return [s.model_dump(mode="json", include=fields) | {"cited": True} for s in reply.sources] + [
+        s.model_dump(mode="json", include=fields) | {"cited": False} for s in reply.retrieved_sources
+    ]
+
+
 async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -> ConsultationOut:
     messages = list(c.messages or [])
     if turn_count(c) >= settings.navigator_max_turns:
@@ -141,6 +148,7 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
             "model": chosen_model["label"],
             "latency_ms": elapsed_ms,
             "certainty_level": reply.certainty_level,
+            "documents": _documents(reply),
         }),
     ]
     public_reply: NavigatorReply = reply.model_copy(update={"trace_events": []})

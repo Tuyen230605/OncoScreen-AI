@@ -227,3 +227,14 @@ def test_turn_limit_closes_conversation_and_sends_full_history(client, monkeypat
     assert after["turn_count"] == 3 and after["turn_limit_reached"] is True
     new_cid, new_headers = start_consultation(client)  # cuộc hội thoại mới dùng được ngay
     assert say(client, new_cid, new_headers, "Xin chào")["turn_count"] == 1
+
+
+def test_every_assistant_message_keeps_its_own_documents(client):
+    cid, headers = start_consultation(client)
+    say(client, cid, headers, "Tôi là nữ 45 tuổi, mẹ tôi bị ung thư vú")
+    say(client, cid, headers, "Tôi bị đau bụng nên khám khoa nào")
+    messages = client.get(f"{API}/navigator/consultations/{cid}", headers=headers).json()["messages"]
+    assert messages[0]["documents"] is None  # tin nhắn của người dùng
+    assert any(d["cited"] for d in messages[1]["documents"]) and all(d["title"] for d in messages[1]["documents"])
+    assert "excerpt" not in messages[1]["documents"][0]
+    assert messages[3]["documents"] == []  # trả lời theo bảng dẫn đường, không dùng tài liệu

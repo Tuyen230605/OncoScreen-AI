@@ -41,6 +41,17 @@ class NavigatorMessageIn(BaseModel):
         return self
 
 
+class MessageDocument(BaseModel):
+    """Tài liệu gắn với một câu trả lời, bản gọn (không trích đoạn) để hiện trong "Chi tiết"."""
+
+    doc_id: str
+    title: str
+    section: str | None = None
+    url: str | None = None
+    review_status: str | None = None
+    cited: bool  # False: tìm được nhưng câu trả lời không trích dẫn
+
+
 class ConsultMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -48,6 +59,7 @@ class ConsultMessage(BaseModel):
     model: str | None = None
     latency_ms: float | None = None
     certainty_level: int | None = None
+    documents: list[MessageDocument] | None = None  # None: tin nhắn cũ/của người dùng; []: không dùng tài liệu
 
 
 class ModelOptionOut(BaseModel):

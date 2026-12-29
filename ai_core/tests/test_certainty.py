@@ -116,3 +116,21 @@ def test_unguarded_llm_error_has_no_rule_fallback(monkeypatch):
                                                             history=[])
     assert "không có câu trả lời dự phòng" in out.reply
     assert diagnose(out.trace_events).outcome == "fallback"
+
+
+def test_retrieved_but_uncited_documents_are_reported_separately(monkeypatch):
+    question = "Bao nhiêu tuổi thì tầm soát ung thư vú?"
+    for level in (2, 3):
+        out, _ = _run(monkeypatch, level, question)
+        cited = {s.doc_id for s in out.sources}
+        retrieved = [s.doc_id for s in out.retrieved_sources]
+        assert cited or retrieved, level
+        assert len(retrieved) == len(set(retrieved)) and not cited & set(retrieved)
+    assert _run(monkeypatch, 2, question)[0].retrieved_sources  # LLM không khai nguồn → vẫn thấy tài liệu đã đọc
+    assert _run(monkeypatch, 1, question)[0].retrieved_sources == []
+
+
+def test_fixed_answers_do_not_claim_documents(monkeypatch):
+    for message in ("Tôi bị đau bụng nên khám khoa nào", "Tôi muốn đặt lịch khám", "da vàng nên khám khoa nào"):
+        out, _ = _run(monkeypatch, 3, message)
+        assert out.sources == [] and out.retrieved_sources == [], message

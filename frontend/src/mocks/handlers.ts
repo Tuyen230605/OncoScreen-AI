@@ -420,7 +420,15 @@ function processTurn(row: ConsultRow, body: NavigatorMessageIn, at: string = now
 
   c.intake = intake;
   c.messages.push({ role: "user", content: message ?? summarizeAnswers(answers), at });
-  c.messages.push({ role: "assistant", content: reply.reply, at, certainty_level: level });
+  const documents = reply.sources.map(({ doc_id, title, section, url, review_status }) => ({
+    doc_id,
+    title,
+    section,
+    url,
+    review_status,
+    cited: true,
+  }));
+  c.messages.push({ role: "assistant", content: reply.reply, at, certainty_level: level, documents });
   c.last_reply = reply;
   c.updated_at = at;
 

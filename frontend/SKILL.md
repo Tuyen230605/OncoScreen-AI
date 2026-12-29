@@ -382,6 +382,8 @@ Gợi ý (SuggestionRow, các dòng trong một thẻ bậc 1):
 **Thiếu căn cứ (`insufficient_evidence`):** chỉ hiện câu trả lời (đã khuyên trao đổi với bác sĩ), không khung cảnh báo. Navigator thêm một
 dòng chữ có liên kết "Trả lời bảng hỏi nhanh", trừ khi `ResultPanel` đã có nút này hoặc đang red-flag.
 
+**Tài liệu:** mọi câu trả lời liệt kê tài liệu trong "Chi tiết", tách "được trích dẫn" và "tìm được, không trích dẫn"; nút "n nguồn" (có trích đoạn) giữ ở câu mới nhất.
+
 **Câu trả lời:** hiển thị qua `RichText` (`SimpleMarkdown.tsx`): `**đậm**` và gạch đầu dòng; không in dấu `**` ra màn hình.
 
 **Đặt lịch:** trợ lý không nhận đặt lịch trong hội thoại. Dưới câu trả lời luôn có thẻ đặt lịch (`BookingCta`) hoặc một dòng
