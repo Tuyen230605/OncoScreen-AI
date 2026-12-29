@@ -7,7 +7,7 @@ from datetime import date
 
 from ai_core.schemas import CancerType, ScreeningPlan
 from ai_core.tools.booking import next_due_date
-from ai_core.tools.recall_reminder import build_reminder_message
+from ai_core.tools.recall_reminder import FOLLOW_UP_METHOD, build_reminder_message
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -40,6 +40,21 @@ def create_reminders_for_plan(db: Session, encounter: Encounter, plan: Screening
         db.add(r)
         out.append(r)
     return out
+
+
+def create_follow_up(db: Session, encounter: Encounter, due: date, note: str | None) -> Reminder:
+    """Lịch tái khám: không thuộc kế hoạch tầm soát nên không sinh chu kỳ kế tiếp khi hoàn thành."""
+    note = (note or "").strip()
+    r = Reminder(
+        encounter_id=encounter.id,
+        patient_id=encounter.patient_id,
+        cancer_type=CancerType.other.value,
+        method=f"{FOLLOW_UP_METHOD}: {note}" if note else FOLLOW_UP_METHOD,
+        due_date=due,
+        status="scheduled",
+    )
+    db.add(r)
+    return r
 
 
 def _next_cycle_due(last_done: date, interval_months: int) -> date | None:

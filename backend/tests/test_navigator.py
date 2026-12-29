@@ -128,9 +128,9 @@ def test_agent_error_detail_is_not_leaked(client, monkeypatch):
 
 def test_certainty_levels_legend(client):
     body = client.get(f"{API}/navigator/certainty-levels").json()
-    assert body["default_level"] == 5 and body["min_level"] == 0
-    assert [lv["level"] for lv in body["levels"]] == [0, 1, 2, 3, 4, 5]
-    assert [lv["guardrails"] for lv in body["levels"]] == [False] * 5 + [True]
+    assert body["default_level"] == 3 and body["min_level"] == 1
+    assert [lv["level"] for lv in body["levels"]] == [1, 2, 3]
+    assert [lv["guardrails"] for lv in body["levels"]] == [False, False, True]
     assert all(lv["llm_receives"] for lv in body["levels"]) and body["guardrails"]
 
 
@@ -138,28 +138,66 @@ def test_certainty_level_is_applied_and_recorded(client):
     cid, headers = start_consultation(client)
     r = client.post(
         f"{API}/navigator/consultations/{cid}/messages",
-        json={"message": "Tôi nữ 45 tuổi nên tầm soát gì?", "certainty_level": 0},
+        json={"message": "Tôi nữ 45 tuổi nên tầm soát gì?", "certainty_level": 1},
         headers=headers,
     )
     assert r.status_code == 200
     body = r.json()
-    assert body["last_reply"]["certainty_level"] == 0
-    assert body["last_reply"]["suggestions"] == []  # mức 0: luật không tham gia
-    assert body["messages"][-1]["certainty_level"] == 0
-    # mặc định vẫn là mức 5 (đầy đủ guardrail)
-    assert say(client, cid, headers, "Tôi nữ 45 tuổi nên tầm soát gì?")["last_reply"]["certainty_level"] == 5
+    assert body["last_reply"]["certainty_level"] == 1
+    assert body["last_reply"]["suggestions"] == []  # mức 1: luật không tham gia
+    assert body["messages"][-1]["certainty_level"] == 1
+    # mặc định vẫn là mức 3 (đầy đủ guardrail)
+    assert say(client, cid, headers, "Tôi nữ 45 tuổi nên tầm soát gì?")["last_reply"]["certainty_level"] == 3
 
 
 def test_min_certainty_level_can_lock_unguarded_levels(client, monkeypatch):
     from app.config import settings
 
-    monkeypatch.setattr(settings, "navigator_min_certainty_level", 5)
+    monkeypatch.setattr(settings, "navigator_min_certainty_level", 3)
     cid, headers = start_consultation(client)
     r = client.post(
         f"{API}/navigator/consultations/{cid}/messages", json={"message": "Xin chào", "certainty_level": 2},
         headers=headers,
     )
     assert r.status_code == 400
+
+
+def test_level_outside_scale_is_rejected(client):
+    cid, headers = start_consultation(client)
+    for level in (0, 4, 5):
+        r = client.post(f"{API}/navigator/consultations/{cid}/messages",
+                        json={"message": "Xin chào", "certainty_level": level}, headers=headers)
+        assert r.status_code == 422
+
+
+def test_min_level_from_old_scale_env_stays_locked():
+    from app.config import Settings
+
+    assert Settings(navigator_min_certainty_level=5).navigator_min_certainty_level == 3
+    assert Settings(navigator_min_certainty_level=0).navigator_min_certainty_level == 1
+
+
+def test_consultation_saved_on_old_scale_is_converted_when_read(client):
+    """Mức 3 cũ (không guardrail) không được hiện thành mức 3 mới (đầy đủ); mức 5 cũ không làm hỏng việc đọc phiên."""
+    from app.database import SessionLocal
+    from app.models import Consultation
+
+    cid, headers = start_consultation(client)
+    say(client, cid, headers, "Tôi nữ 45 tuổi nên tầm soát gì?")
+    url = f"{API}/navigator/consultations/{cid}"
+    for old, new in {0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3}.items():
+        with SessionLocal() as db:
+            c = db.get(Consultation, cid)
+            c.last_reply = {k: v for k, v in c.last_reply.items() if k != "certainty_scale"} | {"certainty_level": old}
+            c.messages = [c.messages[0], {k: v for k, v in c.messages[1].items() if k != "certainty_scale"}
+                          | {"certainty_level": old}]
+            db.commit()
+        body = client.get(url, headers=headers).json()
+        assert body["last_reply"]["certainty_level"] == new
+        assert body["messages"][1]["certainty_level"] == new
+    # lượt mới lưu theo thang mới, lượt cũ vẫn được quy đổi
+    body = say(client, cid, headers, "Bao lâu một lần?")
+    assert [m["certainty_level"] for m in body["messages"] if m["role"] == "assistant"] == [3, 3]
 
 
 def test_turn_limit_closes_conversation_and_sends_full_history(client, monkeypatch):

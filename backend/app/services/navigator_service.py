@@ -18,7 +18,7 @@ from app.core.rate_limit import SlidingWindowLimiter, retry_after_header
 from app.models import AuditLog, Consultation, PatientProfile, User
 from app.models._common import utcnow
 from app.schemas.navigator import ConsultationCreated, ConsultationOut, NavigatorMessageIn
-from app.services import agent_service, appointment_service, record_service
+from app.services import agent_service, appointment_service, certainty_scale, record_service
 from app.services.record_service import ai_profile
 
 MAX_MESSAGE_CHARS = 4000
@@ -58,8 +58,8 @@ def to_out(c: Consultation) -> ConsultationOut:
         id=c.id,
         linked=c.patient_id is not None,
         intake=IntakeProfile.model_validate(c.intake or {}),
-        messages=c.messages or [],
-        last_reply=c.last_reply,
+        messages=[certainty_scale.read(m) for m in c.messages or []],
+        last_reply=certainty_scale.read(c.last_reply) if c.last_reply else None,
         turn_count=turns,
         max_turns=settings.navigator_max_turns,
         history_window_turns=ai_settings.navigator_history_window_turns,
@@ -134,19 +134,19 @@ async def post_message(db: Session, c: Consultation, body: NavigatorMessageIn) -
     user_text = (body.message or "").strip() or f"(Đã trả lời bảng hỏi nhanh: {len(body.answers)} câu)"
     messages += [
         {"role": "user", "content": user_text, "at": now},
-        {
+        certainty_scale.stamp({
             "role": "assistant",
             "content": reply.reply,
             "at": now,
             "model": chosen_model["label"],
             "latency_ms": elapsed_ms,
             "certainty_level": reply.certainty_level,
-        },
+        }),
     ]
     public_reply: NavigatorReply = reply.model_copy(update={"trace_events": []})
     c.messages = messages
     c.intake = reply.intake.model_dump(mode="json")
-    c.last_reply = public_reply.model_dump(mode="json")
+    c.last_reply = certainty_scale.stamp(public_reply.model_dump(mode="json"))
     c.red_flag = c.red_flag or reply.red_flag.detected
     c.next_action = reply.next_action.value
     record_service.sync_consultation_events(db, c)

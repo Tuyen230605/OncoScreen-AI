@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from ai_core.schemas import ChatTurn, ClinicalBrief, ScreeningPlan
@@ -36,11 +36,26 @@ class EncounterOut(BaseModel):
 MAX_INTERVAL_MONTHS = 120  # 10 năm — chu kỳ dài nhất trong guideline; chặn lỗi nhập liệu & ngày hẹn vượt lịch
 
 
+class FollowUpIn(BaseModel):
+    """Lịch tái khám bác sĩ hẹn: sinh một nhắc lịch cho bệnh nhân, không lặp chu kỳ."""
+
+    date: date
+    note: str | None = Field(default=None, max_length=200)
+
+    @field_validator("date")
+    @classmethod
+    def not_in_past(cls, value: date) -> date:
+        if value < date.today():
+            raise ValueError("Ngày tái khám phải từ hôm nay trở đi")
+        return value
+
+
 class FinalizeEncounterIn(BaseModel):
     conclusion: str = Field(min_length=1, max_length=4000)
     clinical_notes: str | None = Field(default=None, max_length=8000)
     final_plan: ScreeningPlan | None = None
     use_draft: bool = True
+    follow_up: FollowUpIn | None = None
 
     @field_validator("conclusion")
     @classmethod

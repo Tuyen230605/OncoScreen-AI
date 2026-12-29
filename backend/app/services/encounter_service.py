@@ -313,6 +313,8 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
         e.review_seconds = round((e.finalized_at - shown).total_seconds(), 1)
     e.approval_hash = approval_hash(e)
     reminders = scheduler.create_reminders_for_plan(db, e, final) if final else []
+    if body.follow_up:
+        reminders.append(scheduler.create_follow_up(db, e, body.follow_up.date, body.follow_up.note))
     a.status = "completed"
     cancer_types = sorted({item.cancer_type.value for item in final.items}) if final else []
     plan_text = (
@@ -320,6 +322,8 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
         if final
         else "Không lập kế hoạch tầm soát định kỳ."
     )
+    if body.follow_up:
+        plan_text += f" Hẹn tái khám ngày {body.follow_up.date:%d/%m/%Y}."
     record_service.add_event(
         db,
         e.patient_id,
@@ -341,6 +345,7 @@ def finalize(db: Session, doctor: User, encounter_id: str, body: FinalizeEncount
                 "approval_hash": e.approval_hash,
                 "plan_edited": edited,
                 "review_seconds": e.review_seconds,
+                "follow_up": body.follow_up.model_dump(mode="json") if body.follow_up else None,
             },
         )
     )

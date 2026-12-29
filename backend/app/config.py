@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ai_core.certainty import MAX_LEVEL, MIN_LEVEL
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -26,9 +28,9 @@ class Settings(BaseSettings):
     # chống dò mật khẩu: tối đa N lần đăng nhập SAI / (IP, email) trong cửa sổ; 0 = tắt
     login_fail_limit: int = 5
     login_fail_window_seconds: int = 300
-    # Mức độ chắc chắn thấp nhất người dùng Navigator được chọn (ai_core/certainty.py). 0–4 = không guardrail
-    # (chế độ so sánh của dự án học phần); triển khai thật đặt 5.
-    navigator_min_certainty_level: int = 0
+    # Mức độ chắc chắn thấp nhất người dùng Navigator được chọn (ai_core/certainty.py). 1–2 = không guardrail
+    # (chế độ so sánh của dự án học phần); triển khai thật đặt 3.
+    navigator_min_certainty_level: int = 1
     # Một phiên Navigator tối đa N lượt (cặp hỏi–đáp); đủ N → phiên kết thúc, người dùng phải mở cuộc hội thoại mới.
     # Lượt cũ hơn NAVIGATOR_HISTORY_WINDOW_TURNS (ai_core, mặc định 8) được tóm tắt thay vì gửi nguyên văn.
     navigator_max_turns: int = 20
@@ -40,6 +42,12 @@ class Settings(BaseSettings):
     alert_error_rate: float = 0.2
     alert_check_seconds: int = 300
     alert_webhook_url: str = ""
+
+    @field_validator("navigator_min_certainty_level")
+    @classmethod
+    def _clamp_min_level(cls, v: int) -> int:
+        """.env theo thang cũ 0–5: 5 (khoá mức không guardrail) → 3 vẫn là khoá, 0 → 1 vẫn là mở hết."""
+        return max(MIN_LEVEL, min(v, MAX_LEVEL))
 
     @property
     def cors_origin_list(self) -> list[str]:

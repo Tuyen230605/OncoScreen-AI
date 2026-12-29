@@ -17,8 +17,8 @@ class NavigatorMessageIn(BaseModel):
     message: str | None = Field(default=None, max_length=2000)
     answers: list[Answer] = Field(default_factory=list, max_length=40)
     model_id: str | None = Field(default=None, max_length=120)
-    # Mức độ chắc chắn 0–5 (ai_core/certainty.py); None = mặc định 5.
-    certainty_level: int | None = Field(default=None, ge=0, le=5)
+    # Mức độ chắc chắn 1–3 (ai_core/certainty.py); None = mặc định 3.
+    certainty_level: int | None = Field(default=None, ge=1, le=3)
 
     @field_validator("answers")
     @classmethod
@@ -73,7 +73,7 @@ class CertaintyLevelOut(BaseModel):
 class CertaintyLevelsOut(BaseModel):
     default_level: int
     min_level: int  # mức thấp nhất được phép trên hệ thống này (NAVIGATOR_MIN_CERTAINTY_LEVEL)
-    guardrails: list[str]  # lớp bảo vệ của mức 5
+    guardrails: list[str]  # lớp bảo vệ của mức 3
     levels: list[CertaintyLevelOut]
 
 

@@ -18,6 +18,7 @@ from app.schemas.appointment import ReminderOut
 from app.schemas.auth import UserOut
 from app.schemas.patient import PatientProfileOut
 from app.schemas.record import PatientRecordOut, RecordEventOut
+from app.services import certainty_scale
 
 _GENDER_VI = {Gender.female: "nữ", Gender.male: "nam", Gender.other: "giới tính khác"}
 _NEXT_VI = {
@@ -102,7 +103,7 @@ def sync_consultation_events(db: Session, consult: Consultation) -> None:
     if not consult.patient_id:
         return
     intake = IntakeProfile.model_validate(consult.intake or {})
-    reply = NavigatorReply.model_validate(consult.last_reply) if consult.last_reply else None
+    reply = NavigatorReply.model_validate(certainty_scale.read(consult.last_reply)) if consult.last_reply else None
     upsert_event(
         db,
         consult.patient_id,

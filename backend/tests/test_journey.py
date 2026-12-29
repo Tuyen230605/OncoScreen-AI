@@ -347,3 +347,34 @@ def test_provenance_follows_plan_and_is_hidden_from_patient(client, doctor):
     assert final["provenance"]["approval_status"] == "edited" and final["provenance"]["model"] == draft_prov["model"]
     seen = client.get(f"{API}/encounters/{enc['id']}", headers=patient).json()["final_plan"]
     assert seen["items"] and seen.get("provenance") is None
+
+
+def test_follow_up_creates_one_off_reminder_for_patient(client, doctor):
+    """Bác sĩ hẹn tái khám: bệnh nhân nhận một lịch nhắc, hoàn thành thì không sinh chu kỳ mới."""
+    patient, appt = _patient_with_booking(client)
+    today = date.today()
+    client.post(
+        f"{API}/doctor/appointments/{appt['id']}/confirm", json={"scheduled_date": today.isoformat()}, headers=doctor
+    )
+    enc = client.post(f"{API}/doctor/appointments/{appt['id']}/start", headers=doctor).json()
+    url = f"{API}/doctor/encounters/{enc['id']}/finalize"
+    body = {"conclusion": "Hẹn khám lại.", "final_plan": None, "use_draft": False}
+
+    past = {"date": (today - timedelta(days=1)).isoformat()}
+    assert client.post(url, json={**body, "follow_up": past}, headers=doctor).status_code == 422
+
+    due = today + timedelta(days=14)
+    follow_up = {"date": due.isoformat(), "note": " Khám lại vú "}
+    done = client.post(url, json={**body, "follow_up": follow_up}, headers=doctor)
+    assert done.status_code == 200, done.text
+
+    seen = client.get(f"{API}/encounters/{enc['id']}", headers=patient).json()
+    assert seen["final_plan"] is None
+    [reminder] = seen["reminders"]
+    assert (reminder["method"], reminder["due_date"]) == ("Tái khám: Khám lại vú", due.isoformat())
+    timeline = client.get(f"{API}/patients/me/record", headers=patient).json()["timeline"]
+    assert any(f"Hẹn tái khám ngày {due:%d/%m/%Y}" in str(e) for e in timeline)
+
+    # Đi tái khám sớm hơn hẹn vẫn đánh dấu được; không sinh chu kỳ kế tiếp
+    assert client.post(f"{API}/reminders/{reminder['id']}/complete", json={}, headers=patient).status_code == 200
+    assert [r["status"] for r in client.get(f"{API}/reminders", headers=patient).json()] == ["done"]

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.models import Appointment, AuditLog, Consultation, Encounter, User
 from app.schemas.appointment import AppointmentIn, AppointmentOut
 from app.schemas.common import Page
-from app.services import agent_service, record_service
+from app.services import agent_service, certainty_scale, record_service
 
 MAX_OPEN = 3
 MAX_BOOKING_DAYS = 180  # tối đa đặt trước 180 ngày (6 tháng)
@@ -77,7 +77,7 @@ def create(db: Session, user: User, body: AppointmentIn) -> AppointmentOut:
     urgent = bool(consult and consult.red_flag) or body.service_code == "oncology_priority"
     reason = (body.reason or "").strip() or None
     if reason is None and consult and consult.last_reply:
-        hint = NavigatorReply.model_validate(consult.last_reply).booking_hint
+        hint = NavigatorReply.model_validate(certainty_scale.read(consult.last_reply)).booking_hint
         reason = hint.reason if hint else None
     a = Appointment(
         patient_id=user.id,

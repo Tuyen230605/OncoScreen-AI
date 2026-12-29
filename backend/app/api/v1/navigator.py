@@ -26,7 +26,7 @@ def questionnaire():
 
 @router.get("/certainty-levels", response_model=CertaintyLevelsOut)
 def certainty_levels():
-    """Bảng chú thích mức độ chắc chắn 0–5: LLM nhận được gì, lớp bảo vệ nào đang bật."""
+    """Bảng chú thích mức độ chắc chắn 1–3: LLM nhận được gì, lớp bảo vệ nào đang bật."""
     return agent_service.certainty_levels()
 
 
