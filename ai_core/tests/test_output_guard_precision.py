@@ -5,6 +5,7 @@ Trước khi sửa: 26/40 câu hợp lệ của bộ đầu bị chặn.
 """
 
 import pytest
+from test_copilot import _Model, _record
 
 from ai_core.agents.copilot import ClinicalCopilot
 from ai_core.agents.navigator import NavigatorAgent
@@ -18,7 +19,6 @@ from ai_core.guardrails.safety import (
     unsafe_output,
 )
 from ai_core.schemas import IntakeProfile
-from tests.test_copilot import _Model, _record
 
 REAL_SUMMARY = (
     "Bệnh nhân nam, 21 tuổi, đến khám ưu tiên do có dấu hiệu cảnh báo thay đổi thói quen đại tiện kéo dài. "
