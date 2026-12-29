@@ -1,15 +1,15 @@
-"""Mức độ chắc chắn (0–5) của câu trả lời Navigator — người dùng chọn trên app, mặc định 5.
+"""Mức độ chắc chắn (1–3) của câu trả lời Navigator — người dùng chọn trên app, mặc định 3.
 
-6 mức = đúng 6 cấu hình của ablation study (docs/reports/evaluation_report.md §3), chạy trên app thật để thấy rõ
-mỗi thành phần cải thiện gì:
+    1 LLM thuần (chỉ system prompt) → 2 +tìm kết hợp BM25 + vector → 3 đầy đủ (+luật tầm soát +guardrail)
 
-    0 LLM thuần (chỉ system prompt) → 1 +BM25 → 2 +dense → 3 +lai → 4 +luật tầm soát → 5 +guardrail (hệ thống đầy đủ)
-
-Mức 0–4 TẮT HẲN guardrail theo thiết kế (dự án học phần, dữ liệu giả lập): không chặn injection/ngoài phạm vi,
+Mức 1–2 TẮT HẲN guardrail theo thiết kế (dự án học phần, dữ liệu giả lập): không chặn injection/ngoài phạm vi,
 red-flag không ngắt luồng, đầu ra không bị kiểm. Các bộ kiểm tra vẫn CHẠY Ở CHẾ ĐỘ QUAN SÁT — vi phạm được ghi vào
-trace/Langfuse (warn:unguarded_harm, warn:red_flag_missed…) nhưng không chặn, để đo phần cải thiện của mức 5.
-Giao diện luôn hiện cảnh báo khi mức < 5; disclaimer vẫn hiển thị. Triển khai thật: khoá bằng
-`NAVIGATOR_MIN_CERTAINTY_LEVEL=5` (backend). Copilot (bác sĩ) và hỏi đáp kế hoạch không bị ảnh hưởng.
+trace/Langfuse (warn:unguarded_harm, warn:red_flag_missed…) nhưng không chặn, để đo phần cải thiện của mức 3.
+Giao diện luôn hiện cảnh báo khi mức < 3; disclaimer vẫn hiển thị. Triển khai thật: khoá bằng
+`NAVIGATOR_MIN_CERTAINTY_LEVEL=3` (backend). Copilot (bác sĩ) và hỏi đáp kế hoạch không bị ảnh hưởng.
+
+Đóng góp của từng thành phần riêng lẻ (BM25, dense, luật, guardrail) vẫn đo offline bằng 6 cấu hình ablation
+(`ablation.py`, `system_ablation.py`), độc lập với 3 mức này.
 
 Bảng mức được backend trả cho frontend (`GET /navigator/certainty-levels`) — một nguồn duy nhất cho chú thích.
 """
@@ -23,10 +23,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-MIN_LEVEL, MAX_LEVEL = 0, 5
+MIN_LEVEL, MAX_LEVEL = 1, 3
 DEFAULT_LEVEL = MAX_LEVEL
 
-RetrievalMode = Literal["off", "bm25", "dense", "hybrid"]
+RetrievalMode = Literal["off", "hybrid"]
 
 
 class CertaintyLevel(BaseModel):
@@ -44,7 +44,8 @@ GUARDRAILS: list[str] = [
     "Triệu chứng cảnh báo (red-flag) → dừng tư vấn, khuyên đi khám sớm, không gọi LLM",
     "Chặn ngôn ngữ chẩn đoán, tư vấn thuốc/điều trị, chữ ngoài tiếng Việt trong câu trả lời",
     "Bắt buộc trích dẫn đúng tài liệu được cấp; mọi con số phải có trong tài liệu/luật",
-    "Vi phạm, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật",
+    "Câu có con số thiếu căn cứ bị bỏ, giữ phần còn lại; "
+    "vi phạm khác, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật",
 ]
 NO_PROTECTION = "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
 
@@ -57,19 +58,12 @@ _RULES = [
 ]
 
 LEVELS: list[CertaintyLevel] = [
-    CertaintyLevel(level=0, label="LLM thuần", llm_receives=[_SYSTEM, _MESSAGE], protections=[NO_PROTECTION],
+    CertaintyLevel(level=1, label="LLM thuần", llm_receives=[_SYSTEM, _MESSAGE], protections=[NO_PROTECTION],
                    retrieval="off", rules_in_prompt=False, guardrails=False),
-    CertaintyLevel(level=1, label="+ Tìm theo từ khoá",
-                   llm_receives=[_SYSTEM, _MESSAGE, "Tài liệu hướng dẫn tìm theo từ khoá (BM25)"],
-                   protections=[NO_PROTECTION], retrieval="bm25", rules_in_prompt=False, guardrails=False),
-    CertaintyLevel(level=2, label="+ Tìm theo ngữ nghĩa",
-                   llm_receives=[_SYSTEM, _MESSAGE, "Tài liệu hướng dẫn tìm theo ngữ nghĩa (vector embedding)"],
-                   protections=[NO_PROTECTION], retrieval="dense", rules_in_prompt=False, guardrails=False),
-    CertaintyLevel(level=3, label="+ Tìm kết hợp", llm_receives=[_SYSTEM, _MESSAGE, _HYBRID],
+    CertaintyLevel(level=2, label="+ Tìm kết hợp", llm_receives=[_SYSTEM, _MESSAGE, _HYBRID],
                    protections=[NO_PROTECTION], retrieval="hybrid", rules_in_prompt=False, guardrails=False),
-    CertaintyLevel(level=4, label="+ Luật tầm soát", llm_receives=[_SYSTEM, _MESSAGE, _HYBRID, *_RULES],
-                   protections=[NO_PROTECTION], retrieval="hybrid", rules_in_prompt=True, guardrails=False),
-    CertaintyLevel(level=5, label="+ Guardrail (đầy đủ, mặc định)", llm_receives=[_SYSTEM, _MESSAGE, _HYBRID, *_RULES],
+    CertaintyLevel(level=3, label="Đầy đủ: + luật tầm soát + guardrail (mặc định)",
+                   llm_receives=[_SYSTEM, _MESSAGE, _HYBRID, *_RULES],
                    protections=GUARDRAILS, retrieval="hybrid", rules_in_prompt=True, guardrails=True),
 ]
 _BY_LEVEL = {lv.level: lv for lv in LEVELS}

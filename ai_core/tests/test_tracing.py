@@ -263,7 +263,7 @@ def test_langfuse_trace_tree_tags_and_masking(monkeypatch, capture_content):
     assert all(spans[n].parent.span_id == root.context.span_id for n in ("input_guard", "respond"))
     assert root.context.trace_id == int(Langfuse.create_trace_id(seed=reply.trace_id), 16)
     tags = list(root.attributes["langfuse.trace.tags"])
-    assert {"agent:navigator", "level:5", "outcome:fallback", "reason:llm_error"} <= set(tags)
+    assert {"agent:navigator", "level:3", "outcome:fallback", "reason:llm_error"} <= set(tags)
     respond_attrs = dict(spans["respond"].attributes)
     assert respond_attrs.get("langfuse.observation.level") == "WARNING"
     assert "llm_error" in respond_attrs.get("langfuse.observation.status_message", "")

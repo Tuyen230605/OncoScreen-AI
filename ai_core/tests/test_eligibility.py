@@ -1,6 +1,7 @@
 from ai_core.rag.corpus import load_docs
-from ai_core.schemas import CancerType, Gender, IntakeProfile, RiskLevel
+from ai_core.schemas import CancerType, Gender, IntakeProfile, NextAction, RedFlagResult, RiskLevel
 from ai_core.tools.eligibility import evaluate, load_rules
+from ai_core.tools.triage import service_for, triage
 
 
 def _types(intake: IntakeProfile) -> list[str]:
@@ -215,3 +216,35 @@ def test_one_source_per_document_so_sections_do_not_overwrite_each_other():
         assert len({src.doc_id for src in s.sources}) == len(s.sources)
     colorectal = next(s for s in result.suggestions if s.cancer_type == CancerType.colorectal)
     assert "Phương pháp & khoảng cách" in colorectal.sources[0].section
+
+
+def test_family_history_of_cancer_absent_in_that_sex_is_not_a_risk_factor():
+    for gender, cancer in ((Gender.male, CancerType.cervical), (Gender.female, CancerType.prostate)):
+        intake = IntakeProfile(age=45, gender=gender, family_history=[cancer])
+        result = evaluate(intake)
+        _, hint = triage(intake, RedFlagResult(detected=False), result.suggestions, result.risk_factors)
+        assert result.risk_factors == []
+        assert hint and service_for(cancer) not in hint.service_codes
+        assert intake.family_history == [cancer]  # vẫn còn trong hồ sơ cho bác sĩ
+
+
+def test_male_with_breast_family_history_is_referred_without_breast_screening_package():
+    intake = IntakeProfile(age=30, gender=Gender.male, family_history=[CancerType.breast])
+    result = evaluate(intake)
+    [factor] = result.risk_factors
+    assert factor.level == RiskLevel.elevated and "hiếm gặp ở nam" in factor.reasons[0]
+    assert not any(s.cancer_type == CancerType.breast for s in result.suggestions)
+    action, hint = triage(intake, RedFlagResult(detected=False), result.suggestions, result.risk_factors)
+    assert action == NextAction.suggest_booking and hint.service_codes == ["general_screening"]
+
+
+def test_risk_factors_that_apply_to_the_sex_are_kept():
+    for gender, cancer, service in (
+        (Gender.female, CancerType.breast, "breast_screening"),
+        (Gender.female, CancerType.cervical, "cervical_screening"),
+        (Gender.male, CancerType.prostate, "prostate_consult"),
+    ):
+        intake = IntakeProfile(age=45, gender=gender, family_history=[cancer])
+        result = evaluate(intake)
+        _, hint = triage(intake, RedFlagResult(detected=False), result.suggestions, result.risk_factors)
+        assert [f.cancer_type for f in result.risk_factors] == [cancer] and service in hint.service_codes

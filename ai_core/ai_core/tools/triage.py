@@ -10,6 +10,7 @@ from ai_core.schemas import (
     BookingHint,
     BookingPriority,
     CancerType,
+    Gender,
     IntakeProfile,
     NextAction,
     RedFlagResult,
@@ -25,7 +26,9 @@ def load_services() -> list[dict]:
     return json.loads((DATA_DIR / "services.json").read_text(encoding="utf-8"))["services"]
 
 
-def service_for(cancer_type: CancerType) -> str:
+def service_for(cancer_type: CancerType, gender: Gender | None = None) -> str:
+    if cancer_type == CancerType.breast and gender == Gender.male:
+        return "general_screening"  # gói tầm soát vú dành cho nữ; nam có yếu tố nguy cơ gặp bác sĩ để đánh giá
     for service in load_services():
         if cancer_type.value in service["cancer_types"]:
             return service["code"]
@@ -65,6 +68,6 @@ def triage(
         reasons.append(f"yếu tố nguy cơ cần bác sĩ đánh giá: {factors}")
     return NextAction.suggest_booking, BookingHint(
         priority=BookingPriority.routine,
-        service_codes=list(dict.fromkeys(service_for(c) for c in cancer_types)),
+        service_codes=list(dict.fromkeys(service_for(c, intake.gender) for c in cancer_types)),
         reason="; ".join(reasons) + ".",
     )

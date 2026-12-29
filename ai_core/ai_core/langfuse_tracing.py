@@ -38,9 +38,6 @@ REDACTED = "[ẩn nội dung — LANGFUSE_CAPTURE_CONTENT=false]"
 _MAX_META_STR = 300
 
 # Kiểu observation theo node → Langfuse hiển thị icon/lọc theo loại bước.
-# guard "pass_unverified": mức độ chắc chắn < 5, người dùng chọn bỏ kiểm nguồn/con số — không phải lỗi
-PASS_GUARDS = frozenset({"pass", "pass_clarify", "pass_unverified"})
-
 NODE_TYPES: dict[str, str] = {
     "input_guard": "guardrail",
     "update_intake": "tool",
@@ -168,7 +165,7 @@ def end_node(span: Any, event: dict[str, Any], *, outputs: Any = None) -> None:
     """Ghi thuộc tính node; node lỗi → ERROR, guard loại output → WARNING kèm phần cần sửa."""
     if span is None:
         return
-    from ai_core.diagnostics import FIX_MAP
+    from ai_core.diagnostics import FIX_MAP, PASS_GUARDS
 
     level, status = "DEFAULT", None
     guard = event.get("guard")
@@ -176,7 +173,8 @@ def end_node(span: Any, event: dict[str, Any], *, outputs: Any = None) -> None:
         level, status = "ERROR", f"{event.get('error_type')}"
     elif isinstance(guard, str) and guard not in PASS_GUARDS:
         level = "WARNING"
-        status = f"{guard} → {FIX_MAP.get(guard, ('', guard))[1]}"
+        rule = f" [{event['blocked_by']}]" if event.get("blocked_by") else ""
+        status = f"{guard}{rule} → {FIX_MAP.get(guard, ('', guard))[1]}"
     try:
         span.update(output=_content(outputs), metadata=dict(event), level=level, status_message=status)
     except Exception:  # noqa: BLE001
@@ -214,6 +212,7 @@ class _Run:
                 metadata={
                     "outcome": diag.outcome,
                     "reason": diag.reason or "",
+                    "blocked_by": diag.blocked_by or "",
                     "stage": diag.stage or "",
                     "fix": diag.component or "",
                     "bottleneck": f"{diag.bottleneck} ({diag.bottleneck_share:.0%})" if diag.bottleneck else "",

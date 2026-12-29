@@ -27,7 +27,10 @@ from ai_core.guardrails.disclaimer import COPILOT_DISCLAIMER_VI
 from ai_core.guardrails.injection import quarantine_record
 from ai_core.guardrails.pii import known_identifiers
 from ai_core.guardrails.safety import (
+    SOFT_BRIEF,
+    SOFT_NUMBER,
     is_out_of_scope_request,
+    trim_output,
     ungrounded_numbers,
     unsafe_output,
     validate_plan,
@@ -357,15 +360,25 @@ class ClinicalCopilot:
                 | context_attrs,
             }
         evidence = [e.summary for e in record.events] + [intake_json, suggestions_json, record.reason_for_visit or ""]
-        if (
-            not draft.summary.strip()
-            or unsafe_output(draft.summary)
-            or ungrounded_numbers(draft.summary, evidence)
-        ):
-            return {
-                "summary": summary,
-                "trace_attrs": {"generator": "template_fallback", "guard": "summary_blocked"} | context_attrs,
-            }
+
+        def problem(text: str) -> str | None:
+            return unsafe_output(text) or ("ungrounded_number" if ungrounded_numbers(text, evidence) else None)
+
+        # Tóm tắt bị chặn chỉ thay phần tóm tắt: key_facts và câu hỏi được kiểm riêng từng mục ở dưới.
+        guard_attrs: dict = {"generator": "llm", "guard": "pass"}
+        llm_summary = draft.summary.strip()
+        blocked_by = problem(llm_summary) if llm_summary else "empty"
+        if blocked_by is None:
+            summary = llm_summary
+        else:
+            guard_attrs["blocked_by"] = blocked_by  # quy tắc nào đã chặn — đọc được ngay trên Langfuse
+            if bad := ungrounded_numbers(llm_summary, evidence):
+                guard_attrs["ungrounded"] = ", ".join(bad[:5])
+            if trimmed := trim_output(llm_summary, problem, SOFT_BRIEF) if llm_summary else None:
+                summary, count = trimmed
+                guard_attrs |= {"guard": "pass_trimmed", "trimmed": count}
+            else:
+                guard_attrs |= {"generator": "template_fallback", "guard": "summary_blocked"}
         by_id = {e.id: e for e in record.events}
         llm_facts: list[BriefFact] = []
         for fact in draft.key_facts:
@@ -390,12 +403,11 @@ class ClinicalCopilot:
         ]
         questions = list(dict.fromkeys([*llm_questions, *state.get("questions", [])]))[:8]
         return {
-            "summary": draft.summary.strip(),
+            "summary": summary,
             "facts": [*facts, *restored],
             "questions": questions,
             "trace_attrs": {
-                "generator": "llm",
-                "guard": "pass",
+                **guard_attrs,
                 "facts_dropped": dropped,
                 "facts_restored": len(restored),
                 "questions_dropped": len(draft.questions_to_clarify) - len(llm_questions),
@@ -550,13 +562,24 @@ class ClinicalCopilot:
                     ],
                 }
             )
-        bad_numbers = ungrounded_numbers(draft.answer, evidence)
+        answer = draft.answer.strip()
+
+        def problem(text: str) -> str | None:
+            return unsafe_output(text) or ("ungrounded_number" if ungrounded_numbers(text, evidence) else None)
+
+        bad_numbers = ungrounded_numbers(answer, evidence)
         reason = (
-            ("empty" if not draft.answer.strip() else None)
-            or unsafe_output(draft.answer)
+            ("empty" if not answer else None)
+            or unsafe_output(answer)
             or (None if citations else "uncited")
             or ("ungrounded_number" if bad_numbers else None)
         )
+        guard_attrs: dict = {"guard": "pass"}
+        if reason in SOFT_NUMBER and (trimmed := trim_output(answer, problem, SOFT_NUMBER)):
+            answer, count = trimmed
+            guard_attrs = {"guard": "pass_trimmed", "blocked_by": reason, "trimmed": count,
+                           "ungrounded": ", ".join(bad_numbers[:5])}
+            reason = None
         if reason:
             event: dict = {"node": "output_guard", "status": "blocked", "guard": reason}
             if bad_numbers:
@@ -564,12 +587,13 @@ class ClinicalCopilot:
             fallback.trace_events.append(event)
             return fallback
         return QuestionAnswer(
-            answer=draft.answer.strip(),
+            answer=answer,
             sources=citations,
             disclaimer=COPILOT_DISCLAIMER_VI,
             trace_id=trace_id,
             insufficient_evidence=False,
-            trace_events=[*events, {"node": "respond", "status": "ok", "generator": "llm", "cited": len(citations)}],
+            trace_events=[*events, {"node": "respond", "status": "ok", "generator": "llm", "cited": len(citations),
+                                      **guard_attrs}],
         )
 
     @staticmethod

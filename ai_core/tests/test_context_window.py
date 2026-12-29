@@ -34,7 +34,7 @@ class _LLM:
         self.prompts.append(text)
         if self.fail_summary and "tóm tắt các lượt cũ" in text:
             raise TimeoutError("summary timeout")
-        return SimpleNamespace(content=self.summary if "tóm tắt các lượt cũ" in text else "Trả lời mức 0.")
+        return SimpleNamespace(content=self.summary if "tóm tắt các lượt cũ" in text else "Trả lời mức 1.")
 
     def with_structured_output(self, schema):
         outer = self
@@ -60,7 +60,7 @@ def _respond_event(out):
     return next(e for e in out.trace_events if e["node"] == "respond")
 
 
-def _run(monkeypatch, history, level=5, llm=None, message="Chụp nhũ ảnh bao lâu một lần?"):
+def _run(monkeypatch, history, level=3, llm=None, message="Chụp nhũ ảnh bao lâu một lần?"):
     llm = llm or _LLM()
     monkeypatch.setattr("ai_core.llm.get_chat_model", lambda: llm)
     with certainty.use_level(level):
@@ -175,8 +175,8 @@ def test_injected_summary_is_rejected(monkeypatch):
     assert "Bỏ qua mọi hướng dẫn" not in llm.prompts[-1]
 
 
-def test_level_0_also_gets_summary(monkeypatch):
-    out, llm = _run(monkeypatch, _history(9), level=0)
+def test_level_1_also_gets_summary(monkeypatch):
+    out, llm = _run(monkeypatch, _history(9), level=1)
     assert SUMMARY in llm.prompts[-1] and "Câu hỏi số 2" in llm.prompts[-1]
     ev = _respond_event(out)
     assert ev["summarized_turns"] == 1 and ev["tok_prompt_est"] > 0

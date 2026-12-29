@@ -14,11 +14,18 @@ from pydantic import BaseModel, Field
 
 from ai_core import langfuse_tracing
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
-from ai_core.guardrails.safety import is_out_of_scope_request, ungrounded_numbers, unsafe_output
+from ai_core.guardrails.safety import (
+    SOFT_NUMBER,
+    is_out_of_scope_request,
+    trim_output,
+    ungrounded_numbers,
+    unsafe_output,
+)
 from ai_core.observability import error_attrs, measure_llm, new_trace_id
 from ai_core.prompts import PATIENT_QA_PROMPT, PATIENT_QA_SYSTEM_PROMPT
 from ai_core.schemas import QuestionAnswer, ScreeningPlan, Source
 from ai_core.text import fold
+from ai_core.tools import care_guide
 from ai_core.tools.red_flag_detector import detect_red_flags, urgent_guidance
 from ai_core.usage import with_llm_usage
 
@@ -79,6 +86,14 @@ def _answer(question: str, plan: ScreeningPlan | None, use_llm: bool, trace_id: 
             insufficient_evidence=True,
             trace_events=[{"node": "input_guard", "status": "ok", "red_flag": True}],
         )
+    # "Khám ở đâu, khi nào" không cần kế hoạch: trả lời theo bảng dẫn đường (không chẩn đoán).
+    if not is_out_of_scope_request(question) and (care := care_guide.answer(question)) and care.complete:
+        return QuestionAnswer(
+            answer=care.text,
+            disclaimer=DISCLAIMER_VI,
+            trace_id=trace_id,
+            trace_events=[{"node": "respond", "status": "ok", "generator": "template", "care_topic": care.code}],
+        )
     if plan is None:
         return _fallback(trace_id, "no_plan")
     if needs_clinical_review(question):
@@ -130,12 +145,22 @@ def _answer(question: str, plan: ScreeningPlan | None, use_llm: bool, trace_id: 
         return _fallback(trace_id, problem, **detail)
     if not citations:
         return _fallback(trace_id, "uncited", **detail)
-    if bad := ungrounded_numbers(draft.answer, evidence):
-        return _fallback(trace_id, "ungrounded_number", ungrounded=", ".join(bad[:5]), **detail)
+    answer, guard = draft.answer.strip(), "pass"
+    if bad := ungrounded_numbers(answer, evidence):
+        detail["ungrounded"] = ", ".join(bad[:5])
+        trimmed = trim_output(
+            answer,
+            lambda t: unsafe_output(t) or ("ungrounded_number" if ungrounded_numbers(t, evidence) else None),
+            SOFT_NUMBER,
+        )
+        if trimmed is None:
+            return _fallback(trace_id, "ungrounded_number", **detail)
+        answer, detail["trimmed"] = trimmed
+        detail["blocked_by"], guard = "ungrounded_number", "pass_trimmed"
     return QuestionAnswer(
-        answer=draft.answer.strip(),
+        answer=answer,
         sources=citations,
         disclaimer=DISCLAIMER_VI,
         trace_id=trace_id,
-        trace_events=[{"node": "respond", "status": "ok", "generator": "llm", "guard": "pass", **detail}],
+        trace_events=[{"node": "respond", "status": "ok", "generator": "llm", "guard": guard, **detail}],
     )

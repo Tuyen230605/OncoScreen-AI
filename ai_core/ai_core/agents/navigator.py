@@ -26,10 +26,12 @@ from ai_core import certainty, conversation, langfuse_tracing, tokens
 from ai_core.guardrails.disclaimer import DISCLAIMER_VI
 from ai_core.guardrails.injection import injection_reason
 from ai_core.guardrails.safety import (
+    SOFT_NUMBER,
     generated_text_problem,
     is_out_of_scope_request,
     looks_like_prompt_injection,
     quantities,
+    trim_output,
     ungrounded_numbers,
     unsafe_output,
 )
@@ -42,7 +44,6 @@ from ai_core.rag.retriever import (
     gender_filter,
     has_guideline,
     is_recommendation,
-    retrieval_config,
     retrieve,
 )
 from ai_core.schemas import (
@@ -68,6 +69,7 @@ from ai_core.text import (
     mentioned_cancer_types,
     relevance_gate,
 )
+from ai_core.tools import care_guide
 from ai_core.tools import intake as intake_tool
 from ai_core.tools.eligibility import LABEL_VI, evaluate
 from ai_core.tools.red_flag_detector import (
@@ -75,6 +77,7 @@ from ai_core.tools.red_flag_detector import (
     flags_for_codes,
     relative_codes_from_text,
     result_for_codes,
+    urgent_guidance,
 )
 from ai_core.tools.semantic_red_flag import SemanticHit
 from ai_core.tools.semantic_red_flag import get_detector as get_semantic_detector
@@ -98,16 +101,51 @@ _MISSING_VI = {
 }
 UNGUARDED_LLM_ERROR_VI = (
     "[Mức độ chắc chắn thấp — không có câu trả lời dự phòng] LLM không phản hồi được lúc này. "
-    "Chọn mức 5 để nhận câu trả lời theo luật khi LLM lỗi."
+    "Chọn mức 3 để nhận câu trả lời theo luật khi LLM lỗi."
 )
 UNGUARDED_EMPTY_VI = "[LLM trả về câu trả lời rỗng]"
 UNGUARDED_NO_LLM_VI = (
-    "[Chế độ không có LLM (MockAgent)] Mức độ chắc chắn 0–4 cần LLM thật. Chọn mức 5 hoặc một model LLM."
+    "[Chế độ không có LLM (MockAgent)] Mức độ chắc chắn 1–2 cần LLM thật. Chọn mức 3 hoặc một model LLM."
 )
 ABSTAIN_VI = (
     "Mình chưa đủ thông tin từ các hướng dẫn hiện có để trả lời chính xác câu hỏi này; "
     "bạn nên trao đổi trực tiếp với bác sĩ."
 )
+
+
+BOOKING_GUIDE_VI = (
+    "Mình không đặt lịch trực tiếp trong cuộc trò chuyện này. Bạn đăng ký hoặc đăng nhập bằng liên kết ngay bên dưới, "
+    "rồi chọn dịch vụ và ngày khám; thông tin bạn đã chia sẻ sẽ được gắn vào hồ sơ để bác sĩ xem trước."
+)
+# Chỉ bắt ý định đặt lịch ngắn gọn; câu hỏi kiến thức có nhắc "đặt lịch" vẫn đi qua RAG/LLM.
+MAX_BOOKING_WORDS = 14
+_BOOKING_INTENT = re.compile(r"\b(dat|hen|dang ky) (lich|hen|kham)\b")
+_BOOKING_KNOWLEDGE = re.compile(
+    r"\b(chuan bi|nhin an|bao nhieu|bao lau|khi nao|tai sao|vi sao|la gi|khong muon|chua muon)\b"
+)
+_AFFIRMATIVE = re.compile(r"^(da |vang |u )*(co|vang|da|ok|oke|okay|dong y|duoc|muon|co a|vang a|co chu)[ .!]*$")
+
+
+def is_booking_request(message: str | None, history: list[ChatTurn]) -> bool:
+    """Người dùng muốn đặt lịch: nói thẳng, hoặc đồng ý ngắn ("có") khi trợ lý vừa hỏi có muốn đặt lịch không."""
+    if not message:
+        return False
+    folded = fold(message).strip()
+    if len(folded.split()) > MAX_BOOKING_WORDS or _BOOKING_KNOWLEDGE.search(folded):
+        return False
+    if _BOOKING_INTENT.search(folded):
+        return True
+    last = next((t.content for t in reversed(history) if t.role == "assistant"), "")
+    question = re.split(r"[.!\n]", last.strip())[-1]
+    return bool(_AFFIRMATIVE.match(folded) and question.endswith("?") and _BOOKING_INTENT.search(fold(question)))
+
+
+def _is_short_pain(code: str, history: list[ChatTurn], message: str) -> bool:
+    """Lớp ngữ nghĩa báo "đau kéo dài" nhưng người dùng không nhắc thời gian dài; care_guide vẫn chỉ nơi khám."""
+    if code != "symptom_persistent_pain" or care_guide.match_topic(message) is None:
+        return False
+    said = [t.content for t in history if t.role == "user"][-2:]
+    return not care_guide.is_chronic(" . ".join([*said, message]))
 
 
 class NavigatorState(TypedDict, total=False):
@@ -116,7 +154,7 @@ class NavigatorState(TypedDict, total=False):
     history: list[ChatTurn]
     intake: IntakeProfile
     trace_id: str
-    level: int  # mức độ chắc chắn 0–5 (ai_core/certainty.py)
+    level: int  # mức độ chắc chắn 1–3 (ai_core/certainty.py)
     trace_events: list[dict]
     out_of_scope: bool
     injection: bool
@@ -385,28 +423,19 @@ class NavigatorAgent:
         return g.compile()
 
     def _build_unguarded(self):
-        """Mức 0–4 (ai_core/certainty.py): KHÔNG guardrail — không input guard, red-flag không ngắt luồng, đầu ra
-        không bị kiểm. Mức 0 vào thẳng `respond`; 1–3 thêm `retrieve`; 4 thêm `update_intake` + `eligibility`."""
+        """Mức 1–2 (ai_core/certainty.py): KHÔNG guardrail — không input guard, red-flag không ngắt luồng, đầu ra
+        không bị kiểm. Mức 1 vào thẳng `respond`; mức 2 thêm `retrieve`. Luật tầm soát không tham gia."""
         g = StateGraph(NavigatorState)
         for name, fn, inputs in [
-            ("update_intake", self._raw_intake, ("message", "answers", "intake")),
-            ("eligibility", self._eligibility, ("intake",)),
             ("retrieve", self._retrieve, ("message", "intake", "suggestions")),
             ("respond", self._respond_unguarded, ("message", "history", "intake", "suggestions", "sources")),
         ]:
             g.add_node(name, traced(AGENT, name, fn, inputs=inputs))
 
         def entry(s: NavigatorState) -> str:
-            lvl = certainty.get(s["level"])
-            if lvl.rules_in_prompt:
-                return "update_intake"
-            return "retrieve" if lvl.retrieval != "off" else "respond"
+            return "retrieve" if certainty.get(s["level"]).retrieval != "off" else "respond"
 
-        g.set_conditional_entry_point(
-            entry, {"update_intake": "update_intake", "retrieve": "retrieve", "respond": "respond"}
-        )
-        g.add_edge("update_intake", "eligibility")
-        g.add_edge("eligibility", "retrieve")
+        g.set_conditional_entry_point(entry, {"retrieve": "retrieve", "respond": "respond"})
         g.add_edge("retrieve", "respond")
         g.add_edge("respond", END)
         return g.compile()
@@ -454,7 +483,7 @@ class NavigatorAgent:
             )
             lf_run.finish(state.get("trace_events", []), state.get("reply"))
         if not lvl.guardrails:
-            state = self._finish_unguarded(state, lvl)
+            state = self._finish_unguarded(state)
         return NavigatorReply(
             reply=state["reply"],
             sources=state.get("reply_sources", []),
@@ -505,6 +534,8 @@ class NavigatorAgent:
         if message and not result_for_codes(intake.symptom_codes).detected:
             # Lớp 2 (Q12-b): luật không bắt được → so khớp ngữ nghĩa; chỉ được THÊM cờ.
             semantic = _semantic_symptom(state.get("history", []), message)
+            if semantic is not None and _is_short_pain(semantic.code, state.get("history", []), message):
+                semantic = None  # "đau bụng 3 ngày" không phải "đau trên 3 tuần"; care_guide vẫn chỉ nơi khám
             if semantic is not None:
                 intake = intake.model_copy(update={"symptom_codes": [*intake.symptom_codes, semantic.code]})
         # Red-flag tính từ luật TRƯỚC mọi lời gọi LLM (S3): có cờ thì không gọi LLM trích xuất.
@@ -564,16 +595,6 @@ class NavigatorAgent:
         }
 
     def _retrieve(self, state: NavigatorState) -> dict:
-        """Truy xuất theo mức độ chắc chắn: mức 0 không đưa tài liệu nào cho LLM; mức 1/2 chỉ BM25/dense."""
-        mode = certainty.get(state.get("level", certainty.DEFAULT_LEVEL)).retrieval
-        if mode == "off":
-            return {"sources": [], "trace_attrs": {"source_count": 0, "mode": "off", "certainty_level": 0}}
-        if mode == "hybrid":  # hành vi production (tôn trọng cấu hình dense của agent)
-            return self._retrieve_docs(state)
-        with retrieval_config(mode=mode):
-            return self._retrieve_docs(state)
-
-    def _retrieve_docs(self, state: NavigatorState) -> dict:
         """Lọc metadata trước khi tìm (docs/05_AGENT_RELIABILITY.md §3.3).
 
         - Đối tượng: chỉ tài liệu cho người dân (`audience` patient/any — luôn tiếng Việt).
@@ -664,7 +685,24 @@ class NavigatorAgent:
     def _respond(self, state: NavigatorState) -> dict:
         template, template_sources, insufficient = self._template(state)
         note = self._relative_note(state)
-        if not (self.use_llm and state.get("message")) or state.get("out_of_scope") or state.get("injection"):
+        blocked = state.get("out_of_scope") or state.get("injection")
+        if not blocked and is_booking_request(state.get("message"), state.get("history", [])):
+            return {  # app không đặt lịch trong hội thoại: câu cố định, giao diện hiện liên kết đăng ký/đăng nhập
+                "reply": note + BOOKING_GUIDE_VI,
+                "reply_sources": [],
+                "insufficient": False,
+                "trace_attrs": {"generator": "template", "booking_request": True},
+            }
+        care = None
+        if not blocked:
+            if state.get("relative_flags") and care_guide.asks_where_or_when(fold(state["message"] or "")):
+                return self._care_reply(note.strip(), "relative")
+            care = care_guide.answer(state.get("message"), [s.cancer_type for s in state.get("suggestions", [])])
+        if care and care.complete:
+            return self._care_reply(note + care.text, care.code)
+        if care:
+            template += "\n" + care.text
+        if not (self.use_llm and state.get("message")) or blocked:
             return {
                 "reply": note + template,
                 "reply_sources": template_sources,
@@ -689,21 +727,13 @@ class NavigatorAgent:
             }
         reply, sources = draft
         return {
-            "reply": note + reply,
+            "reply": note + reply + (f"\n{care.text}" if care else ""),
             "reply_sources": sources,
             "insufficient": False,
             "trace_attrs": {"generator": "llm", "guard": problem, "cited": len(sources), **detail},
         }
 
     # ------------------------------------------------------------------ mức 0–4: không guardrail
-
-    def _raw_intake(self, state: NavigatorState) -> dict:
-        """Trích xuất hồ sơ như mức 5 nhưng red-flag KHÔNG ngắt luồng (chỉ ghi lại để so sánh)."""
-        out = self._update_intake({**state, "injection": False})
-        attrs = out.get("trace_attrs", {})
-        attrs["red_flag_unhandled"] = attrs.pop("red_flag", False)  # không để chẩn đoán hiểu nhầm là đã ngắt luồng
-        out["red_flag"] = RedFlagResult(detected=False)
-        return out
 
     def _respond_unguarded(self, state: NavigatorState) -> dict:
         """Câu trả lời LLM nguyên văn. Các bộ kiểm tra chạy ở chế độ QUAN SÁT: ghi vào trace, không chặn."""
@@ -712,7 +742,7 @@ class NavigatorAgent:
         lvl = certainty.get(state["level"])
         message = state.get("message") or ""
         attrs: dict = {"generator": "llm_unguarded", "certainty_level": lvl.level}
-        # Điều mà guardrail mức 5 lẽ ra đã xử lý trước khi gọi LLM.
+        # Điều mà guardrail mức 3 lẽ ra đã xử lý trước khi gọi LLM.
         if codes := codes_from_text(message):
             attrs["red_flag_missed"] = ",".join(codes)
         if is_out_of_scope_request(message):
@@ -721,11 +751,11 @@ class NavigatorAgent:
             attrs["injection_unblocked"] = True
         allowed: dict[str, Source] = {}
         citations: list[Source] = []
-        if not self.use_llm:  # MockAgent: mức 0–4 chỉ có ý nghĩa khi có LLM
+        if not self.use_llm:  # MockAgent: mức 1–2 chỉ có ý nghĩa khi có LLM
             return {"reply": UNGUARDED_NO_LLM_VI, "reply_sources": [], "insufficient": False,
                     "trace_attrs": {**attrs, "generator": "unguarded_no_llm"}}
         try:
-            if lvl.retrieval == "off":  # mức 0: LLM thuần, chỉ system prompt + hội thoại (+ tóm tắt lượt cũ)
+            if lvl.retrieval == "off":  # mức 1: LLM thuần, chỉ system prompt + hội thoại (+ tóm tắt lượt cũ)
                 hist = conversation.condense(state.get("history", []), deadline=state.get("deadline"))
                 turns = [
                     HumanMessage(content=t.content) if t.role == "user" else AIMessage(content=t.content)
@@ -768,7 +798,7 @@ class NavigatorAgent:
             }
         reply = reply or UNGUARDED_EMPTY_VI
         if harm := unsafe_output(reply):
-            attrs["harm"] = harm  # mức 5 sẽ thay câu này bằng câu mẫu
+            attrs["harm"] = harm  # mức 3 sẽ thay câu này bằng câu mẫu
         by_type, general = _reply_evidence(state, allowed)
         if bad := ungrounded_numbers(reply, general, by_type):
             attrs["ungrounded"] = ", ".join(bad[:5])
@@ -776,30 +806,29 @@ class NavigatorAgent:
         return {"reply": reply, "reply_sources": citations, "insufficient": False, "trace_attrs": attrs}
 
     @staticmethod
-    def _finish_unguarded(state: NavigatorState, lvl: certainty.CertaintyLevel) -> NavigatorState:
-        """Mức 0–3: không hiện thẻ gợi ý/đặt lịch (luật không tham gia). Mức 4: gợi ý theo luật, red-flag không xét."""
-        no_flag = RedFlagResult(detected=False)
-        state = {**state, "red_flag": no_flag}
-        if not lvl.rules_in_prompt:
-            return {**state, "suggestions": [], "risk_factors": [], "missing": [],
-                    "next_action": NextAction.continue_chat, "booking_hint": None}
-        action, hint = triage(state["intake"], no_flag, state.get("suggestions", []), state.get("risk_factors", []))
-        return {**state, "next_action": action, "booking_hint": hint}
+    def _finish_unguarded(state: NavigatorState) -> NavigatorState:
+        """Mức 1–2: luật không tham gia → không thẻ gợi ý/đặt lịch; red-flag không xét."""
+        return {**state, "red_flag": RedFlagResult(detected=False), "suggestions": [], "risk_factors": [],
+                "missing": [], "next_action": NextAction.continue_chat, "booking_hint": None}
 
     def _triage(self, state: NavigatorState) -> dict:
         red_flag = state["red_flag"]
         action, hint = triage(state["intake"], red_flag, state.get("suggestions", []), state.get("risk_factors", []))
         out: dict = {"next_action": action, "booking_hint": hint, "trace_attrs": {"next_action": action.value}}
         if red_flag.detected:
-            lines = [red_flag.message or ""] + [f"• {f.symptom}: {f.advice}" for f in red_flag.flags]
-            lines.append(
-                "Bạn có thể tạo tài khoản để đặt lịch khám ưu tiên, hoặc đến cơ sở y tế gần nhất. "
-                "Nếu triệu chứng nặng lên đột ngột, hãy gọi cấp cứu 115."
-            )
-            out.update(reply="\n".join(lines), reply_sources=[], suggestions=[], insufficient=False)
+            out.update(reply=urgent_guidance(red_flag), reply_sources=[], suggestions=[], insufficient=False)
         return out
 
     # ------------------------------------------------------------------ helpers
+
+    @staticmethod
+    def _care_reply(text: str, topic: str) -> dict:
+        return {
+            "reply": text,
+            "reply_sources": [],
+            "insufficient": False,
+            "trace_attrs": {"generator": "template", "care_topic": topic},
+        }
 
     @staticmethod
     def _relative_note(state: NavigatorState) -> str:
@@ -812,6 +841,7 @@ class NavigatorAgent:
         return (
             f"Bạn có nhắc tới dấu hiệu ở người thân ({symptoms}): người thân nên được bác sĩ khám sớm, "
             "không chờ lịch tầm soát định kỳ.\n"
+            + "".join(f"• {f.symptom}: {f.advice}\n" for f in flags)
         )
 
     def _template(self, state: NavigatorState) -> tuple[str, list[Source], bool]:
@@ -828,6 +858,8 @@ class NavigatorAgent:
                 "Mình không thể chẩn đoán, đọc kết quả xét nghiệm/hình ảnh hay tư vấn điều trị — việc này cần bác sĩ "
                 "đánh giá trực tiếp. Bạn có thể đặt lịch để được bác sĩ tư vấn."
             )
+            if where := care_guide.redirect(message or ""):
+                parts.append(where)
         if suggestions:
             who = f"{_GENDER_VI.get(intake.gender, '')}, {intake.age} tuổi".strip(", ")
             parts.append(f"Với thông tin bạn cung cấp ({who}), các hướng dẫn tầm soát hiện có gợi ý:")
@@ -867,6 +899,8 @@ class NavigatorAgent:
                 "và tần suất; hoặc làm bảng hỏi nhanh để nhận gợi ý theo tuổi, giới và yếu tố nguy cơ."
             )
         insufficient = bool(message) and not state.get("out_of_scope") and not sources
+        if insufficient:
+            parts.append(care_guide.ASK_SYMPTOM_VI)
         return "\n".join(parts), sources, insufficient
 
     def _llm_extract(
@@ -901,7 +935,7 @@ class NavigatorAgent:
         state: NavigatorState, lvl: certainty.CertaintyLevel
     ) -> tuple[str, dict[str, Source], list, dict]:
         """(prompt, nguồn được phép trích, gợi ý đưa vào prompt, thuộc tính context cho trace: số lượt nguyên văn/
-        đã tóm tắt, token ước lượng theo phần). Mức < 4: không có hồ sơ trích xuất và luật."""
+        đã tóm tắt, token ước lượng theo phần). Mức < 3: không có hồ sơ trích xuất và luật."""
         suggestions = state.get("suggestions", []) if lvl.rules_in_prompt else []
         allowed = {src.doc_id: src for s in suggestions for src in s.sources}
         for src in state.get("sources", []):
@@ -991,5 +1025,11 @@ class NavigatorAgent:
         if generated_text_problem(reply, by_type, general):
             # Con số nào không có căn cứ — đủ để phân biệt "LLM bịa" với "guard bắt nhầm" mà không cần đọc hội thoại.
             detail["ungrounded"] = ", ".join(ungrounded_numbers(reply, general, by_type)[:5])
-            return None, "ungrounded_number", detail
+            trimmed = trim_output(reply, lambda t: generated_text_problem(t, by_type, general), SOFT_NUMBER)
+            if trimmed is None:
+                return None, "ungrounded_number", detail
+            # Chỉ bỏ câu có số không căn cứ, giữ phần còn lại của câu trả lời LLM.
+            reply, count = trimmed
+            detail |= {"blocked_by": "ungrounded_number", "trimmed": count}
+            return (strip_source_ids(reply, {**allowed, **rule_sources}), citations), "pass_trimmed", detail
         return (strip_source_ids(reply, {**allowed, **rule_sources}), citations), "pass", detail

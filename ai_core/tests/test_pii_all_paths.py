@@ -38,7 +38,7 @@ class _Recorder:
         return _Bound()
 
 
-@pytest.mark.parametrize("level", range(6))
+@pytest.mark.parametrize("level", [1, 2, 3])
 def test_no_llm_call_receives_pii(monkeypatch, level):
     conversation.clear_cache()
     llm = _Recorder()

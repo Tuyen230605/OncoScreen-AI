@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - name: Install
-        # LLM_PROVIDER mặc định là openrouter → cần langchain-openai (test kiểm timeout/retry của client thật).
+        # LLM_PROVIDER mặc định là google (endpoint tương thích OpenAI) → cần langchain-openai (test kiểm timeout/retry của client thật).
         run: |
           pip install -e "./ai_core[dev,openai,langfuse]"
           pip install -r backend/requirements.txt

@@ -18,6 +18,7 @@ from functools import lru_cache
 from ai_core.config import DATA_DIR
 from ai_core.schemas import Answer, RedFlag, RedFlagResult
 from ai_core.text import fold, is_negated, subject_is_relative
+from ai_core.tools.care_guide import asks_where_or_when
 
 _TRUTHY = {"true", "yes", "có", "co", "1"}
 # Từ có dấu trùng dạng không dấu với triệu chứng: thay trước khi bỏ dấu ("vắng mặt" ≠ "vàng mắt";
@@ -61,6 +62,14 @@ RED_FLAG_MESSAGE = (
 def _rules() -> dict[str, tuple[RedFlag, list[re.Pattern[str]]]]:
     raw = json.loads((DATA_DIR / "red_flags.json").read_text(encoding="utf-8"))
     return {r["code"]: (RedFlag.model_validate(r), [re.compile(p) for p in r.get("patterns", [])]) for r in raw}
+
+
+@lru_cache(maxsize=1)
+def _care_patterns() -> dict[str, list[re.Pattern[str]]]:
+    """Mẫu rộng hơn, chỉ dùng khi câu hỏi nơi/thời điểm khám ("da vàng nên khám khoa nào"): lúc đó cụm danh từ trần là
+    triệu chứng, không phải câu kiến thức ("khối u ở vú là gì")."""
+    raw = json.loads((DATA_DIR / "red_flags.json").read_text(encoding="utf-8"))
+    return {r["code"]: [re.compile(p) for p in r.get("care_patterns", [])] for r in raw}
 
 
 def codes_from_answers(answers: list[Answer]) -> list[str]:
@@ -140,8 +149,11 @@ def _scan(text: str) -> tuple[list[str], list[str]]:
 def _scan_folded(folded: str) -> tuple[list[str], list[str]]:
     own: list[str] = []
     relative: list[str] = []
+    asks_care = asks_where_or_when(folded)
     for code, (_, patterns) in _rules().items():
-        hits = [m for pattern in patterns for m in pattern.finditer(folded) if not is_negated(folded, m.start())]
+        extra = _care_patterns()[code] if asks_care else []
+        matches = (m for pattern in [*patterns, *extra] for m in pattern.finditer(folded))
+        hits = [m for m in matches if not is_negated(folded, m.start())]
         if any(not subject_is_relative(folded, m.start()) for m in hits):
             own.append(code)
         elif hits:
@@ -185,7 +197,7 @@ def urgent_guidance(result: RedFlagResult) -> str:
     """Lời khuyên khám sớm dùng chung (Navigator, hỏi đáp bệnh nhân)."""
     lines = [result.message or RED_FLAG_MESSAGE] + [f"• {f.symptom}: {f.advice}" for f in result.flags]
     lines.append(
-        "Bạn có thể đặt lịch khám ưu tiên, hoặc đến cơ sở y tế gần nhất. "
+        "Bạn có thể đặt lịch khám ưu tiên ngay bên dưới, hoặc đến cơ sở y tế gần nhất. "
         "Nếu triệu chứng nặng lên đột ngột, hãy gọi cấp cứu 115."
     )
     return "\n".join(lines)

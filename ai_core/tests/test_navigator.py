@@ -401,3 +401,31 @@ def test_uncited_clarifying_question_is_allowed_only_without_claims(monkeypatch)
     # Đủ thông tin (không còn trường thiếu) → câu trả lời không trích nguồn vẫn bị loại như cũ
     _, respond, _ = _run_llm(monkeypatch, {"reply": ask, "source_ids": []}, history=[])
     assert respond["guard"] == "uncited"
+
+
+def test_booking_request_gets_signup_guide_instead_of_llm(monkeypatch):
+    """App không đặt lịch trong hội thoại: không để LLM hỏi số điện thoại hay hứa chuyển yêu cầu."""
+    from ai_core import llm
+
+    promise = {"reply": "Chị vui lòng cho số điện thoại.", "source_ids": [], "insufficient_evidence": False}
+    monkeypatch.setattr(llm, "get_chat_model", lambda *_a, **_k: _Model(promise))
+    asked = [ChatTurn(role="assistant", content="Chị nên trao đổi với bác sĩ. Chị có muốn đặt lịch hẹn khám không ạ?")]
+    for message, history in (("có", asked), ("Tôi muốn đặt lịch khám", [])):
+        agent = NavigatorAgent(use_llm=True, dense=False)
+        reply = agent.run(message=message, answers=[], intake=IntakeProfile(), history=history)
+        assert reply.reply == nav_module.BOOKING_GUIDE_VI and not reply.insufficient_evidence
+
+
+def test_booking_intent_ignores_knowledge_questions_and_unrelated_yes():
+    smoking = [ChatTurn(role="assistant", content="Bạn có thể đặt lịch khám. Bạn có hút thuốc không?")]
+    assert not nav_module.is_booking_request("có", smoking)
+    assert not nav_module.is_booking_request("Đặt lịch nội soi cần chuẩn bị gì?", [])
+    assert not nav_module.is_booking_request("Tôi chưa muốn đặt lịch", [])
+    assert not nav_module.is_booking_request("Tầm soát ung thư là gì?", [])
+
+
+def test_red_flag_wins_over_booking_request():
+    reply = MockAgent().navigate(
+        message="Tôi sờ thấy khối u ở vú, muốn đặt lịch khám", answers=[], intake=IntakeProfile(), history=[]
+    )
+    assert reply.next_action == NextAction.urgent_care and reply.reply != nav_module.BOOKING_GUIDE_VI

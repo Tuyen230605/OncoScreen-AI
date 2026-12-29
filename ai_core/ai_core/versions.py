@@ -23,6 +23,7 @@ GUIDELINES_DIR = DATA_DIR / "guidelines"
 RULES_FILE = DATA_DIR / "screening_rules.json"
 RED_FLAGS_FILE = DATA_DIR / "red_flags.json"
 RED_FLAG_EXEMPLARS_FILE = DATA_DIR / "red_flag_exemplars.json"  # lớp red-flag ngữ nghĩa: câu mẫu + ngưỡng
+CARE_GUIDE_FILE = DATA_DIR / "care_guide.json"  # bảng dẫn đường đi khám
 INDEX_MANIFEST = "manifest.json"
 _SHORT = 10
 
@@ -60,6 +61,10 @@ def red_flags_version(path: Path = RED_FLAGS_FILE) -> str:
 
 
 def red_flag_semantic_version(path: Path = RED_FLAG_EXEMPLARS_FILE) -> str:
+    return _sha(_text_bytes(path))[:_SHORT]
+
+
+def care_guide_version(path: Path = CARE_GUIDE_FILE) -> str:
     return _sha(_text_bytes(path))[:_SHORT]
 
 
@@ -127,6 +132,7 @@ def versions() -> dict[str, str | bool | None]:
         "rules_version": rules_version(),
         "red_flags_version": red_flags_version(),
         "red_flag_semantic_version": red_flag_semantic_version(),
+        "care_guide_version": care_guide_version(),
         "corpus_version": corpus_version(),
         "kb_version": kb_version(),
         "index_version": manifest.get("index_version") if manifest else None,

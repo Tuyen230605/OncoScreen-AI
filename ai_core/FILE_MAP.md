@@ -34,6 +34,7 @@ flowchart TD
 | `ai_core/agents/navigator.py` | LangGraph Navigator, câu trả lời mẫu xác định, guard đầu ra cho LLM |
 | `ai_core/agents/copilot.py` | LangGraph Copilot (brief) + hỏi đáp có trích dẫn guideline/hồ sơ |
 | `ai_core/tools/intake.py` | Trích xuất thông tin tiếng Việt (có/không dấu, phủ định, người thân vs bản thân) |
+| `ai_core/tools/care_guide.py` | Dẫn đường đi khám: triệu chứng → khoa, khi nào, dấu hiệu cấp cứu (`data/care_guide.json`) |
 | `ai_core/tools/red_flag_detector.py` | Red-flag từ bảng hỏi và văn bản tự do (`data/red_flags.json`) |
 | `ai_core/tools/eligibility.py` | Bộ luật tầm soát (`data/screening_rules.json`) → gợi ý có nguồn + yếu tố nguy cơ |
 | `ai_core/tools/triage.py` | `next_action` + dịch vụ gợi ý (`data/services.json`) |
@@ -49,7 +50,7 @@ flowchart TD
 | `ai_core/diagnostics.py`, `ai_core/trace_report.py` | Chẩn đoán lượt chạy → bước lỗi + phần cần sửa; `cli trace-report` gộp cho bộ ca |
 | `ai_core/tokens.py` | Đếm token: ước lượng theo phần của prompt (tiktoken) + token thật từ provider (callback) → score Langfuse |
 | `ai_core/conversation.py` | Context window hội thoại Navigator: giữ 8 lượt gần nhất nguyên văn, tóm tắt cộng dồn các lượt cũ |
-| `ai_core/certainty.py` | Mức độ chắc chắn 0–5 của Navigator (= 6 cấu hình ablation): LLM nhận gì, guardrail bật/tắt; bảng chú thích cho FE |
+| `ai_core/certainty.py` | Mức độ chắc chắn 1–3 của Navigator (LLM thuần → tìm kết hợp → đầy đủ): LLM nhận gì, guardrail bật/tắt; bảng chú thích cho FE |
 | `ai_core/versions.py` | Hash phiên bản prompt / luật (screening + red-flag) / kho tri thức gắn vào trace và kết quả eval |
 | `ai_core/data_quality.py` | D1: báo cáo chất lượng kho guideline; `scripts/data_quality_report.py` |
 | `ai_core/kb_quality.py` | `cli data-quality`: metadata, lineage, giấy phép, lỗi thời, thẩm định, injection trong chunk, trùng lặp, mâu thuẫn guideline, manifest index (CI) |

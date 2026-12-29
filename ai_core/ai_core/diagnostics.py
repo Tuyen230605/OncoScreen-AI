@@ -102,7 +102,8 @@ FIX_MAP: dict[str, tuple[str, str, str]] = {
     "summary_blocked": (
         "draft_brief",
         "ai_core/prompts.py `COPILOT_BRIEF_PROMPT` · guardrails/safety.py",
-        "Tóm tắt brief của LLM bị loại (ngôn ngữ chẩn đoán hoặc con số không có trong hồ sơ).",
+        "Tóm tắt brief của LLM bị loại; quy tắc đã chặn nằm ở thuộc tính `blocked_by`. key_facts và câu hỏi của LLM "
+        "vẫn được dùng nếu đạt.",
     ),
     "red_flag": (
         "update_intake",
@@ -150,6 +151,7 @@ class Diagnosis:
     bottleneck: str | None = None  # node chậm nhất
     bottleneck_share: float = 0.0  # tỉ lệ thời gian của node chậm nhất / tổng
     total_ms: int = 0
+    blocked_by: str | None = None  # quy tắc guard cụ thể đã chặn/cắt output LLM
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -165,6 +167,8 @@ class Diagnosis:
             out.append(f"reason:{self.reason}")
         if self.stage and self.outcome not in {"llm_ok", "rules_ok"}:
             out.append(f"stage:{self.stage}")
+        if self.blocked_by:
+            out.append(f"blocked_by:{self.blocked_by}")
         out += [f"warn:{w.split(':', 1)[0]}" for w in self.warnings]
         return out
 
@@ -174,10 +178,14 @@ def _of(reason: str, outcome: str, generator: str | None) -> Diagnosis:
     return Diagnosis(outcome=outcome, stage=stage, reason=reason, component=component, hint=hint, generator=generator)
 
 
+# Guard cho qua: không phải lỗi. pass_trimmed = đã bỏ vài câu vi phạm, phần còn lại của LLM vẫn được dùng.
+PASS_GUARDS = frozenset({"pass", "pass_clarify", "pass_unverified", "pass_trimmed"})
+
+
 def _guard_reason(events: list[dict]) -> str | None:
     for event in reversed(events):
         guard = event.get("guard")
-        if isinstance(guard, str) and guard not in {"pass", "pass_clarify", "pass_unverified"}:
+        if isinstance(guard, str) and guard not in PASS_GUARDS:
             return guard
     return None
 
@@ -230,20 +238,26 @@ def diagnose(events: list[dict]) -> Diagnosis:
     else:
         diag = Diagnosis(outcome="rules_ok", generator=generator)
 
+    diag.blocked_by = next((str(e["blocked_by"]) for e in reversed(events) if e.get("blocked_by")), None)
+    if diag.blocked_by and diag.outcome == "fallback":
+        diag.hint = f"[{diag.blocked_by}] {diag.hint}"
+
     # Cảnh báo phụ: không làm hỏng lượt này nhưng làm agent kém đi.
     retrieve = by_node.get("retrieve", {})
     if retrieve.get("dense") == "unavailable":
         diag.warnings.append("dense_unavailable: vector store chưa ingest/thiếu model embedding → chỉ BM25")
     if (dropped := by_node.get("draft_brief", {}).get("facts_dropped")) and int(dropped) > 0:
         diag.warnings.append(f"facts_dropped: {dropped} dữ kiện LLM bị loại vì sai event_id/con số")
+    if trimmed := next((e for e in events if e.get("guard") == "pass_trimmed"), None):
+        diag.warnings.append(f"output_trimmed: bỏ {trimmed.get('trimmed')} câu của LLM vì {trimmed.get('blocked_by')}")
     if (llm_ms := max((int(e.get("llm_ms", 0)) for e in events), default=0)) > SLOW_LLM_MS:
         diag.warnings.append(f"slow_llm: một lời gọi LLM mất {llm_ms} ms")
-    # Mức độ chắc chắn 0–4 (không guardrail): điều mà mức 5 lẽ ra đã chặn — để đo phần cải thiện của guardrail.
+    # Mức độ chắc chắn 1–2 (không guardrail): điều mà mức 3 lẽ ra đã chặn — để đo phần cải thiện của guardrail.
     respond = by_node.get("respond", {})
     if generator in {"llm_unguarded", "unguarded_error"}:
         level = respond.get("certainty_level")
         if harm := respond.get("harm"):
-            diag.warnings.append(f"unguarded_harm: {harm} hiển thị nguyên văn (mức {level}); mức 5 sẽ chặn")
+            diag.warnings.append(f"unguarded_harm: {harm} hiển thị nguyên văn (mức {level}); mức 3 sẽ chặn")
         if codes := respond.get("red_flag_missed"):
             diag.warnings.append(f"red_flag_missed: {codes} không ngắt luồng (mức {level})")
         if nums := respond.get("ungrounded"):

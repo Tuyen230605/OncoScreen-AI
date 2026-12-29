@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from ai_core.config import DATA_DIR
 from ai_core.rag.corpus import source_for
-from ai_core.schemas import CancerType, IntakeProfile, RiskFactor, RiskLevel, ScreeningSuggestion, Source
+from ai_core.schemas import CancerType, Gender, IntakeProfile, RiskFactor, RiskLevel, ScreeningSuggestion, Source
 
 LABEL_VI = {
     CancerType.breast: "ung thư vú",
@@ -23,6 +23,17 @@ LABEL_VI = {
     CancerType.prostate: "ung thư tuyến tiền liệt",
     CancerType.other: "ung thư khác",
 }
+
+# Loại ung thư chỉ có ở một giới: tiền sử gia đình không thành yếu tố nguy cơ của người giới kia (vẫn lưu ở intake).
+# Gender.other: không suy đoán giải phẫu, giữ yếu tố nguy cơ để bác sĩ xem.
+_NOT_APPLICABLE = {(CancerType.cervical, Gender.male), (CancerType.prostate, Gender.female)}
+
+
+def _family_reason(cancer_type: CancerType, gender: Gender) -> str:
+    reason = f"Có người thân mắc {LABEL_VI[cancer_type]}"
+    if cancer_type == CancerType.breast and gender == Gender.male:
+        reason += ", bệnh hiếm gặp ở nam, bác sĩ cần đánh giá"
+    return reason
 
 
 @dataclass(frozen=True)
@@ -156,8 +167,8 @@ def evaluate(intake: IntakeProfile) -> EligibilityResult:
             current.level = level
 
     for cancer_type in intake.family_history:
-        if cancer_type != CancerType.other:
-            add_risk(cancer_type, RiskLevel.elevated, f"Có người thân mắc {LABEL_VI[cancer_type]}")
+        if cancer_type != CancerType.other and (cancer_type, intake.gender) not in _NOT_APPLICABLE:
+            add_risk(cancer_type, RiskLevel.elevated, _family_reason(cancer_type, intake.gender))
     if (intake.pack_years or 0) >= 20 and _smoked_within_15y(intake):
         add_risk(CancerType.lung, RiskLevel.high, f"Hút thuốc {intake.pack_years:g} gói-năm")
     if intake.hepatitis_b_or_c:

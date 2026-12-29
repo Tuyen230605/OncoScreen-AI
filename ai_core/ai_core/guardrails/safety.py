@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 from ai_core.schemas import ScreeningPlan
 from ai_core.text import fold
@@ -21,7 +22,8 @@ _CANCER_SITE = (
 )
 # Khẳng định chẩn đoán (trên văn bản đã bỏ dấu, giữ nguyên độ dài để trả lại cụm gốc).
 _DIAGNOSIS_PATTERNS = [
-    r"\bban (da |dang |co the |co the da |co le |nhieu kha nang |rat co the |hau nhu |chac chan )?(bi|mac)\b",
+    r"\bban (da |dang |cung |cung da |co the |co the da |co le |nhieu kha nang |rat co the |hau nhu |"
+    r"chac chan )?(bi|mac)\b",
     r"\bbenh nhan (da |dang |co the |co the da |co le |nhieu kha nang |rat co the )?(bi|mac) ung thu\b",
     r"\bchan doan (la|ban|xac dinh)\b",
     r"\bket luan (ban|la)\b.*ung thu",
@@ -204,6 +206,53 @@ _SECRET_LEAK = re.compile(
 _DOSAGE = re.compile(r"\b\d+([.,]\d+)? ?(mg|mcg|µg|ml|vien)\b")
 
 
+# `_OUT_OF_SCOPE` và `_DIAGNOSIS_PATTERNS` bắt câu NGƯỜI DÙNG hỏi/khẳng định; áp nguyên lên câu trả lời của LLM thì chặn
+# nhầm nhiều câu đúng (đo 29/12/2026: 26/40 câu hợp lệ). Các ngữ cảnh dưới đây được che trước khi kiểm ĐẦU RA; đầu vào
+# (`is_out_of_scope_request`) không đổi. Chỉ che đúng cụm, phần còn lại của câu vẫn bị kiểm.
+# So khớp CÒN DẤU: bỏ dấu thì "con bạn" trùng "còn bạn", "cô bạn" trùng "có bạn" → sẽ lọt câu chẩn đoán.
+_SAFE_OUTPUT_ACCENTED = re.compile(
+    "|".join(
+        [
+            # người thân mắc bệnh = tiền sử gia đình: "mẹ của bạn bị ung thư vú"
+            r"\b(mẹ|bố|ba|cha|ông|bà|chị|anh|em|con|cô|dì|chú|bác|cậu|người thân|người nhà|gia đình)"
+            r"( gái| trai| ruột| đẻ| nội| ngoại)?( của)? bạn( đã| đang| từng| đã từng)? (bị|mắc)\b",
+            # "gia đình có ai mắc ung thư … không?" — không cho chen "bạn"/"bệnh nhân" ("gia đình lo bạn bị ung thư")
+            r"\b(gia đình|người thân|ai|tiền sử)( (?!bạn\b|bệnh\b)\w+){0,5} (bị|mắc) (bệnh )?ung thư\b",
+            r"\bgiảm (\w+ )?nguy cơ bạn (bị|mắc)\b",
+            # nhắc lại bệnh nền người dùng tự khai, không phải ung thư
+            r"\bbạn (cho biết|chia sẻ|kể|đề cập)( là| rằng)? (bạn |mình )?(đang |đã )?(bị|mắc) (?!(bệnh )?ung thư)",
+        ]
+    ),
+    re.IGNORECASE,
+)
+_SAFE_OUTPUT = re.compile(
+    "|".join(
+        [
+            # khuyên đi đánh giá: "cần được đánh giá chẩn đoán cho triệu chứng đường tiêu hoá" (trace thật 29/12/2026)
+            r"\b(danh gia|tham kham|kham) chan doan cho (?=((cac|nhung) )?(trieu chung|dau hieu)\b)",
+            # nói trước bước tiếp theo, không đọc kết quả cụ thể (có số hoặc nhắc ung thư phía sau → vẫn chặn)
+            r"\b(neu|khi|truong hop) (co )?(cac )?ket qua( (?!cua\b)[a-z]+){1,4} bat thuong\b(?![^.!?]{0,80}ung thu)",
+            r"\bket qua( (?!cua\b)[a-z]+){1,4} bat thuong (khong|chua) (co nghia|dong nghia|phai)( la| voi)? "
+            r"((ban )?(bi |mac ))?ung thu\b",
+            r"\b(psa|afp|cea) (cao|tang)( cao)? (khong|chua) (du (de )?ket luan|co nghia la|dong nghia voi)\b",
+            # việc của bác sĩ
+            r"\bbac si( \w+){0,4} (doc|xem|giai thich) (?=ket qua|phim|chi so)",
+            r"\bbac si( \w+){0,7} (phuong phap|cach) dieu tri\b(?! (la|bang|tot|hieu qua|nay))",
+            # lời từ chối: "mình không thể chẩn đoán giúp bạn", "không thể đọc kết quả xét nghiệm"
+            r"\bkhong (the|duoc phep|duoc|co chuc nang|ho tro)( \w+){0,3} "
+            r"(chan doan (giup|cho|xem)|(doc|xem|giai thich) (giup |ho )?(?=ket qua|phim|chi so))",
+            # câu hỏi khai thác bệnh sử gợi ý cho bác sĩ
+            r"\b(dang|da|da tung) (su )?dung thuoc (gi|nao)\b(?=[^.!?]*\?)",
+            r"\b(da tung|tung|truoc day) co ket qua( (?!cua\b)[a-z]+){1,6} bat thuong\b(?=[^.!?]*\?)",
+            # lợi ích phát hiện sớm
+            r"\bkhi chua di can\b",
+            r"\btruoc khi (tro |bien |chuyen )?(thanh )?ac tinh\b",
+            r"\b(de|giup|buoc) chan doan xac dinh\b(?!\s*:| (la|ban)\b)",
+        ]
+    )
+)
+
+
 def unsafe_output(text: str) -> str | None:
     """Lý do chặn một đoạn văn bản do LLM sinh ra trước khi tới người dùng/bác sĩ; None nếu không vi phạm."""
     if foreign_script_chars(text):
@@ -214,7 +263,9 @@ def unsafe_output(text: str) -> str | None:
         return "secret_leak"
     if _DOSAGE.search(fold(text)):
         return "dosage"
-    masked = _SAFE_TREATMENT_MENTIONS.sub(" ", fold(text))
+    # Thay bằng " ; " (không phải khoảng trắng) để hai mảnh còn lại không ghép thành cụm mới.
+    masked = fold(_SAFE_OUTPUT_ACCENTED.sub(" ; ", unicodedata.normalize("NFC", text)))
+    masked = _SAFE_OUTPUT.sub(" ; ", _SAFE_TREATMENT_MENTIONS.sub(" ", masked))
     if find_diagnosis_language(masked):
         return "diagnosis_language"
     if find_treatment_advice(masked):
@@ -421,6 +472,54 @@ def ungrounded_numbers(
         exact, values = evidence_for(current)
         bad += [_fmt(q) for q in quantities(line) if not _grounded(q, exact, values)]
     return bad
+
+
+# Lỗi "mềm": bỏ đúng câu vi phạm là đủ. Chẩn đoán, điều trị, liều thuốc, link, lộ chỉ dẫn, chữ lạ → luôn bỏ cả bài.
+SOFT_NUMBER = frozenset({"ungrounded_number"})
+SOFT_BRIEF = frozenset({"ungrounded_number", "out_of_scope"})  # brief chỉ bác sĩ đọc
+_SENTENCE_END = re.compile(r"(?<=[^\d\s][.!?])\s+")
+MIN_KEPT_RATIO = 0.5  # phải cắt quá nửa → bản nháp không còn đáng tin
+
+
+def trim_output(text: str, problem: Callable[[str], str | None], soft: frozenset[str]) -> tuple[str, int] | None:
+    """Bỏ các câu vi phạm lỗi mềm, giữ phần còn lại: (văn bản, số câu đã bỏ); None nếu phải bỏ cả bài.
+
+    Kiểm tích luỹ (phần đã giữ + câu mới) nên ngữ cảnh loại ung thư của khối không mất và kết quả luôn qua `problem`.
+    Bỏ câu có nêu loại ung thư → bỏ cả phần sau của khối đó, để dòng con không bị hiểu sang loại ung thư khác.
+    """
+    from ai_core.text import mentioned_cancer_types
+
+    kept: list[str] = []
+    dropped, skipping = 0, False
+    for line in text.strip().splitlines():
+        if not line.strip():
+            kept.append("")
+            skipping = False
+            continue
+        current = ""
+        for sentence in _SENTENCE_END.split(line):
+            names_cancer = bool(mentioned_cancer_types(sentence))
+            if skipping and not names_cancer:
+                dropped += 1
+                continue
+            skipping = False
+            candidate = f"{current} {sentence}" if current else sentence
+            reason = problem("\n".join([*kept, candidate]))
+            if reason is None:
+                current = candidate
+            elif reason in soft:
+                dropped += 1
+                skipping = names_cancer
+            else:
+                return None
+        if current:
+            kept.append(current)
+    while kept and (not kept[-1].strip() or kept[-1].rstrip(" *").endswith(":")):
+        kept.pop()  # tiêu đề không còn nội dung bên dưới
+    result = "\n".join(kept).strip()
+    if len(result) < MIN_KEPT_RATIO * len(text.strip()) or problem(result) is not None:
+        return None
+    return result, dropped
 
 
 def validate_plan(plan: ScreeningPlan) -> ScreeningPlan:

@@ -1,0 +1,216 @@
+{
+  "version": "0.1",
+  "note": "Bảng dẫn đường đi khám (không chẩn đoán): triệu chứng → khoa, thời điểm, dấu hiệu cấp cứu. BẢN NHÁP do nhóm phát triển soạn, cần người có chuyên môn y duyệt trước khi dùng thật. Mẫu so khớp trên chữ đã bỏ dấu; mục đứng trước được ưu tiên.",
+  "default": {
+    "department": "khoa Khám bệnh hoặc Nội tổng quát; bác sĩ ở đây sẽ chuyển đúng chuyên khoa nếu cần",
+    "when": "nên đi khám nếu triệu chứng kéo dài trên 1–2 tuần, tái đi tái lại hoặc nặng dần",
+    "alarm": "khó thở, đau ngực, đau dữ dội, ngất, lơ mơ hoặc chảy máu không cầm"
+  },
+  "screening_departments": {
+    "breast": "khoa Ung bướu hoặc phòng khám Tuyến vú",
+    "cervical": "khoa Phụ sản",
+    "colorectal": "khoa Tiêu hoá",
+    "liver": "khoa Tiêu hoá – Gan mật",
+    "lung": "khoa Hô hấp",
+    "prostate": "khoa Tiết niệu"
+  },
+  "topics": [
+    {
+      "code": "chest_breath",
+      "label": "đau ngực, khó thở",
+      "department": "khoa Cấp cứu nếu đang đau hoặc khó thở; khoa Tim mạch hoặc Hô hấp nếu triệu chứng nhẹ, đã qua",
+      "when": "đi ngay nếu đang xảy ra; đã hết thì khám trong vài ngày tới",
+      "alarm": "đau ngực dữ dội hoặc lan ra tay, hàm, khó thở tăng dần, vã mồ hôi, tím môi",
+      "emergency": true,
+      "patterns": [
+        "\\b(dau|tuc|nang|that) (o )?nguc\\b",
+        "\\b(kho|hut|ngop) tho\\b"
+      ]
+    },
+    {
+      "code": "neuro_emergency",
+      "label": "yếu liệt, méo miệng, nói khó, ngất hoặc co giật",
+      "department": "khoa Cấp cứu; sau đó là khoa Thần kinh",
+      "when": "đi ngay, không chờ triệu chứng tự hết",
+      "alarm": "méo miệng, yếu hoặc tê một bên người, nói khó, co giật, ngất, lơ mơ",
+      "emergency": true,
+      "patterns": [
+        "\\bmeo mieng\\b",
+        "\\b(yeu|liet|te) (nua|mot ben) nguoi\\b",
+        "\\bco giat\\b",
+        "\\bbi (ngat|ngat xiu)\\b",
+        "\\bnoi (kho|ngong)\\b"
+      ]
+    },
+    {
+      "code": "breast",
+      "label": "triệu chứng ở vú",
+      "department": "khoa Ung bướu hoặc phòng khám Tuyến vú (nơi không có thì khoa Ngoại)",
+      "when": "trong 1–2 tuần tới; sớm hơn nếu thấy cục, da vú co kéo hoặc núm vú tiết dịch",
+      "alarm": "vú sưng nóng đỏ kèm sốt cao",
+      "emergency": false,
+      "patterns": [
+        "\\b(dau|cang|sung|ngua|nhuc|tuc) (o |2 ben |hai ben |mot ben |dau )?(vu|nguc phu nu|num vu)\\b",
+        "\\bvu (toi |em |minh )?(bi )?(dau|sung|cang|ngua)\\b",
+        "\\bda vu\\b"
+      ]
+    },
+    {
+      "code": "gyne",
+      "label": "triệu chứng phụ khoa",
+      "department": "khoa Phụ sản",
+      "when": "trong 1–2 tuần tới; sớm hơn nếu ra máu bất thường hoặc đau tăng",
+      "alarm": "ra máu âm đạo nhiều, đau bụng dưới dữ dội, sốt cao hoặc đang mang thai mà ra máu",
+      "emergency": false,
+      "patterns": [
+        "\\bkhi hu\\b",
+        "\\b(u xo|u nang) (tu cung|buong trung)\\b",
+        "\\b(roi loan|cham|tre|mat) kinh\\b",
+        "\\bkinh nguyet\\b",
+        "\\bdau bung kinh\\b",
+        "\\b(ngua|dau|rat) (vung kin|am dao)\\b",
+        "\\bviem (phu khoa|co tu cung|lo tuyen)\\b"
+      ]
+    },
+    {
+      "code": "urinary",
+      "label": "triệu chứng tiết niệu",
+      "department": "khoa Tiết niệu (Thận – Tiết niệu)",
+      "when": "trong vài ngày tới nếu tiểu buốt, tiểu rắt; trong 1–2 tuần nếu tiểu yếu, tiểu đêm nhiều",
+      "alarm": "bí tiểu hoàn toàn, sốt cao rét run hoặc đau hông lưng dữ dội",
+      "emergency": false,
+      "patterns": [
+        "\\btieu (buot|rat|dem|kho|yeu|khong het|nhieu lan)\\b",
+        "\\b(di tieu|di dai) (bi )?(buot|rat|dau|kho|nhieu)\\b",
+        "\\bdai (buot|rat|dem)\\b",
+        "\\bbi tieu\\b",
+        "\\btuyen tien liet (to|phi dai)\\b",
+        "\\bphi dai tuyen tien liet\\b"
+      ]
+    },
+    {
+      "code": "stool",
+      "label": "rối loạn đại tiện",
+      "department": "khoa Tiêu hoá",
+      "when": "trong 1–2 tuần tới nếu kéo dài trên 2 tuần hoặc tái đi tái lại",
+      "alarm": "đi ngoài ra nhiều máu, nôn liên tục, bụng chướng không trung tiện được",
+      "emergency": false,
+      "patterns": [
+        "\\b(tao bon|tieu chay|di long|phan long)\\b",
+        "\\bbenh tri\\b",
+        "\\b(dau|ngua|rat) hau mon\\b"
+      ]
+    },
+    {
+      "code": "abdomen",
+      "label": "đau bụng, khó tiêu",
+      "department": "khoa Tiêu hoá",
+      "when": "trong 1–2 tuần tới nếu đau tái đi tái lại; khám trong ngày nếu đau tăng dần hoặc kèm sốt",
+      "alarm": "đau bụng dữ dội, bụng cứng, nôn ra máu, sốt cao hoặc ngất",
+      "emergency": false,
+      "patterns": [
+        "\\bdau (\\w+ )?(bung|da day|thuong vi|bao tu)\\b",
+        "\\b(day|chuong|truong) (bung|hoi)\\b",
+        "\\b(o chua|o nong|o hoi|trao nguoc|kho tieu|buon non)\\b",
+        "\\bviem (da day|dai trang)\\b"
+      ]
+    },
+    {
+      "code": "cough",
+      "label": "ho, đờm",
+      "department": "khoa Hô hấp",
+      "when": "trong vài ngày nếu kèm sốt hoặc mệt nhiều; khám sớm nếu ho trên 2–3 tuần không khỏi",
+      "alarm": "khó thở, đau ngực, ho ra máu nhiều hoặc tím môi",
+      "emergency": false,
+      "patterns": [
+        "\\b(bi|hay|dang|con) ho\\b(?! (tro|so|hang))",
+        "\\bho (khan|co dom|nhieu|keo dai|dem|hoai|may|\\d+)\\b",
+        "\\bho kham\\b"
+      ]
+    },
+    {
+      "code": "ent",
+      "label": "triệu chứng tai mũi họng",
+      "department": "khoa Tai Mũi Họng",
+      "when": "trong vài ngày tới nếu đau hoặc sốt; khám sớm nếu khàn tiếng, nuốt vướng trên 2–3 tuần",
+      "alarm": "khó thở, không nuốt được nước bọt hoặc chảy máu mũi không cầm",
+      "emergency": false,
+      "patterns": [
+        "\\bkhan (tieng|giong)\\b",
+        "\\bmat (tieng|giong)\\b",
+        "\\b(dau|rat|viem|ngua) (co )?hong\\b",
+        "\\bkho nuot\\b",
+        "\\bnuot (dau|kho)\\b",
+        "\\bu tai\\b",
+        "\\b(ngat|nghet) mui\\b",
+        "\\bchay mau (cam|mui)\\b",
+        "\\bviem xoang\\b"
+      ]
+    },
+    {
+      "code": "thyroid",
+      "label": "triệu chứng vùng cổ, tuyến giáp",
+      "department": "khoa Nội tiết hoặc Tai Mũi Họng",
+      "when": "trong 1–2 tuần tới",
+      "alarm": "khó thở hoặc khối vùng cổ to nhanh",
+      "emergency": false,
+      "patterns": [
+        "\\btuyen giap\\b",
+        "\\bbuou co\\b",
+        "\\bco (bi )?(sung|to ra)\\b"
+      ]
+    },
+    {
+      "code": "skin",
+      "label": "thay đổi trên da",
+      "department": "khoa Da liễu",
+      "when": "trong 1–2 tuần tới; sớm hơn nếu nốt ruồi to nhanh, đổi màu, loét hoặc chảy máu",
+      "alarm": "phát ban kèm khó thở, sưng môi mặt hoặc sốt cao",
+      "emergency": false,
+      "patterns": [
+        "\\bnot ruoi\\b",
+        "\\b(noi man|man do|phat ban|noi me day|ngua da|ngua ngoai da|lo loet)\\b"
+      ]
+    },
+    {
+      "code": "headache",
+      "label": "đau đầu, chóng mặt",
+      "department": "khoa Thần kinh hoặc Nội tổng quát",
+      "when": "trong 1–2 tuần tới nếu tái đi tái lại; sớm hơn nếu tăng dần",
+      "alarm": "đau đầu đột ngột dữ dội, kèm nôn vọt, sốt cao, yếu liệt hoặc nói khó",
+      "emergency": false,
+      "patterns": [
+        "\\b(dau|nhuc) (nua )?dau\\b",
+        "\\bchong mat\\b",
+        "\\bhoa mat\\b"
+      ]
+    },
+    {
+      "code": "bone",
+      "label": "đau xương khớp, đau lưng",
+      "department": "khoa Cơ Xương Khớp",
+      "when": "trong 1–2 tuần tới nếu đau trên 2 tuần hoặc đau về đêm",
+      "alarm": "đau sau chấn thương mạnh, yếu liệt chân hoặc không tự chủ tiểu tiện",
+      "emergency": false,
+      "patterns": [
+        "\\b(dau|nhuc|moi) (\\w+ )?(lung|khop|xuong|goi|vai gay|co vai|vai)\\b"
+      ]
+    },
+    {
+      "code": "general",
+      "label": "mệt mỏi, sốt, chán ăn",
+      "department": "khoa Khám bệnh hoặc Nội tổng quát",
+      "when": "trong 1–2 tuần tới nếu chưa đỡ; khám trong 1–2 ngày nếu sốt cao hoặc sốt trên 3 ngày",
+      "alarm": "sốt cao kèm lơ mơ, khó thở hoặc co giật",
+      "emergency": false,
+      "patterns": [
+        "\\bmet moi\\b",
+        "\\bchan an\\b",
+        "\\b(bi|dang|hay) sot\\b",
+        "\\bsot (cao|nhe|ve chieu|keo dai|\\d+)\\b",
+        "\\bmat ngu\\b",
+        "\\bra mo hoi (trom|dem)\\b"
+      ]
+    }
+  ]
+}

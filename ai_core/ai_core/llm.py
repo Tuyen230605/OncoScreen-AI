@@ -167,12 +167,14 @@ def available_models(*, force_mock: bool = False) -> tuple[str, list[dict[str, s
     default_id = "mock:mock" if force_mock else f"{default_provider}:{default_model}"
 
     if not force_mock:
-        if _has_real_key(settings.llm_api_key) and default_provider == "openrouter":
+        # Key OpenRouter ("sk-or-…") vẫn cho chọn model OpenRouter khi mặc định là nhà cung cấp khác.
+        openrouter_key = default_provider == "openrouter" or (settings.llm_api_key or "").startswith("sk-or-")
+        if _has_real_key(settings.llm_api_key) and openrouter_key:
             for m, label in _CURATED_OPENROUTER:
                 _add("openrouter", m, label)
-            if f"openrouter:{default_model}" not in seen:
+            if default_provider == "openrouter" and f"openrouter:{default_model}" not in seen:
                 _add("openrouter", default_model, f"{default_model} (OpenRouter)")
-        elif _has_real_key(settings.llm_api_key) and default_provider in {"openai", "anthropic"}:
+        if _has_real_key(settings.llm_api_key) and default_provider in {"openai", "anthropic"}:
             _add(default_provider, default_model, f"{default_model} ({default_provider})")
         elif default_provider == "ollama":
             _add("ollama", default_model, f"{default_model} (Ollama local)")
@@ -354,7 +356,7 @@ def invoke_structured(schema: type, messages: Sequence[Any], deadline: float | N
 
 
 def invoke_text(messages: Sequence[Any], deadline: float | None) -> str:
-    """Như `invoke_structured` nhưng trả văn bản tự do (mức độ chắc chắn 0, tóm tắt hội thoại). Mọi lời gọi LLM có dữ
+    """Như `invoke_structured` nhưng trả văn bản tự do (mức độ chắc chắn 1, tóm tắt hội thoại). Mọi lời gọi LLM có dữ
     liệu người dùng phải đi qua một trong hai hàm này để được che PII, giới hạn thời gian và đếm chi phí."""
     return str(getattr(_invoke(None, messages, deadline), "content", "") or "").strip()
 
