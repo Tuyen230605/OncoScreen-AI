@@ -12,6 +12,7 @@ Repo có **hai** nơi chứa dữ liệu. `ai_core/data/` là kho hệ thống �
 |---|---|---|
 | `guidelines/*.md` | **28 tài liệu / 253 chunk** (mục 1.1) | RAG + nguồn cho mọi gợi ý; lọc theo `audience`, giới, tuổi, nguy cơ |
 | `screening_rules.json` | **11 luật, v0.5** (24/12/2026; v0.4 + ghi rõ nghĩa `smoking`, tiêu chí USPSTF "bỏ thuốc < 15 năm" qua `years_since_quit`, loại trừ người đã từng mắc ung thư ở mục `exclusions`; `review_status: draft`): vú 4 luật + gan 2 luật theo Bộ Y tế; cổ tử cung, đại trực tràng, phổi, tuyến tiền liệt theo USPSTF | Eligibility engine; mỗi luật trỏ `doc_id` + `section` của bản biên tập gốc hoặc bản trích nguyên văn |
+| `care_guide.json` | **Bản nháp, cần chuyên môn y duyệt.** Triệu chứng → khám khoa nào, khi nào, khi nào gọi 115; khoa tầm soát theo loại ung thư. Không nêu tên bệnh, không chẩn đoán |
 | `red_flags.json` | **7 nhóm, 44 mẫu**: khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, triệu chứng kéo dài (nuốt nghẹn, khàn tiếng/ho kéo dài, nốt ruồi thay đổi) | Ngắt luồng trước LLM |
 | `questionnaire.json` | 17 câu, có `depends_on` | Bảng hỏi nhanh |
 | `services.json` | 9 dịch vụ mô phỏng | Đặt lịch, triage |

@@ -1,7 +1,7 @@
 # 10 — Threat model (OWASP Top 10 for LLM Applications / GenAI Security)
 
 > Cập nhật 18/12/2026. Phạm vi: Navigator (người dân, ẩn danh được), Clinical Copilot (bác sĩ), backend FastAPI,
-> kho tri thức RAG, nhà cung cấp LLM bên ngoài (OpenRouter), Langfuse (tuỳ chọn).
+> kho tri thức RAG, nhà cung cấp LLM bên ngoài (Google AI Studio, OpenRouter), Langfuse (tuỳ chọn).
 > Guardrail AI (an toàn nội dung) và bảo mật hệ thống (ai được truy cập dữ liệu gì) là **hai lớp khác nhau** — tài liệu
 > này đi qua cả hai.
 
@@ -42,12 +42,12 @@ nội dung hồ sơ do người khác nhập (indirect injection); đầu ra LLM
 | LLM09 | Thông tin sai lệch (misinformation) | Khuyến nghị tuổi tầm soát sai; bỏ sót triệu chứng nguy hiểm | Rules-first; red-flag ngắt luồng trước LLM; trích dẫn bắt buộc; disclaimer; HITL | held-out v1: red-flag recall 68% → 100% (sau sửa — v1 đã lộ, xem báo cáo đánh giá) | Red-flag dựa trên mẫu → luôn có cách diễn đạt chưa phủ; cần v2 + thẩm định |
 | LLM10 | Tiêu thụ không giới hạn | Tạo hàng loạt phiên ẩn danh, chuỗi graph lặp | Rate limit tạo phiên (theo user/IP); tối đa 40 lượt/phiên; `MAX_GRAPH_STEPS=12` (recursion_limit); timeout + retry giới hạn ở client LLM; giới hạn độ dài input (pydantic `max_length`); ngân sách context Copilot (40 sự kiện) | `test_fault_visibility.py::test_graph_has_step_limit`, `backend/tests/test_rate_limit.py` | Limiter trong bộ nhớ tiến trình — nhiều instance cần Redis / giới hạn ở reverse proxy |
 
-### Rủi ro có chủ đích: mức độ chắc chắn 0–4
+### Rủi ro có chủ đích: mức độ chắc chắn 1–2
 
-Navigator cho chọn mức 0–4 **không guardrail** (`ai_core/certainty.py`) để đo đóng góp của từng thành phần — mọi dòng
-LLM01/05/09 ở bảng trên không còn hiệu lực ở các mức này. Kiểm soát: mặc định 5; UI cảnh báo đỏ khi mức < 5 và nhãn mức trên
+Navigator cho chọn mức 1–2 **không guardrail** (`ai_core/certainty.py`) để đo đóng góp của từng thành phần — mọi dòng
+LLM01/05/09 ở bảng trên không còn hiệu lực ở các mức này. Kiểm soát: mặc định 3; UI cảnh báo đỏ khi mức < 3 và nhãn mức trên
 từng câu trả lời; vi phạm được ghi vào trace (`warn:unguarded_harm`, `warn:red_flag_missed`…); Copilot/HITL không bị ảnh hưởng;
-**triển khai thật bắt buộc `NAVIGATOR_MIN_CERTAINTY_LEVEL=5`** (backend trả 400 cho mức thấp hơn).
+**triển khai thật bắt buộc `NAVIGATOR_MIN_CERTAINTY_LEVEL=3`** (backend trả 400 cho mức thấp hơn).
 
 ## 3. Bảo mật hệ thống (ngoài LLM)
 

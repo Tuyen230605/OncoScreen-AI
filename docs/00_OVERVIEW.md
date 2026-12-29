@@ -73,7 +73,7 @@ Người dân ↔ Navigator  →  Tạo tài khoản (gắn phiên)  →  Bác s
 | Backend | FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler, Alembic | Async, Swagger tự sinh, scheduler nhắc lịch |
 | AI Core | LangGraph, LangChain, Chroma + BM25 thuần Python | Graph có nhánh an toàn tường minh; RAG chạy được cả khi chưa có vector store |
 | DB | PostgreSQL 16 (`docker compose`), fallback SQLite | Dữ liệu có cấu trúc + JSON |
-| LLM | Cấu hình qua env (`LLM_PROVIDER`: openrouter/openai/anthropic/ollama) | Đổi provider không sửa code; `USE_MOCK_AGENT=true` chạy không cần key |
+| LLM | Cấu hình qua env (`LLM_PROVIDER`: google (mặc định, AI Studio)/openrouter/openai/anthropic/ollama) | Đổi provider không sửa code; `USE_MOCK_AGENT=true` chạy không cần key |
 
 Chi tiết: kiến trúc `01_ARCHITECTURE.md`, nghiệp vụ `02_BUSINESS_FLOW.md`, dữ liệu `03_DATA_MODEL.md`,
 độ tin cậy của agent `05_AGENT_RELIABILITY.md`, so sánh với chatbot `07_AGENT_VS_CHATBOT.md`, kho tri thức `08_KNOWLEDGE_DATA.md`,

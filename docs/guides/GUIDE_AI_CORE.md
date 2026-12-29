@@ -19,7 +19,7 @@ python -m ai_core.cli demo --case lung|red-flag|ask
 python -m ai_core.cli eval                     # golden set 40 ca
 ```
 
-> `langchain-openai` (extra `openai`) là phụ thuộc **bắt buộc trên thực tế**: `LLM_PROVIDER` mặc định là `openrouter`, và
+> `langchain-openai` (extra `openai`) là phụ thuộc **bắt buộc trên thực tế**: `LLM_PROVIDER` mặc định là `google` (endpoint tương thích OpenAI), và
 > `tests/test_safety_output.py` khởi tạo client thật để kiểm timeout/retry. Chỉ cài `[dev]` → 1 test fail.
 
 ## 1. Kiến trúc hiện tại
@@ -65,7 +65,8 @@ Output: `find_diagnosis_language`, `ungrounded_numbers` (kể cả số viết b
 
 | Provider | Gói | Ghi chú |
 |---|---|---|
-| `openrouter` (mặc định) | `langchain-openai` | endpoint tương thích OpenAI, key `sk-or-…` |
+| `google` (mặc định) | `langchain-openai` | Google AI Studio, `GOOGLE_API_KEY`, model `gemini-3.1-flash-lite` |
+| `openrouter` | `langchain-openai` | endpoint tương thích OpenAI, key `sk-or-…` |
 | `openai` | `langchain-openai` | |
 | `anthropic` | `langchain-anthropic` | |
 | `ollama` | `langchain-ollama` (extra `ollama`) | chạy offline, không có `max_retries` |

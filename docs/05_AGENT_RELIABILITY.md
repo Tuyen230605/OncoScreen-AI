@@ -103,8 +103,9 @@ Token, latency và cost thật của brief (và việc LLM có trích đủ mố
 | Input | Red-flag (luật + phủ định, có dấu/không dấu) | Ngắt luồng, `urgent_care`, cờ không bị gỡ trong phiên | `tools/red_flag_detector.py` |
 | Process | Luật tầm soát có nguồn; schema Pydantic với invariant (red-flag ⇒ không có gợi ý; booking ⇒ có hint) | Dữ liệu sai hình dạng không thể đi ra | `schemas.py` |
 | Output | Ngôn ngữ chẩn đoán ("bạn bị/mắc…", "chắc chắn là ung thư"), có xử lý câu phủ định | Thay bằng câu trả lời mẫu | `safety.find_diagnosis_language` |
-| Output | Trích dẫn ngoài whitelist, con số không có trong bằng chứng | Thay bằng câu trả lời mẫu | `safety.ungrounded_numbers` |
-| Output (Copilot) | Dữ kiện không có `event_id` hợp lệ | Loại dữ kiện; tóm tắt có ngôn ngữ chẩn đoán → bản mẫu | `agents/copilot.py` |
+| Output | Trích dẫn ngoài whitelist | Thay bằng câu trả lời mẫu | `agents/navigator.py` |
+| Output | Con số không có trong bằng chứng | Bỏ câu chứa số đó, giữ phần còn lại; phải bỏ quá nửa → câu trả lời mẫu | `safety.ungrounded_numbers`, `safety.trim_output` |
+| Output (Copilot) | Dữ kiện không có `event_id` hợp lệ; tóm tắt vi phạm | Loại dữ kiện; tóm tắt: bỏ câu ngoài phạm vi/số không căn cứ, có chẩn đoán hoặc tư vấn điều trị → bản mẫu. key_facts và câu hỏi được kiểm riêng, không mất theo tóm tắt | `agents/copilot.py` |
 | HITL | Kế hoạch bác sĩ sửa vẫn phải có nguồn, không ngôn ngữ chẩn đoán | 400 | `encounter_service.finalize` |
 | UI | Disclaimer bắt buộc, không ẩn được | — | `Disclaimer.tsx` |
 

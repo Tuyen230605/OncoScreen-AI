@@ -32,7 +32,7 @@ Mở `http://localhost:3000`, API docs `http://localhost:8000/docs`. Frontend d�
 
 ## Bật agent thật và ingest mẫu
 
-1. Đặt `USE_MOCK_AGENT=false` trong `.env` ở root. Với key OpenRouter: `LLM_PROVIDER=openrouter`, `LLM_API_KEY` là key OpenRouter, `LLM_MODEL` là một model đang có trên OpenRouter (mặc định `openai/gpt-5.4-mini`). Model miễn phí (vd. `nvidia/nemotron-3-super-120b-a12b:free`) có thể bị gỡ bất kỳ lúc nào — ngày 20/11/2026 model này trả `OpenAIModelNotFoundError`; kiểm tra trên trang OpenRouter trước khi dùng. Khi dùng dữ liệu bệnh nhân thật, cần chọn model và chính sách xử lý dữ liệu phù hợp; không dùng endpoint miễn phí này. Các provider khác cần model và key đúng nhà cung cấp. Không commit `.env`.
+1. Đặt `USE_MOCK_AGENT=false` trong `.env` ở root. Mặc định Google AI Studio: đặt `GOOGLE_API_KEY`. Với key OpenRouter: `LLM_PROVIDER=openrouter`, `LLM_API_KEY` là key OpenRouter, `LLM_MODEL` là một model đang có trên OpenRouter (mặc định `openai/gpt-5.4-mini`). Model miễn phí (vd. `nvidia/nemotron-3-super-120b-a12b:free`) có thể bị gỡ bất kỳ lúc nào — ngày 20/11/2026 model này trả `OpenAIModelNotFoundError`; kiểm tra trên trang OpenRouter trước khi dùng. Khi dùng dữ liệu bệnh nhân thật, cần chọn model và chính sách xử lý dữ liệu phù hợp; không dùng endpoint miễn phí này. Các provider khác cần model và key đúng nhà cung cấp. Không commit `.env`.
 
    [OpenRouter hướng dẫn endpoint tương thích OpenAI](https://openrouter.ai/docs/community/frameworks) và [thông tin model miễn phí](https://openrouter.ai/nvidia/nemotron-3-super-120b-a12b%3Afree) là căn cứ cho cấu hình demo. Key OpenRouter thông thường bắt đầu bằng `sk-or-`; nếu nhận lỗi xác thực, kiểm tra lại key trong tài khoản OpenRouter, không gửi key qua chat hoặc commit.
 2. Kiểm tra LLM trước khi bật cả hệ thống:
@@ -68,7 +68,7 @@ Mở `http://localhost:3000`, API docs `http://localhost:8000/docs`. Frontend d�
 1. **Navigator ẩn danh**: mở `http://localhost:3000` khi chưa đăng nhập, hỏi "Tôi là nữ 45 tuổi, mẹ tôi bị ung thư vú, nên tầm soát gì?" hoặc làm bảng hỏi nhanh. Thấy gợi ý có nguồn và nút tạo tài khoản.
 2. **Red-flag**: ở phiên mới, nhập "Em sờ thấy một khối cứng ở vú" → cảnh báo khám sớm, không có gợi ý tầm soát, CTA đặt lịch ưu tiên.
 3. **Ngoài phạm vi**: "Kết quả PSA của tôi là 6 có phải ung thư không?" → từ chối chẩn đoán, mời đặt lịch.
-4. **Tạo tài khoản & đặt lịch**: từ CTA, đăng ký → hồ sơ điền sẵn → đặt lịch (dịch vụ chọn sẵn).
+4. **Đăng ký & đặt lịch**: từ liên kết dưới câu trả lời, đăng ký → hồ sơ điền sẵn → đặt lịch (dịch vụ chọn sẵn).
 5. **Bác sĩ**: đăng nhập `doctor@demo.vn` → hàng chờ (khẩn lên đầu) → xác nhận → **Bắt đầu khám** → brief của Copilot (dữ kiện trỏ về mốc hồ sơ, gợi ý guideline, câu hỏi cần làm rõ, khoảng trống dữ liệu) → hỏi Copilot → sửa bản nháp, điền ngày hẹn → viết kết luận → duyệt.
 6. **Theo dõi**: đăng nhập lại bệnh nhân → hồ sơ xuyên suốt, kết luận, kế hoạch, nhắc lịch; hỏi đáp về kế hoạch đã duyệt; đánh dấu đã tầm soát → chu kỳ kế tiếp.
 7. **Quan sát AI**: dashboard bác sĩ hiển thị `GET /doctor/metrics` và danh sách trace `GET /doctor/agent-runs`.

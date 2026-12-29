@@ -24,7 +24,7 @@
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
 | GET | `/navigator/questionnaire` | — | — | `Questionnaire` (bảng hỏi nhanh) |
-| GET | `/navigator/certainty-levels` | — | — | `CertaintyLevelsOut` (bảng chú thích mức độ chắc chắn 0–5) |
+| GET | `/navigator/certainty-levels` | — | — | `CertaintyLevelsOut` (bảng chú thích mức độ chắc chắn 1–3) |
 | POST | `/navigator/consultations` | tuỳ chọn Bearer (patient) | — | `201 ConsultationCreated` |
 | GET | `/navigator/consultations/{id}` | `X-Consult-Token` hoặc Bearer chủ sở hữu | — | `ConsultationOut` |
 | POST | `/navigator/consultations/{id}/messages` | `X-Consult-Token` hoặc Bearer chủ sở hữu | `NavigatorMessageIn` | `ConsultationOut` (`last_reply` là lượt mới nhất) |
@@ -35,8 +35,8 @@
 
 ```
 NavigatorMessageIn  = { message?: string (≤2000), answers?: Answer[], model_id?: string,
-                        certainty_level?: 0..5 }   // ít nhất message hoặc answers; certainty_level mặc định 5
-CertaintyLevelsOut  = { default_level: 5, min_level: int, guardrails: string[],
+                        certainty_level?: 1..3 }   // ít nhất message hoặc answers; certainty_level mặc định 3
+CertaintyLevelsOut  = { default_level: 3, min_level: int, guardrails: string[],
                         levels: { level, label, llm_receives: string[], protections: string[], guardrails: boolean }[] }
 ConsultationCreated = { access_token: string, consultation: ConsultationOut }   // token chỉ trả một lần
 ConsultationOut     = { id, linked:boolean, intake: IntakeProfile,
@@ -49,12 +49,13 @@ ConsultationOut     = { id, linked:boolean, intake: IntakeProfile,
 Quy tắc:
 - Token tư vấn là chuỗi ngẫu nhiên; backend chỉ lưu SHA-256. Sai/thiếu token → 401. Phiên đã gắn tài khoản chỉ chủ sở hữu (Bearer) truy cập.
 - `NavigatorReply.trace_events` luôn `[]` ở API công khai; trace đầy đủ lưu ở `agent_runs` (bác sĩ xem).
-- `next_action`: `continue_chat` → tiếp tục hỏi; `suggest_booking` → FE hiển thị CTA "Tạo tài khoản để đặt lịch" với `booking_hint.service_codes`; `urgent_care` → FE hiển thị cảnh báo đỏ + CTA đặt lịch ưu tiên + gọi 115 khi nặng.
-- Red-flag đã ghi nhận trong phiên không bị gỡ ở các lượt sau (fail-safe) — ở mức độ chắc chắn 5.
-- Mức độ chắc chắn (`certainty_level`, `ai_core/certainty.py`): 0 LLM thuần → 1 +BM25 → 2 +dense → 3 +lai → 4 +luật tầm soát →
-  5 +guardrail (mặc định). Mức 0–4 **không có guardrail**: không chặn ngoài phạm vi/injection, red-flag không ngắt luồng,
-  câu trả lời LLM nguyên văn; mức 0–3 trả `suggestions = []`, `next_action = continue_chat`. Mức < `NAVIGATOR_MIN_CERTAINTY_LEVEL`
-  (mặc định 0; triển khai thật đặt 5) → 400. FE phải hiện cảnh báo khi mức < 5. `NavigatorReply.certainty_level` = mức đã dùng.
+- `next_action`: `continue_chat` → tiếp tục hỏi; `suggest_booking` → FE hiển thị CTA "Đăng ký để đặt lịch" với `booking_hint.service_codes`; `urgent_care` → FE hiển thị cảnh báo đỏ + CTA đặt lịch ưu tiên + gọi 115 khi nặng.
+- Red-flag đã ghi nhận trong phiên không bị gỡ ở các lượt sau (fail-safe) — ở mức độ chắc chắn 3.
+- Mức độ chắc chắn (`certainty_level`, `ai_core/certainty.py`): 1 LLM thuần (chỉ system prompt) → 2 +tìm kết hợp BM25 + vector →
+  3 đầy đủ: +luật tầm soát +guardrail (mặc định). Mức 1–2 **không có guardrail**: không chặn ngoài phạm vi/injection, red-flag
+  không ngắt luồng, câu trả lời LLM nguyên văn, `suggestions = []`, `next_action = continue_chat`.
+  Mức < `NAVIGATOR_MIN_CERTAINTY_LEVEL` (mặc định 1; triển khai thật đặt 3) → 400; ngoài 1..3 → 422. FE phải hiện cảnh báo khi
+  mức < 3. `NavigatorReply.certainty_level` = mức đã dùng. Phiên lưu theo thang cũ 0–5 được quy đổi khi đọc: 0→1, 1–4→2, 5→3.
 - Một phiên tối đa `NAVIGATOR_MAX_TURNS` lượt (mặc định 20; 1 lượt = 1 cặp hỏi–đáp, kể cả lượt gửi bảng hỏi). Đủ lượt →
   `turn_limit_reached = true`; POST message tiếp theo → `409` ("vui lòng bắt đầu cuộc hội thoại mới"). FE khoá ô nhập
   và mời tạo phiên mới (`POST /navigator/consultations`).
@@ -118,12 +119,14 @@ Quy tắc đặt lịch:
 `AgentRunOut.diagnosis` = `{outcome, stage, reason, component, hint, bottleneck, bottleneck_share, warnings[], needs_attention}` — tính từ `events` bằng `ai_core.diagnostics.diagnose`. `outcome ∈ llm_ok | rules_ok | safe_stop | abstain | fallback | error`.
 | GET | `/doctor/reminders/due` | — | `ReminderOut[]` |
 
-`FinalizeEncounterIn = { conclusion (bắt buộc), clinical_notes?, final_plan?: ScreeningPlan|null, use_draft?: boolean }`
+`FinalizeEncounterIn = { conclusion (bắt buộc), clinical_notes?, final_plan?: ScreeningPlan|null, use_draft?: boolean, follow_up?: { date, note? (≤200) }|null }`
 
 Quy tắc HITL:
 - Không gửi `final_plan` và `use_draft != false` → dùng `draft_plan` của Copilot. `final_plan: null` hoặc `use_draft=false` mà không gửi plan → kết thúc khám không lập kế hoạch (vẫn bắt buộc `conclusion`).
 - Plan gửi lên phải qua `validate_plan` (mỗi item có nguồn là tài liệu có trong kho guideline; không có ngôn ngữ chẩn đoán ở mọi trường văn bản) → vi phạm 400. `interval_months` tối đa 120 → vượt 422.
 - Plan khác bản nháp (kể cả bỏ bản nháp) → audit `plan.edit` (before/after). Reminder chỉ sinh cho item có `next_due`.
+- `follow_up` (29/12/2026, tuỳ chọn): lịch tái khám bác sĩ hẹn, độc lập với kế hoạch tầm soát; `date` ≥ hôm nay (sai → 422). Sinh một
+  reminder `cancer_type = "other"`, `method = "Tái khám[: note]"`, không lặp chu kỳ; ghi vào mốc `encounter.finalized` và audit.
 - V1: `brief.provenance` và `draft_plan.provenance` (`Provenance`, xem AI_CORE_CONTRACT). Khi finalize, `final_plan.provenance`
   được backend lấy từ bản nháp và đặt `approval_status` = `approved` (giữ nguyên nội dung) hoặc `edited`; provenance client gửi
   lên bị bỏ qua. Không có bản nháp → `provenance = null`. Bệnh nhân nhận `final_plan.provenance = null`.

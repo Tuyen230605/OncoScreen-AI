@@ -17,18 +17,21 @@
 
 | Bước | Actor | Hành động | Xử lý | Kết quả |
 |---|---|---|---|---|
-| 9 | Người dân | Bấm "Tạo tài khoản để đặt lịch" | `POST /auth/register` kèm `consultation_id` + token | Phiên được gắn vào tài khoản; **hồ sơ điền sẵn**; mốc `account.created`, `consult.summary`, `red_flag.detected` vào hồ sơ xuyên suốt |
+| 9 | Người dân | Bấm "Đăng ký để đặt lịch" (hoặc "Đăng nhập") dưới câu trả lời; **Navigator không nhận đặt lịch trong hội thoại** | `POST /auth/register` kèm `consultation_id` + token | Phiên được gắn vào tài khoản; **hồ sơ điền sẵn**; mốc `account.created`, `consult.summary`, `red_flag.detected` vào hồ sơ xuyên suốt |
 | 9' | Người đã có tài khoản | Đăng nhập rồi gắn phiên | `POST /navigator/consultations/{id}/claim` | Như trên |
 | 10 | Bệnh nhân | Chọn dịch vụ (đã chọn sẵn theo `booking_hint`), ngày mong muốn, lý do (điền sẵn) | `POST /appointments` | Lịch `requested`; `priority=urgent` nếu phiên có red-flag |
 
 ## Giai đoạn ③ — Khám với Clinical Copilot (Human-in-the-loop)
+
+Người dùng ở giai đoạn này là **bác sĩ hỗ trợ** (role `doctor`): nhận lịch, xem hồ sơ tổng hợp, bản tóm tắt và gợi ý của Copilot,
+rồi gửi kết luận, lịch tái khám và kế hoạch tầm soát định kỳ cho bệnh nhân. Mọi kết quả vẫn phải do bác sĩ duyệt (S4).
 
 | Bước | Actor | Hành động | Xử lý | Kết quả |
 |---|---|---|---|---|
 | 11 | Bác sĩ | Xem hàng chờ (khẩn lên đầu), xác nhận ngày | `GET /doctor/appointments`, `POST …/confirm` | `confirmed` |
 | 12 | Bác sĩ | Bắt đầu khám | `POST …/start` → Copilot `build_brief(PatientRecord)` | `ClinicalBrief`: tóm tắt, dữ kiện **trỏ về event_id**, red-flag, yếu tố nguy cơ, gợi ý guideline có nguồn, câu hỏi cần làm rõ, khoảng trống dữ liệu, **bản nháp kế hoạch** (không có ngày hẹn; có red-flag thì không soạn) |
 | 13 | Bác sĩ | Hỏi Copilot ("Guideline LDCT áp dụng thế nào cho bệnh nhân này?") | `POST …/copilot` | Câu trả lời trích dẫn guideline hoặc `record:<event_id>`; câu hỏi chẩn đoán/đọc kết quả bị từ chối |
-| 14 | Bác sĩ | Khám, viết **kết luận** (bắt buộc) + ghi chú nội bộ; sửa kế hoạch, điền ngày hẹn; **duyệt** | `POST …/finalize` | Plan qua guardrail; khác bản nháp → audit `plan.edit`; sinh reminder cho mục có ngày; lịch `completed`; mốc `encounter.finalized` |
+| 14 | Bác sĩ | Khám, viết **kết luận** (bắt buộc) + ghi chú nội bộ; sửa kế hoạch, điền ngày hẹn; hẹn **tái khám** (`follow_up`, không bắt buộc); **duyệt** | `POST …/finalize` | Plan qua guardrail; khác bản nháp → audit `plan.edit`; sinh reminder cho mục có ngày và cho lịch tái khám; lịch `completed`; mốc `encounter.finalized` |
 
 ## Giai đoạn ④ — Theo dõi
 
@@ -40,6 +43,9 @@
 | 18 | Bệnh nhân | Đánh dấu đã tầm soát | `POST /reminders/{id}/complete` | `done`, sinh chu kỳ kế tiếp; mốc `reminder.done` (Copilot dùng làm lịch sử tầm soát ở lần khám sau) |
 
 ## Quy tắc nghiệp vụ quan trọng
+- **R0** Mục tiêu là người bệnh biết **khám khi nào, ở khoa nào** để bác sĩ chẩn đoán. Hệ thống không chẩn đoán, nhưng cũng không từ chối
+  suông: kể triệu chứng hoặc hỏi nơi khám thì trả lời khoa, thời điểm và dấu hiệu phải gọi 115 (`care_guide.json`); câu bị từ chối
+  (đọc kết quả, hỏi "có phải ung thư không", kê thuốc) vẫn kèm nơi cần đến.
 - **R1** Navigator chỉ đưa gợi ý **theo nhóm** (tuổi/giới/yếu tố nguy cơ) có nguồn; kế hoạch **cá nhân** chỉ do bác sĩ duyệt.
 - **R2** Red-flag ngắt tư vấn tầm soát, không có `suggestions`, `next_action=urgent_care`, lịch đặt từ phiên này là `urgent`; Copilot không soạn kế hoạch tầm soát định kỳ cho ca có red-flag.
 - **R3** Mọi `ScreeningSuggestion` / `PlanItem` có `sources[]` không rỗng; luật trỏ sai tài liệu làm hệ thống lỗi ngay khi khởi động.

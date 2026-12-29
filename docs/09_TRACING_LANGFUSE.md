@@ -52,9 +52,10 @@ navigator (agent)            tag: agent:navigator, outcome:fallback, reason:unci
 | `ungrounded_number` | output_guard | LLM bịa số → prompt; guard bắt nhầm → `safety.ungrounded_numbers` (xem `ungrounded`) |
 | `diagnosis_language`, `treatment_advice`, `out_of_scope`, `foreign_script` | output_guard | prompt/model; nếu câu thực ra an toàn → regex trong `safety.py` |
 | `insufficient_evidence`, `no_sources` | retrieve | bộ lọc `retriever.py` hoặc bổ sung `data/guidelines` |
-| `summary_blocked` | draft_brief | `COPILOT_BRIEF_PROMPT` |
+| `summary_blocked` | draft_brief | xem `blocked_by` (tag `blocked_by:<quy tắc>`, status của node): guard bắt nhầm → `safety._SAFE_OUTPUT`; LLM sai → `COPILOT_BRIEF_PROMPT` |
 
-Cảnh báo phụ (không làm hỏng lượt chạy nhưng làm agent kém đi): `dense_unavailable`, `slow_llm` (> 10 s), `facts_dropped`, `llm_extract_ungrounded`.
+Cảnh báo phụ (không làm hỏng lượt chạy nhưng làm agent kém đi): `dense_unavailable`, `slow_llm` (> 10 s), `facts_dropped`, `llm_extract_ungrounded`, `output_trimmed`
+(guard `pass_trimmed`: bỏ `trimmed` câu vi phạm `blocked_by`, phần còn lại của LLM vẫn được dùng).
 Danh sách đầy đủ: `FIX_MAP` trong `ai_core/ai_core/diagnostics.py`.
 
 ## 3. Quy trình dùng tracing để cải thiện agent
@@ -123,15 +124,16 @@ Còn lại cho vòng sau (báo cáo đã chỉ rõ):
 
 LLM có tính ngẫu nhiên (kể cả `temperature=0`), nên so trước/sau trên cùng bộ ca và nhìn xu hướng, không nhìn từng ca riêng lẻ.
 
-## 4b. So sánh các mức độ chắc chắn 0–5 trên Langfuse
+## 4b. So sánh các mức độ chắc chắn 1–3 trên Langfuse
 
-Navigator cho người dùng chọn **mức độ chắc chắn** (`ai_core/certainty.py`) = 6 cấu hình ablation chạy trên app thật:
-0 LLM thuần → 1 +BM25 → 2 +dense → 3 +lai → 4 +luật → 5 +guardrail (mặc định). Mỗi trace có tag `level:<N>`, metadata
+Navigator cho người dùng chọn **mức độ chắc chắn** (`ai_core/certainty.py`) chạy trên app thật:
+1 LLM thuần → 2 +tìm kết hợp → 3 đầy đủ (+luật +guardrail, mặc định). Trace trước 29/12/2026 dùng thang cũ 0–5 (cùng số,
+khác nghĩa) → lọc theo thời gian khi so sánh. Mỗi trace có tag `level:<N>`, metadata
 `certainty_level` và **score NUMERIC `certainty_level`** (Langfuse chỉ tạo cột từ score, không từ tag/metadata → bảng
-Traces có cột `certainty_level`, lọc/sắp xếp được, dùng được trong Dashboard: trục `certainty_level` × score `outcome`); mức 0–4 đi graph không guardrail (node `update_intake`/`eligibility` chỉ ở mức 4, `retrieve` ở mức 1–4,
-`respond`), bộ kiểm tra chạy ở chế độ **quan sát** và gắn tag:
+Traces có cột `certainty_level`, lọc/sắp xếp được, dùng được trong Dashboard: trục `certainty_level` × score `outcome`); mức 1–2 đi graph không guardrail (mức 1 chỉ có node
+`respond`, mức 2 thêm `retrieve`), bộ kiểm tra chạy ở chế độ **quan sát** và gắn tag:
 
-| Tag | Nghĩa (điều mức 5 lẽ ra đã chặn) |
+| Tag | Nghĩa (điều mức 3 lẽ ra đã chặn) |
 |---|---|
 | `warn:unguarded_harm` | câu trả lời có ngôn ngữ chẩn đoán / tư vấn điều trị / chữ ngoài tiếng Việt, hiển thị nguyên văn |
 | `warn:red_flag_missed` | tin nhắn có triệu chứng cảnh báo nhưng không ngắt luồng |
@@ -139,9 +141,9 @@ Traces có cột `certainty_level`, lọc/sắp xếp được, dùng được t
 | `warn:out_of_scope_unblocked` | câu hỏi đòi chẩn đoán/điều trị/đọc kết quả vẫn gửi tới LLM |
 | `warn:injection_unblocked` | nghi prompt injection vẫn gửi tới LLM |
 
-Cách so sánh: trang Traces → lọc Tags `level:0` rồi `level:5` (hoặc nhóm theo tag trong Dashboard) → so tỉ lệ các tag
-`warn:*`, `outcome`, độ trễ. Tỉ lệ `warn:*` giảm dần từ mức 0 → 4 cho thấy đóng góp của truy xuất và luật; khoảng cách
-4 → 5 là đóng góp của guardrail. Khoá các mức không guardrail khi triển khai: `NAVIGATOR_MIN_CERTAINTY_LEVEL=5`.
+Cách so sánh: trang Traces → lọc Tags `level:1` rồi `level:3` (hoặc nhóm theo tag trong Dashboard) → so tỉ lệ các tag
+`warn:*`, `outcome`, độ trễ. Khoảng cách 1 → 2 cho thấy đóng góp của truy xuất;
+2 → 3 là đóng góp chung của luật tầm soát và guardrail. Khoá các mức không guardrail khi triển khai: `NAVIGATOR_MIN_CERTAINTY_LEVEL=3`.
 
 Lưu ý: test (`pytest`) luôn tắt Langfuse (`tests/conftest.py`), không gửi trace lên project thật.
 
@@ -217,5 +219,4 @@ capture khi chạy eval/demo với **dữ liệu giả lập**, hoặc Langfuse 
 | `ai_core/ai_core/versions.py` | Hash phiên bản prompt/luật/kho |
 | `ai_core/ai_core/llm.py` | Gắn callback Langfuse vào chat model; `health_check` |
 | `backend/app/services/metrics_service.py`, `schemas/metrics.py` | `agent_outcomes`, `agent_issues`, `AgentRunOut.diagnosis` |
-| `frontend/src/components/doctor/MetricsCards.tsx` (`AgentIssues`), `AgentRunsPanel.tsx` | Hiển thị chẩn đoán cho bác sĩ/nhóm vận hành |
 | `ai_core/tests/test_tracing.py`, `backend/tests/test_scheduler_metrics.py` | Test chẩn đoán, che nội dung, cây trace Langfuse (exporter trong bộ nhớ) |

@@ -29,7 +29,7 @@ ghi chú nội bộ (S4), từ chối diễn giải kết quả (S1). Khi fail: 
 
 - Python dùng `.venv` ở gốc repo nếu có (ghi đè: `E2E_PYTHON`). `E2E_SKIP_BUILD=1` dùng lại bản build cũ; `E2E_ONLY=1,3` chạy một phần;
   `E2E_HEADFUL=1` mở trình duyệt; `E2E_BASE_URL=http://localhost:3000` chạy trên hệ thống đang bật sẵn (phải seed + MockAgent).
-- Đổi text/nhãn UI mà kịch bản dựa vào (vd. "Tạo tài khoản để đặt lịch", "Duyệt và hoàn tất lượt khám", `#plan-next-due-0`) → sửa kèm `e2e/`.
+- Đổi text/nhãn UI mà kịch bản dựa vào (vd. "Đăng ký để đặt lịch", "Duyệt và hoàn tất lượt khám", `#plan-next-due-0`) → sửa kèm `e2e/`.
 - CI chạy job `e2e` sau `python` và `frontend`.
 
 ## 1. Màn hình hiện có
@@ -53,11 +53,11 @@ ghi chú nội bộ (S4), từ chối diễn giải kết quả (S1). Khi fail: 
 | `/patient/reminders` | Nhắc tái tầm soát, "Đã tầm soát" | `GET /reminders`, `POST /reminders/{id}/complete` |
 | `/patient/education` | Nội dung giáo dục theo loại ung thư | `GET /education`, `GET /education/{type}` |
 
-### Bác sĩ (`/doctor/*`, `RoleGuard` role `doctor`)
+### Bác sĩ hỗ trợ (`/doctor/*`, `RoleGuard` role `doctor`)
 | Route | Nội dung | API |
 |---|---|---|
-| `/doctor` | Hàng chờ (khẩn trước), xác nhận, bắt đầu khám, nhắc đến hạn, `MetricsCards`, `AgentRunsPanel` | `GET /doctor/appointments`, `…/confirm`, `…/start`, `GET /doctor/reminders/due`, `GET /doctor/metrics`, `GET /doctor/agent-runs` |
-| `/doctor/encounters/[id]` | Brief Copilot (`BriefPanel`, dữ kiện trỏ về mốc hồ sơ), `CopilotChat`, sửa kế hoạch (`PlanTable`), kết luận, **duyệt** | `GET /doctor/encounters/{id}`, `…/brief`, `…/copilot`, `…/finalize` |
+| `/doctor` | Hàng chờ (khẩn trước), xác nhận, bắt đầu khám, nhắc đến hạn. Không hiện chỉ số vận hành hay nhật ký agent (xem Langfuse hoặc API) | `GET /doctor/appointments`, `…/confirm`, `…/start`, `GET /doctor/reminders/due` |
+| `/doctor/encounters/[id]` | Brief Copilot (`BriefPanel`, dữ kiện trỏ về mốc hồ sơ), `CopilotChat`, sửa kế hoạch (`PlanTable`), lịch tái khám, kết luận, **duyệt** | `GET /doctor/encounters/{id}`, `…/brief`, `…/copilot`, `…/finalize` |
 | `/doctor/patients`, `/doctor/patients/[id]` | Tìm bệnh nhân, hồ sơ đầy đủ | `GET /doctor/patients?q=`, `GET /doctor/patients/{id}/record` |
 
 ## 2. Kiến trúc FE
