@@ -99,7 +99,7 @@ function BookingForm() {
   const minDate = todayISO();
   const maxDate = addDaysISO(minDate, MAX_BOOKING_DAYS);
   // Trang hiển thị cảnh báo / lý do khám do trợ lý soạn → luôn kèm lưu ý y khoa (S6)
-  const disclaimer = <Disclaimer text={consult?.last_reply?.disclaimer ?? DEFAULT_DISCLAIMER} compact />;
+  const disclaimer = <Disclaimer text={consult?.last_reply?.disclaimer ?? DEFAULT_DISCLAIMER} />;
 
   function toggle(code: string) {
     setError("");
@@ -155,7 +155,8 @@ function BookingForm() {
 
   if (created.length > 0 && !error) {
     return (
-      <section className="card-padded space-y-4 shadow-sm" aria-live="polite">
+      <div className="space-y-6">
+      <section className="card-featured space-y-4" aria-live="polite">
         <div className="flex items-start gap-3">
           <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden="true" />
           <div>
@@ -197,8 +198,9 @@ function BookingForm() {
             Xem hồ sơ xuyên suốt
           </Link>
         </div>
-        {disclaimer}
       </section>
+      {disclaimer}
+      </div>
     );
   }
 
@@ -211,15 +213,15 @@ function BookingForm() {
         />
       )}
       {!redFlag && urgent && (
-        <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="note">
+        <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           Lịch khám ưu tiên dành cho người có dấu hiệu cần đánh giá sớm.
         </p>
       )}
       {consult && hint && !redFlag && (
-        <p className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900" role="note">
+        <p className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          Dịch vụ phù hợp đã được chọn sẵn theo cuộc trò chuyện với trợ lý. Bạn có thể thay đổi.
+          Đã chọn sẵn dịch vụ theo cuộc trò chuyện với trợ lý.
         </p>
       )}
       {consultNote && <InlineError message={consultNote} />}
@@ -229,7 +231,7 @@ function BookingForm() {
         <div>
           <h2 className="text-base font-semibold text-slate-900">1. Chọn dịch vụ</h2>
           <p className="text-sm text-slate-500">
-            Mỗi dịch vụ tạo một lịch hẹn riêng. Bạn có thể đặt thêm {remaining} lịch (tối đa {MAX_OPEN} lịch chưa hoàn tất).
+            Bạn có thể đặt thêm {remaining} lịch (tối đa {MAX_OPEN}).
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -239,8 +241,8 @@ function BookingForm() {
             return (
               <label
                 key={s.code}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
-                  checked ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/20" : "border-slate-200 bg-white hover:border-teal-300"
+                className={`card-interactive flex items-start gap-3 rounded-lg border p-3.5 text-sm has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
+                  checked ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/20" : "border-cyan-200 bg-white"
                 }`}
               >
                 <input
@@ -283,7 +285,7 @@ function BookingForm() {
             aria-describedby="book-date-hint"
           />
           <p id="book-date-hint" className="mt-1 text-xs text-slate-500">
-            Đặt trước tối đa {MAX_BOOKING_DAYS} ngày (đến {formatDate(maxDate)}). Bệnh viện sẽ xác nhận ngày khám chính thức.
+            Trong vòng {MAX_BOOKING_DAYS} ngày, đến {formatDate(maxDate)}.
           </p>
         </div>
         <div>
@@ -297,7 +299,6 @@ function BookingForm() {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className="input resize-y"
-            placeholder="Ví dụ: Muốn được tư vấn tầm soát ung thư vú vì mẹ từng mắc bệnh."
           />
         </div>
       </section>
@@ -346,7 +347,7 @@ export default function BookPage() {
           <CalendarPlus className="h-6 w-6 text-teal-700" aria-hidden="true" />
           Đặt lịch khám
         </h1>
-        <p className="page-subtitle">Đặt lịch mô phỏng: chọn dịch vụ và ngày mong muốn, bệnh viện sẽ xác nhận lại.</p>
+        <p className="page-subtitle">Đặt lịch mô phỏng, bệnh viện sẽ xác nhận lại.</p>
       </header>
       <Suspense fallback={<SkeletonList rows={4} height="h-20" />}>
         <BookingForm />

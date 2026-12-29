@@ -14,7 +14,7 @@ import { Activity, Info, LogIn, User } from "@/components/icons";
 const DEMO_ACCOUNTS: Array<{ label: string; email: string; role: Role }> = [
   { label: "Bệnh nhân đã khám (Lan)", email: "lan@demo.vn", role: "patient" },
   { label: "Bệnh nhân chờ khám (Minh)", email: "minh@demo.vn", role: "patient" },
-  { label: "Bác sĩ", email: "doctor@demo.vn", role: "doctor" },
+  { label: "Bác sĩ hỗ trợ", email: "doctor@demo.vn", role: "doctor" },
 ];
 
 function LoginForm() {
@@ -64,7 +64,7 @@ function LoginForm() {
     <div className="w-full max-w-md space-y-6">
       <div className="space-y-1 text-center">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Đăng nhập</h1>
-        <p className="text-sm text-slate-500">Bệnh nhân và bác sĩ dùng chung cổng đăng nhập.</p>
+        <p className="text-sm text-slate-500">Bệnh nhân và bác sĩ hỗ trợ dùng chung cổng đăng nhập.</p>
       </div>
 
       {consultId && (
@@ -168,7 +168,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-slate-50">
+    <main className="flex min-h-screen flex-col bg-surface">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-6">
         <Brand />
       </div>

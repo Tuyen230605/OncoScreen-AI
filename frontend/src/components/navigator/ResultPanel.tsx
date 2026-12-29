@@ -4,8 +4,11 @@ import type { ReactNode } from "react";
 import type { IntakeProfile, NavigatorReply, ServiceOut } from "@/types/api";
 import { cancerLabel, GENDER_LABEL, MISSING_INFO_LABEL, SYMPTOM_LABEL } from "@/lib/labels";
 import { RedFlagAlert } from "@/components/RedFlagAlert";
-import { RiskFactorList, SuggestionCard } from "@/components/navigator/SuggestionCard";
-import { CalendarPlus, HelpCircle, ListChecks, LogIn, Sparkles, UserPlus } from "@/components/icons";
+import { RiskFactorList, SuggestionRow } from "@/components/navigator/SuggestionCard";
+import { Button, buttonClass } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Disclosure } from "@/components/Disclosure";
+import { CalendarPlus, ListChecks } from "@/components/icons";
 
 function Chip({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "warn" }) {
   return (
@@ -68,6 +71,78 @@ export function IntakeChips({ intake }: { intake: IntakeProfile }) {
   );
 }
 
+/** Lượt này có lời mời đặt lịch không: khi có, "Đặt lịch" là hành động chính thay cho nút Gửi. */
+export function hasBookingAction(reply: NavigatorReply | null): boolean {
+  if (!reply) return false;
+  return reply.red_flag.detected || Boolean(reply.booking_hint && reply.next_action !== "continue_chat");
+}
+
+/** Nút đặt lịch (đã đăng nhập) hoặc tạo tài khoản kèm liên kết đăng nhập. */
+function BookingLinks({
+  consultId,
+  isPatient,
+  urgent,
+  bookLabel,
+  registerLabel,
+}: {
+  consultId: string;
+  isPatient: boolean;
+  urgent: boolean;
+  bookLabel: string;
+  registerLabel: string;
+}) {
+  const query = `consult=${encodeURIComponent(consultId)}`;
+  const primaryClass = buttonClass(urgent ? "danger" : "primary", "lg", "w-full sm:w-auto");
+  if (isPatient) {
+    return (
+      <Link href={`/patient/book?${query}`} className={primaryClass}>
+        <CalendarPlus className="h-5 w-5" aria-hidden="true" />
+        {bookLabel}
+      </Link>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center gap-x-5 gap-y-1 sm:flex-row">
+      <Link href={`/register?${query}`} className={primaryClass}>
+        <CalendarPlus className="h-5 w-5" aria-hidden="true" />
+        {registerLabel}
+      </Link>
+      <Link href={`/login?${query}`} className={buttonClass("quiet", "md", "underline underline-offset-4")}>
+        Đăng nhập
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Lối đặt lịch luôn có dưới câu trả lời khi lượt đó không có thẻ đặt lịch (vd. mức 1–2):
+ * trợ lý không nhận đặt lịch trong hội thoại, người dùng đăng ký/đăng nhập rồi tự đặt.
+ */
+export function BookingHintLine({ consultId, isPatient }: { consultId: string; isPatient: boolean }) {
+  const query = `consult=${encodeURIComponent(consultId)}`;
+  const link = "font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800";
+  return (
+    <p className="text-base text-slate-600">
+      Muốn đặt lịch khám?{" "}
+      {isPatient ? (
+        <Link href={`/patient/book?${query}`} className={link}>
+          Chọn dịch vụ và ngày khám
+        </Link>
+      ) : (
+        <>
+          <Link href={`/register?${query}`} className={link}>
+            Đăng ký
+          </Link>{" "}
+          hoặc{" "}
+          <Link href={`/login?${query}`} className={link}>
+            Đăng nhập
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
+
 /** CTA đặt lịch theo `next_action` + `booking_hint`. */
 export function BookingCta({
   reply,
@@ -81,62 +156,84 @@ export function BookingCta({
   services: ServiceOut[];
 }) {
   const hint = reply.booking_hint;
-  if (!hint || reply.next_action === "continue_chat") return null;
+  if (!hint || !hasBookingAction(reply)) return null;
   const urgent = reply.next_action === "urgent_care" || hint.priority === "urgent";
   const names = hint.service_codes.map((c) => services.find((s) => s.code === c)?.name ?? c);
-  const bookHref = `/patient/book?consult=${encodeURIComponent(consultId)}`;
-  const registerHref = `/register?consult=${encodeURIComponent(consultId)}`;
-  const loginHref = `/login?consult=${encodeURIComponent(consultId)}`;
-  const primaryClass = urgent ? "btn-danger" : "btn-primary";
 
   return (
-    <section
-      className={`space-y-3 rounded-xl border p-4 ${
-        urgent ? "border-red-200 bg-white" : "border-teal-200 bg-teal-50/60 shadow-sm"
-      }`}
+    <Card
+      tier="featured"
+      className="animate-rise space-y-4"
+      style={{ animationDelay: `${(reply.suggestions.length + 1) * 50}ms` }}
       aria-labelledby="booking-cta-title"
     >
-      <h2 id="booking-cta-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-        <CalendarPlus className={`h-5 w-5 ${urgent ? "text-red-600" : "text-teal-700"}`} aria-hidden="true" />
-        {urgent ? "Đặt lịch khám ưu tiên" : "Đặt lịch để bác sĩ tư vấn kế hoạch riêng"}
-      </h2>
-      <p className="text-sm leading-relaxed text-slate-700">{hint.reason}</p>
-      {names.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Dịch vụ gợi ý">
-          {names.map((n) => (
-            <li key={n} className="badge border border-slate-200 bg-white text-slate-700">
-              {n}
-            </li>
-          ))}
-        </ul>
-      )}
-      {isPatient ? (
-        <Link href={bookHref} className={`${primaryClass} w-full sm:w-auto`}>
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          {urgent ? "Đặt lịch ưu tiên ngay" : "Đặt lịch khám"}
-        </Link>
-      ) : (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link href={registerHref} className={`${primaryClass} w-full sm:w-auto`}>
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Tạo tài khoản để đặt lịch
-          </Link>
-          <Link href={loginHref} className="btn-secondary w-full sm:w-auto">
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            Đã có tài khoản
-          </Link>
-        </div>
-      )}
+      <div className="space-y-1">
+        <h2 id="booking-cta-title" className="text-xl font-semibold text-slate-900">
+          {urgent ? "Đặt lịch khám ưu tiên" : "Đặt lịch với bác sĩ"}
+        </h2>
+        <p className="text-base leading-relaxed text-slate-700">{hint.reason}</p>
+        {names.length > 0 && <p className="text-sm text-slate-500">Dịch vụ gợi ý: {names.join(", ")}</p>}
+      </div>
+      <BookingLinks
+        consultId={consultId}
+        isPatient={isPatient}
+        urgent={false}
+        bookLabel={urgent ? "Đặt lịch ưu tiên ngay" : "Đặt lịch khám"}
+        registerLabel="Đăng ký để đặt lịch"
+      />
       {!isPatient && (
-        <p className="text-xs text-slate-500">
-          Thông tin bạn đã chia sẻ sẽ được gắn vào hồ sơ để bác sĩ xem trước buổi khám, bạn không phải khai lại.
-        </p>
+        <p className="text-sm text-slate-500">Thông tin đã chia sẻ được gắn vào hồ sơ để bác sĩ xem trước.</p>
       )}
-    </section>
+    </Card>
   );
 }
 
-/** Bảng kết quả tham khảo của lượt Navigator mới nhất. */
+/** Cảnh báo red-flag của lượt mới nhất: luôn mở đầy đủ, đặt ngay dưới câu hỏi vừa gửi. */
+export function RedFlagResultAlert({
+  reply,
+  consultId,
+  isPatient,
+}: {
+  reply: NavigatorReply;
+  consultId: string;
+  isPatient: boolean;
+}) {
+  if (!reply.red_flag.detected) return null;
+  return (
+    <RedFlagAlert
+      result={reply.red_flag}
+      action={
+        <BookingLinks
+          consultId={consultId}
+          isPatient={isPatient}
+          urgent
+          bookLabel="Đặt lịch ưu tiên"
+          registerLabel="Đăng ký, đặt lịch ưu tiên"
+        />
+      }
+    />
+  );
+}
+
+/** Tóm tắt ngắn cho dòng thu gọn, vd. "Nữ, 45 tuổi, 1 thông tin khác". Null khi chưa có gì. */
+function intakeSummary(intake: IntakeProfile): string | null {
+  const head: string[] = [];
+  if (intake.gender) head.push(GENDER_LABEL[intake.gender]);
+  if (intake.age !== null) head.push(`${intake.age} tuổi`);
+  const others =
+    [
+      intake.family_history.length > 0,
+      intake.personal_cancer_history !== null,
+      intake.smoking !== null,
+      intake.hepatitis_b_or_c !== null,
+      Boolean(intake.cirrhosis),
+      intake.hpv_vaccinated !== null,
+    ].filter(Boolean).length + intake.symptom_codes.length;
+  if (others) head.push(head.length ? `${others} thông tin khác` : `${others} thông tin`);
+  return head.length ? head.join(", ") : null;
+}
+
+/** Kết quả tham khảo của lượt Navigator mới nhất, nằm ngay dưới câu trả lời. */
 export function ResultPanel({
   reply,
   intake,
@@ -152,98 +249,62 @@ export function ResultPanel({
   services: ServiceOut[];
   onOpenQuickCheck: () => void;
 }) {
-  const redFlag = reply?.red_flag.detected ? reply.red_flag : null;
+  const active = reply && !reply.red_flag.detected ? reply : null; // red-flag: không kèm gợi ý tầm soát (S3)
+  const summary = intake ? intakeSummary(intake) : null;
+  const factors = active?.risk_factors ?? [];
   return (
-    <div className="space-y-4">
-      {redFlag && reply && consultId && (
-        <RedFlagAlert
-          result={redFlag}
-          action={
-            isPatient ? (
-              <Link href={`/patient/book?consult=${encodeURIComponent(consultId)}`} className="btn-danger w-full sm:w-auto">
-                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                Đặt lịch ưu tiên
-              </Link>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/register?consult=${encodeURIComponent(consultId)}`} className="btn-danger flex-1 whitespace-nowrap px-3">
-                  <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                  Tạo tài khoản, đặt lịch ưu tiên
-                </Link>
-                <Link href={`/login?consult=${encodeURIComponent(consultId)}`} className="btn-secondary flex-1 whitespace-nowrap px-3">
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                  Đã có tài khoản
-                </Link>
-              </div>
-            )
-          }
-        />
-      )}
-
-      <section className="card p-4" aria-labelledby="intake-title">
-        <h2 id="intake-title" className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Sparkles className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          Trợ lý đã hiểu về bạn
-        </h2>
-        {intake ? <IntakeChips intake={intake} /> : <IntakeChips intake={EMPTY} />}
-        {reply && reply.missing_info.length > 0 && !redFlag && (
-          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
-              <HelpCircle className="h-4 w-4 text-slate-500" aria-hidden="true" />
-              Để gợi ý chính xác hơn, trợ lý cần thêm:
-            </p>
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-6 text-sm text-slate-600">
-              {reply.missing_info.map((m) => (
-                <li key={m}>{MISSING_INFO_LABEL[m] ?? m}</li>
-              ))}
-            </ul>
-            <button type="button" onClick={onOpenQuickCheck} className="btn-secondary mt-2.5 text-xs">
-              <ListChecks className="h-4 w-4" aria-hidden="true" />
-              Trả lời bảng hỏi nhanh
-            </button>
-          </div>
-        )}
-      </section>
-
-      {reply && !redFlag && reply.suggestions.length > 0 && (
-        <section aria-labelledby="suggestions-title" className="space-y-2.5">
-          <div>
-            <h2 id="suggestions-title" className="text-base font-semibold text-slate-900">
-              Gợi ý tầm soát theo hướng dẫn
-            </h2>
-            <p className="text-xs text-slate-500">Tham khảo theo guideline; bác sĩ sẽ cùng bạn quyết định kế hoạch cụ thể.</p>
-          </div>
-          {reply.suggestions.map((s) => (
-            <SuggestionCard key={s.rule_id} suggestion={s} />
-          ))}
-        </section>
-      )}
-
-      {reply && !redFlag && reply.risk_factors.length > 0 && (
-        <section aria-labelledby="risk-title" className="space-y-2.5">
-          <h2 id="risk-title" className="text-base font-semibold text-slate-900">
-            Yếu tố cần lưu ý
+    <>
+      {active && active.suggestions.length > 0 && (
+        <Card tier="featured" aria-labelledby="suggestions-title" className="animate-rise space-y-6">
+          <h2 id="suggestions-title" className="text-xl font-semibold text-slate-900">
+            Gợi ý tầm soát theo hướng dẫn
           </h2>
-          <RiskFactorList factors={reply.risk_factors} />
+          {active.suggestions.map((s, i) => (
+            <SuggestionRow key={s.rule_id} suggestion={s} index={i} />
+          ))}
+        </Card>
+      )}
+
+      {active && consultId && (
+        <BookingCta reply={active} consultId={consultId} isPatient={isPatient} services={services} />
+      )}
+      {active && consultId && !hasBookingAction(active) && <BookingHintLine consultId={consultId} isPatient={isPatient} />}
+
+      {active && active.missing_info.length > 0 && (
+        <section className="space-y-3" aria-label="Thông tin còn thiếu">
+          <p className="text-base text-slate-700">
+            <span className="font-medium text-slate-900">Để gợi ý sát hơn, cần thêm: </span>
+            {active.missing_info.map((m) => MISSING_INFO_LABEL[m] ?? m).join(", ")}.
+          </p>
+          <Button size="lg" onClick={onOpenQuickCheck}>
+            <ListChecks className="h-5 w-5" aria-hidden="true" />
+            Trả lời bảng hỏi nhanh
+          </Button>
         </section>
       )}
 
-      {reply && !redFlag && consultId && (
-        <BookingCta reply={reply} consultId={consultId} isPatient={isPatient} services={services} />
+      {intake && (summary || factors.length > 0) && (
+        <Disclosure
+          title={
+            <>
+              <span className="font-medium text-slate-700">Thông tin đã ghi nhận{summary ? ": " : ""}</span>
+              <span className="font-normal">{summary}</span>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <IntakeChips intake={intake} />
+            {factors.length > 0 && (
+              <section aria-labelledby="risk-title" className="space-y-2">
+                <h2 id="risk-title" className="text-sm font-semibold text-slate-900">
+                  Yếu tố cần lưu ý
+                </h2>
+                <RiskFactorList factors={factors} />
+              </section>
+            )}
+          </div>
+        </Disclosure>
       )}
-    </div>
+    </>
   );
 }
-
-const EMPTY: IntakeProfile = {
-  age: null,
-  gender: null,
-  family_history: [],
-  personal_cancer_history: null,
-  smoking: null,
-  pack_years: null,
-  hepatitis_b_or_c: null,
-  cirrhosis: null,
-  hpv_vaccinated: null,
-  symptom_codes: [],
-};

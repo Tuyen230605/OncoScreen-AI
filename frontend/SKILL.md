@@ -40,29 +40,53 @@ Các dấu hiệu sau **PHẢI TRÁNH** vì chúng là đặc trưng của giao 
 | Số đánh thứ tự 01/02/03 cho nội dung không phải quy trình | Chỉ đánh số khi nội dung thực sự là trình tự (Bước khảo sát, Timeline tầm soát) |
 | Emoji hệ điều hành (`🏠`, `📋`, `✅`) trong navigation và nút bấm | SVG icon inline thuần túy (`lucide-react`), nét mảnh, đồng bộ |
 | `fade-in` + `translateY` trên mọi section | Chỉ dùng animation cho phản hồi hành động; tôn trọng `prefers-reduced-motion` |
-| `active:scale-95` trên mọi nút (hiệu ứng "nảy") | Chuyển trạng thái tinh tế: đổi background, opacity, border-color; không scale |
+| Hiệu ứng "nảy" (`active:scale-95` trở xuống, spring, lắc) | Bấm nút chỉ thu còn `0.98` (đã có trong `.btn`), hover đổi sắc độ |
 | Empty state cụt (dead-end) không có nút điều hướng | Luôn kèm nút hành động (CTA) như "Bắt đầu khảo sát", "Hiển thị tất cả" |
 
-### 2.2 Quy tắc Bảng màu 60-30-10
+### 2.2 Quy tắc phối màu
 
 ```
-60%  Nền & bề mặt   → Tone trung tính sáng (white, slate-50, zinc-50)
-30%  Thành phần phụ  → Xám trung (slate-200..400), viền, divider, text phụ
-10%  Điểm nhấn       → Màu thương hiệu chính (Medical Teal / Navy) + trạng thái (Success, Warning, Danger)
+Nền trang          → surface (#F4FAFB, xanh xám rất nhạt); thẻ và bảng nền trắng
+Chính: teal        → nút chính, mục đang chọn
+Phụ: cyan          → viền tab, bảng, ô nhập; trạng thái hover/focus; đầu bảng
+Nhận diện bệnh     → cancer.*: CHỈ cho ô icon và viền trái của thẻ, luôn kèm tên bệnh bằng chữ
+Đỏ                 → CHỈ red-flag
+Vàng (amber)       → CHỈ cảnh báo (mức < 3, lỗi, đến hạn, chưa thẩm định)
+Tiêu đề            → slate-900 (trắng khi nằm trên gradient đầu trang); không tô tiêu đề màu teal
 ```
 
-Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu mới, tự hỏi: "Nó thuộc 60, 30, hay 10?"
+- Mọi màu khai báo trong `tailwind.config.ts`; **không viết mã màu trong component**.
+- Mỗi trang tối đa **một** dải gradient (`bg-hero`), ở đầu trang.
+- Áp dụng cho mọi trang: công khai, đăng nhập, bệnh nhân, bác sĩ. Khu bác sĩ giữ indigo cho nút chính và tab đang chọn.
+- **Ít cảnh báo**: mỗi màn chỉ đóng khung cảnh báo khi người dùng cần làm gì đó. Trợ lý thiếu căn cứ thì chỉ viết câu trả lời,
+  không thêm khung vàng.
 
 ### 2.3 Quy tắc về Chuyển động (Motion)
 
-- **User-triggered motion** (mở dropdown, chuyển tab, xác nhận form) → **Được phép**, thời lượng 150–200ms, easing `ease-out`.
-- **Non-user-triggered motion** (fade-in khi tải trang, slide-up section) → **Hạn chế tối đa**. Chỉ cho phép tối đa MỘT hiệu ứng load duy nhất trên trang (ví dụ: skeleton → content). Không animation entrance cho từng card riêng lẻ.
+- **User-triggered motion** → **Được phép**, easing `ease-out`, chỉ dùng CSS/Tailwind (không thêm thư viện animation):
+
+| Tương tác | Hiệu ứng | Thời lượng |
+|---|---|---|
+| Hover thẻ bấm được (`.card-interactive`) | nhấc 2px, viền cyan-500, `shadow-lift`; chỉ trên thiết bị có chuột | 200ms |
+| Tin nhắn, thẻ gợi ý mới (`animate-rise`) | mờ dần + trượt lên 8px, lần lượt cách nhau 50ms | 280ms |
+| Chờ trả lời (`animate-typing-dot`) | 3 chấm nhấp nhô nhẹ | lặp 1,2s |
+| Header dính khi cuộn (`useScrolled`) | nền trắng mờ 85% + blur, viền cyan-200 | 200ms |
+| Hover / bấm nút (`.btn`) | đổi sắc độ / thu còn 0.98 | 150ms |
+| Mở, thu gọn (`Collapse`, `Disclosure`) | trượt + mờ dần | 220ms |
+| Đổi tab (`NavTabs`, `SubTabs`, `.panel-enter`) | thanh chỉ báo trượt; nội dung trượt 6px + mờ dần | 220ms |
+
+- Thẻ **không** bấm được: không có hiệu ứng hover.
+- Red-flag: nổi bật bằng màu và viền, **không** nhấp nháy, rung hay chuyển động.
+- `prefers-reduced-motion`: mọi thứ đổi trạng thái ngay, không nhấc, không thu nhỏ (đã xử lý trong `globals.css`).
+- **Non-user-triggered motion** (slide-up section khi cuộn) → **Không dùng**. Chỉ cho phép skeleton → content khi tải trang.
 - **Loading states** → Dùng Skeleton placeholder (hình chữ nhật xám nhạt nhấp nháy nhẹ), KHÔNG dùng spinner đơn độc giữa trang trống.
 
 ### 2.4 Quy tắc về Nội dung viết (Copy)
 
 - **Giọng điệu**: Bình tĩnh, rõ ràng, **không dọa** (kể cả khi có Red-flag).
 - **Ngôi xưng**: "Bạn" cho bệnh nhân, không dùng "quý khách" hay "anh/chị".
+- **Ngắn gọn** (màn bệnh nhân): mỗi đoạn mô tả tối đa 2 câu; không lặp ý giữa tiêu đề, mô tả và lời chào.
+- Không dùng placeholder dạng "Ví dụ: …"; ô nhập phải có `label` hoặc `aria-label`. Mô tả dưới tiêu đề tối đa 1 dòng, bỏ nếu không cần.
 - **Disclaimer**: BẮT BUỘC hiển thị trên mọi màn kết quả, giọng điệu khách quan, chuyên môn.
 - **Không dùng placeholder chung chung** ("Lorem ipsum", "Click here"). Mọi text phải mang ngữ cảnh y tế thực tế.
 
@@ -76,7 +100,8 @@ Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu m�
 :root {
   /* ── Nền & bề mặt ── */
   --surface-primary:   #FFFFFF;
-  --surface-secondary: #F8FAFC;       /* slate-50 */
+  --surface-secondary: #F8FAFC;       /* slate-50: ô thông tin trong thẻ trắng */
+  /* Nền trang mới: token Tailwind `surface` #F4FAFB */
   --surface-elevated:  #FFFFFF;
 
   /* ── Thương hiệu chính: Medical Teal ── */
@@ -103,7 +128,7 @@ Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu m�
   /* ── Văn bản ── */
   --text-primary:   #0F172A;          /* slate-900 */
   --text-secondary: #475569;          /* slate-600 */
-  --text-tertiary:  #94A3B8;          /* slate-400 */
+  --text-tertiary:  #94A3B8;          /* slate-400: chỉ cho icon trang trí, KHÔNG đạt AA cho chữ */
   --text-inverse:   #FFFFFF;
 
   /* ── Viền & Phân cách ── */
@@ -112,17 +137,34 @@ Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu m�
 }
 ```
 
+**Màu mới (khai báo trong `tailwind.config.ts`):**
+
+| Dùng cho | Token |
+|---|---|
+| Nền trang | `surface` #F4FAFB |
+| Viền tab, bảng, ô nhập | `cyan-200`; hover/focus `cyan-500` (`.input`, `SubTabs`) |
+| Đầu bảng | nền `cyan-50`, chữ `cyan-900` |
+| Đầu trang Navigator | `bg-hero`: teal-700 → cyan-700, chữ trắng (5,5:1 và 5,4:1) |
+| Vú | `cancer-breast` #DB2777 (hồng) |
+| Cổ tử cung | `cancer-cervical` #9333EA (tím) |
+| Đại trực tràng | `cancer-colorectal` #2563EB (xanh dương) |
+| Gan | `cancer-liver` #9A3412 (nâu cam) |
+| Phổi | `cancer-lung` #0284C7 (xanh trời) |
+| Tuyến tiền liệt | `cancer-prostate` #4F46E5 (chàm) |
+
+Mỗi màu bệnh có thêm bản `-soft` làm nền ô icon.
+
 **Quy tắc ràng buộc:**
 - Khu vực **Bệnh nhân**: Dùng `--brand-*` (teal) làm điểm nhấn chính.
 - Khu vực **Bác sĩ**: Dùng `--doctor-*` (indigo) làm điểm nhấn chính.
 - `--danger` chỉ dùng cho Red-flag thực sự, KHÔNG dùng cho validation lỗi form thông thường (dùng `--warning` hoặc border đỏ nhạt).
-- Nền trang luôn là `--surface-secondary` (`#F8FAFC`), card nổi trên nền là `--surface-primary` (`#FFFFFF`).
+- Nền trang là `surface` (`#F4FAFB`), card nổi trên nền là trắng.
 
 ### 3.2 Typography (Phông chữ)
 
 ```css
 /* ── Font stack ── */
---font-sans: "Inter", system-ui, -apple-system, sans-serif;
+--font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
 
 /* ── Type scale ── */
 --text-xs:   0.75rem;    /* 12px — metadata, badge, timestamp */
@@ -145,8 +187,11 @@ Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu m�
 ```
 
 **Quy tắc ràng buộc:**
-- Dùng DUY NHẤT font Inter (đã cài sẵn). Nếu muốn thêm font thứ 2 cho heading (ví dụ DM Sans), hai font phải **khác biệt rõ ràng** về cá tính.
+- Dùng DUY NHẤT font **Be Vietnam Pro** (400/500/600/700), file nằm ở `src/app/fonts/` (giấy phép OFL), không gọi Google Fonts.
+- Chữ phụ nhạt nhất là `text-slate-500`, chỉ trên nền trắng hoặc slate-50 (4,8:1 và 4,6:1); trên slate-100 dùng `text-slate-600` trở lên.
 - Chiều dài dòng tối đa: `max-w-prose` (~65ch) cho body text. Không để text body chạy full-width trên màn rộng.
+- **Navigator** (người đọc không chuyên): tiêu đề trang `text-2xl sm:text-3xl`, tiêu đề mục `text-xl`, nội dung `text-base`,
+  chi tiết phụ `text-sm`; `text-xs` chỉ cho badge và dòng nhắc trên mobile.
 - **Không** dùng font-weight `300` (light) cho body — khó đọc trên màn hình chất lượng thấp.
 
 ### 3.3 Spacing & Layout
@@ -155,7 +200,7 @@ Giữ đúng tỷ lệ này ở **mọi trang**. Khi thêm một khối màu m�
 Spacing scale: 4px increments (Tailwind default)
   Intra-component: 4–8px  (gap-1, gap-2)
   Component padding: 16–20px (p-4, p-5)
-  Section gap: 24px (space-y-6)
+  Section gap: 24px (space-y-6); Navigator: 32px giữa các mục (space-y-8), 16px trong mục, thẻ p-5
   Page padding: 16px mobile, 24px desktop (px-4 md:px-6)
 
 Max content width: 72rem (max-w-6xl) — giữ nguyên hiện tại
@@ -166,16 +211,18 @@ Card border-radius:
   - Nút bấm: rounded-lg (8px) — KHÔNG rounded-full cho nút hành động chính
 ```
 
-### 3.4 Shadows & Elevation
+### 3.4 Ba bậc nổi bật
 
-```
-Cấp 0 (flat):    shadow-none — thành phần trong card
-Cấp 1 (resting): shadow-sm — card bình thường
-Cấp 2 (hover):   shadow-md — card khi hover, dropdown
-Cấp 3 (float):   shadow-lg — modal, toast notification
-```
+| Bậc | Class / component | Viền | Bóng | Đệm | Dùng cho |
+|---|---|---|---|---|---|
+| 1. Nổi bật | `<Card tier="featured">`, `.card-featured` | teal-600 | `shadow-featured` | 20px mobile, 24px từ `sm` | Gợi ý tầm soát, đặt lịch |
+| 2. Thường | `<Card>`, `.card`, `.card-padded` | slate-200 | `shadow-rest` | 20px mobile, 24px từ `sm` | Thẻ thông tin, ô nhập |
+| 3. Phụ | không dùng thẻ; `btn-quiet`, `Disclosure` | không | không | 0 | Nguồn, chi tiết, thông số |
 
-Không dùng `shadow-sm` đồng loạt cho mọi card. Card thông thường dùng `border` + `shadow-none`; chỉ card cần nổi bật (hero section, CTA) mới dùng `shadow-sm`.
+- Mỗi màn **tối đa 1–2 mục bậc 1**. Nhiều gợi ý thì gộp vào một thẻ, mỗi gợi ý một dòng (`SuggestionRow`).
+- Ở màn red-flag, thẻ cảnh báo viền đỏ là mục nổi bật duy nhất.
+- `shadow-lift` chỉ dành cho hover thẻ bấm được; `shadow-lg` cho modal, toast.
+- `lift`, `featured`, `header` có ánh cyan. Không tự đặt giá trị bóng khác ngoài `rest`, `lift`, `featured`, `header`.
 
 ---
 
@@ -227,6 +274,26 @@ Misc:
 
 ## 5. Quy chuẩn Component (Component Guidelines)
 
+### 5.0 Component dùng chung
+
+Dùng các component này trước khi viết class riêng (`src/components/`):
+
+| File | Nội dung |
+|---|---|
+| `Button.tsx` | `<Button variant size>`; `buttonClass()` cho `<Link>`. Variant: primary, secondary, ghost, danger, doctor, quiet |
+| `Card.tsx` | `<Card tier="featured" \| "default">` |
+| `Tabs.tsx` | `NavTabs` (tab chính), `SubTabs` (tab phụ) |
+| `TypingDots.tsx` | 3 chấm chờ trả lời, dùng ở mọi khung hỏi đáp |
+| `CancerIcon.tsx` | `CancerIcon`, `cancerBorder()`: ô icon và viền trái theo loại ung thư |
+| `Disclosure.tsx` | `Disclosure` (tiêu đề + nội dung thu gọn), `Collapse` (chỉ vùng trượt), `DisclosureChevron` |
+
+**Tab chính (`NavTabs`)**: icon 20px + nhãn ngắn 16px, cao 48px; đang chọn thì nền teal-50, chữ đậm teal-800, thanh chỉ báo 3px.
+Cổng bệnh nhân có hàng tab riêng dưới logo; cổng bác sĩ nằm cùng hàng logo từ `lg`. Mobile vuốt ngang, tự cuộn tới tab đang chọn;
+không dùng thanh dưới đáy vì chồng lên ô nhập của Navigator. Nhãn tab tối đa 3 từ, tiêu đề trang giữ tên đầy đủ.
+
+**Tab phụ (`SubTabs`)**: chữ 14px, không icon, không nền, chỉ gạch chân 2px; điều khiển bằng phím mũi tên.
+Dùng ở Hồ sơ, Nhắc lịch (có `count`), Tài liệu, Hàng chờ khám. Trang tự bọc nội dung trong `role="tabpanel"`, id `${idPrefix}-panel`.
+
 ### 5.1 Buttons
 
 ```
@@ -246,114 +313,116 @@ Hệ phân cấp nút:
 ```
 
 **Kích thước nút:**
-- Default: `h-9 px-4 text-sm` (36px cao)
-- Small: `h-8 px-3 text-xs` (32px cao — dùng trong bảng)
-- Large: `h-11 px-6 text-base` (44px cao — CTA hero)
+- Default: `.btn` (42px trên mobile, 38px từ `sm`)
+- Large: `.btn-lg` (tối thiểu 44px, `text-base`): nút chính và nút phụ ở Navigator
+- Nút chữ bậc phụ: `variant="quiet"` (vùng chạm 44px); khi mở phần thu gọn phải có `aria-expanded` và `aria-controls`
+
+**Navigator, một nút chính mỗi màn:**
+
+| Màn | Nút chính | Hạ xuống phụ |
+|---|---|---|
+| Bắt đầu, trò chuyện | Gửi | Bảng hỏi nhanh, Đăng ký (header công khai) |
+| Có lời mời đặt lịch | Đặt lịch / Đăng ký để đặt lịch | Gửi |
+| Bảng hỏi | Tiếp / Gửi câu trả lời | Quay lại, Bỏ qua |
+| Red-flag | Đặt lịch ưu tiên (danger) | Gửi |
 
 **Trạng thái:**
-- Hover: Đổi background nhẹ, KHÔNG scale.
-- Active/Pressed: `opacity-90`, KHÔNG `scale-95`.
+- Hover: Đổi sắc độ nền, KHÔNG scale.
+- Active/Pressed: `scale-[0.98]` (có sẵn trong `.btn`).
 - Loading: Hiển thị spinner NHỎ (`h-4 w-4`) bên trái text, text chuyển thành "Đang xử lý…", nút `disabled`.
 - Disabled: `opacity-50`, `cursor-not-allowed`.
 
 ### 5.2 Cards
 
+Ba bậc nổi bật: xem mục 3.4.
+
 ```
-Card thông thường:
-  bg-white rounded-xl border border-slate-200
-  Padding: p-5 (20px)
-  KHÔNG shadow mặc định (flat on surface)
-
-Card nổi bật (Hero / CTA):
-  bg-white rounded-xl border border-slate-200 shadow-sm
-  Dùng cho: Welcome section, Quick action panel
-
-Card tương tác (Clickable):
-  bg-white rounded-xl border border-slate-200
-  Hover: shadow-md, border-slate-300
-  Transition: transition-shadow duration-150
+Card tương tác (Clickable): thêm .card-interactive (nhấc 2px + shadow-lift khi hover)
+  Chỉ dùng khi cả thẻ bấm được: lựa chọn bảng hỏi, gợi ý câu hỏi
 
 Card trạng thái (Red-flag alert):
-  bg-red-50 rounded-xl border-l-4 border-l-red-500
-  KHÔNG dùng border-2 viền đỏ toàn bộ (quá kích động)
+  bg-red-50/60 rounded-2xl, viền red-500 1px, cạnh trái 4px
+  Không bóng, không chuyển động
 ```
 
-### 5.3 Chat Interface (Giao diện Chat AI)
+### 5.3 Navigator (`/` và `/patient/chat`)
+
+Nguyên tắc: **ít chữ, một cột, một hành động chính; chi tiết phụ thu gọn, bấm mới mở.**
 
 ```
-Layout:
-  - Chọn chủ đề: Pill tabs ngang (bệnh nhân bấm chọn), KHÔNG dùng <select> dropdown
-  - Khu vực tin nhắn: Chiều cao cố định (h-[28rem]), overflow-y-auto, scroll tự động xuống cuối
-  - Input: Sticky ở dưới, bo góc, nút gửi dạng icon (Send)
+Bố cục:
+  - Một cột max-w-2xl căn giữa; trang tự cuộn, KHÔNG có khung chat cao cố định cuộn riêng
+  - Đầu trang: NavigatorHero, gradient teal-700 → cyan-700, chữ trắng; thu nhỏ (compact) khi đã trò chuyện
+  - Màn bắt đầu: hero → ô nhập (nổi chồng lên hero) → tối đa 2 gợi ý câu hỏi → "Các bước tiếp theo" (thu gọn) → disclaimer
+  - Khi trò chuyện: hội thoại → gợi ý tầm soát → đặt lịch → thông tin còn thiếu → thông tin đã ghi nhận → ô nhập → disclaimer
+  - Ô nhập dính đáy khi trò chuyện; riêng red-flag thì KHÔNG dính, để không che cảnh báo và nút đặt lịch
+  - Sau mỗi lượt, cuộn câu hỏi mới nhất lên đầu màn hình
+  - Bậc 1 (`Card tier="featured"`): "Gợi ý tầm soát theo hướng dẫn" và "Đặt lịch"; ngoài ra chỉ đóng khung cảnh báo và ô nhập
 
-Bubble User:
-  - Căn phải
-  - bg-brand-600, text-white, rounded-2xl rounded-br-md
-  - max-width: 80%
+Tin nhắn (text-base):
+  - Người dùng: căn phải, bg-teal-700, chữ trắng, max-w 85%, không avatar
+  - Trợ lý: chữ trần, không bong bóng, không avatar
 
-Bubble AI:
-  - Căn trái
-  - bg-slate-100, text-slate-800, rounded-2xl rounded-bl-md
-  - max-width: 85%
-  - Nếu có sources: hiển thị chips nhỏ "📄 Nguồn" bên dưới bubble, bấm mở rộng xem chi tiết
-  - Nếu insufficient_evidence: thêm note nhỏ màu amber bên dưới
-
-Avatar:
-  - User: Vòng tròn nhỏ (h-7 w-7) có chữ viết tắt tên, bg-brand-100 text-brand-700
-  - AI: Vòng tròn nhỏ (h-7 w-7) có icon Bot/Sparkles, bg-slate-200 text-slate-600
-
-Quick Prompts (Gợi ý câu hỏi):
-  - Hiển thị khi chưa có tin nhắn nào hoặc sau mỗi câu trả lời AI
-  - Dạng chip/pill nhỏ: border border-slate-200 rounded-full px-3 py-1.5 text-sm
-  - Hover: bg-brand-50 border-brand-300
-  - Ví dụ: "Ai nên tầm soát ung thư vú?", "Chụp nhũ ảnh có đau không?"
-
-Typing indicator:
-  - 3 chấm nhấp nháy trong bubble AI khi đang chờ API response
+Gợi ý (SuggestionRow, các dòng trong một thẻ bậc 1):
+  - Viền trái 4px và ô icon (CancerIcon) theo màu nhận diện của bệnh
+  - Luôn hiện: tên bệnh, yếu tố nguy cơ tăng, phương pháp, chu kỳ, lưu ý (`note`), nút nguồn
+  - Trong "Chi tiết": độ tuổi, lý do áp dụng
+  - Màn bác sĩ dùng SuggestionCard đầy đủ, không thu gọn
 ```
+
+**Luôn hiện, KHÔNG được đưa vào phần thu gọn:**
+
+| Nội dung | Cách hiện |
+|---|---|
+| Disclaimer | `<Disclaimer text>` (mọi trang dùng chung một dạng): một dòng ngắn 12px ở cuối trang (dưới ô nhập khi trò chuyện), `role="note"`; "Xem chi tiết" mở nguyên văn từ API và `CLINICAL_REVIEW_NOTICE`. Mỗi trang một cái |
+| Red-flag | Mở đầy đủ ngay dưới câu hỏi vừa gửi, `role="alert"`, kèm 115; không kèm gợi ý tầm soát |
+| Nguồn | Nút "n nguồn" (`SourceList inline`) ở câu trả lời mới nhất và từng gợi ý |
+| Mức < 3 | `LevelChip` cạnh nút Gửi (mức 1, 2: vàng + icon cảnh báo; mức 3: trắng); bấm mở phần chọn mức có câu cảnh báo đầy đủ; nhãn "không có lớp bảo vệ" dưới từng câu trả lời |
+
+**Thiếu căn cứ (`insufficient_evidence`):** chỉ hiện câu trả lời (đã khuyên trao đổi với bác sĩ), không khung cảnh báo. Navigator thêm một
+dòng chữ có liên kết "Trả lời bảng hỏi nhanh", trừ khi `ResultPanel` đã có nút này hoặc đang red-flag.
+
+**Câu trả lời:** hiển thị qua `RichText` (`SimpleMarkdown.tsx`): `**đậm**` và gạch đầu dòng; không in dấu `**` ra màn hình.
+
+**Đặt lịch:** trợ lý không nhận đặt lịch trong hội thoại. Dưới câu trả lời luôn có thẻ đặt lịch (`BookingCta`) hoặc một dòng
+liên kết "Đăng ký hoặc Đăng nhập" (`BookingHintLine`), kể cả ở mức 1–2; trừ red-flag vì cảnh báo đã có nút riêng.
+
+**Thu gọn:** chọn mức và mô hình, bảng so sánh mức, số lượt đã dùng (trong "Tuỳ chọn"); tên mô hình và thời gian trả lời;
+thông tin đã ghi nhận và yếu tố nguy cơ; hành trình tại bệnh viện. Khi còn 3 lượt trở xuống thì hiện cạnh ô nhập.
+
+**Màu cảnh báo:** đỏ chỉ dành cho red-flag; amber cho mọi cảnh báo khác, kể cả mức < 3.
 
 ### 5.4 Survey / Questionnaire (Khảo sát nguy cơ)
 
 ```
 Layout:
-  - Wizard dạng single-question-per-step (đã có)
-  - Progress bar ở trên: dạng thanh ngang, hiển thị "Bước 2/8", có animation width transition
+  - Thay toàn bộ vùng chat và ô nhập; một câu mỗi màn
+  - Trên cùng: "Bảng hỏi nhanh" + nút Đóng, rồi "Câu 2/8" và thanh tiến độ
+  - Câu hỏi: text-xl font-semibold
 
-Question Card:
-  - Card lớn chính giữa, max-w-2xl mx-auto
-  - Câu hỏi: text-lg font-semibold, cỡ lớn rõ ràng
-
-Option Cards (cho câu hỏi single/multi choice):
-  - Dạng card lựa chọn lớn (KHÔNG radio button nhỏ xíu)
-  - Mỗi option: border border-slate-200 rounded-lg p-4 cursor-pointer
-  - Hover: border-brand-300 bg-brand-50
-  - Selected: border-brand-500 bg-brand-50 ring-2 ring-brand-500/20
-  - Có icon CheckCircle hiện ra khi selected
+Option Cards (single/multi choice):
+  - Cao tối thiểu 52px, text-base, border border-cyan-200 rounded-lg
+  - Hover: .card-interactive (viền cyan-500)
+  - Selected: border-teal-500 bg-teal-50 ring-2 ring-teal-500/20 + icon CheckCircle2
 
 Navigation:
-  - Nút "Tiếp" (Primary) bên phải
-  - Nút "Quay lại" (Ghost) bên trái
-  - Responsive: full-width trên mobile
+  - "Tiếp" (Primary) bên phải; "Quay lại" và "Bỏ qua" (Ghost)
+  - Full-width trên mobile
 ```
 
 ### 5.5 Dashboard Bác sĩ
 
 ```
-Metrics cards:
-  - Grid 3 cột (responsive)
-  - Mỗi card: icon + số lớn (text-2xl font-bold) + label nhỏ
-  - Card "Chờ duyệt" có border-l-4 border-l-warning nếu count > 0
-  - Card "Red-flag" có border-l-4 border-l-danger nếu count > 0
+Trang bác sĩ hỗ trợ chỉ có việc cần làm: hàng chờ, nhắc lịch đến hạn.
+KHÔNG hiện chỉ số vận hành, nhật ký agent, trace (dành cho nhóm phát triển: Langfuse, API).
 
 Session list:
   - Mỗi item: tên bệnh nhân (font-medium) + ngày tạo (text-xs text-secondary) + badge trạng thái
   - Red-flag items: có subtle bg-red-50 nền nhẹ toàn hàng
-  - Hover: shadow-md, transition nhanh
+  - Hover: chỉ khi cả hàng bấm được (.card-interactive)
 
 Filter tabs:
-  - Pill tabs ngang (giữ nguyên nhưng đổi style)
-  - Active: bg brand-600, text white (Patient) HOẶC bg doctor-600, text white (Doctor)
-  - Inactive: bg-slate-100, text-slate-600, hover bg-slate-200
+  - SubTabs tone="doctor" (mục 5.0)
 ```
 
 ### 5.6 PlanTable (Bảng khuyến nghị tầm soát)
@@ -363,7 +432,7 @@ Desktop (md+):
   - Dạng bảng rõ ràng, header cố định
   - Cột: Phương pháp | Tuổi bắt đầu | Chu kỳ | Ngày hẹn | Lý do | Nguồn
   - Hàng highlight: nếu next_due trong 30 ngày → bg-amber-50
-  - Hàng priority cao → border-l-4 border-l-brand-500
+  - Viền bảng cyan-200, đầu bảng cyan-50/cyan-900; viền trái mỗi hàng và ô icon theo màu bệnh
 
 Mobile:
   - Chuyển sang dạng card stack (mỗi hàng = 1 card)
@@ -426,7 +495,7 @@ Mobile-first: Viết CSS/class cho mobile trước, dùng sm:/md:/lg: để nân
 **Layout rules:**
 - Navigation: Ngang trên md+, hamburger menu trên mobile (chưa triển khai — kế hoạch tuần sau).
 - Dashboard grid: 1 cột mobile, 2 cột sm, 3-4 cột md+.
-- Chat: Full-width trên mobile, max-w-3xl trên desktop.
+- Navigator: một cột, full-width trên mobile, max-w-2xl trên desktop.
 - Survey: max-w-2xl centered mọi breakpoint.
 
 ---
@@ -436,13 +505,14 @@ Mobile-first: Viết CSS/class cho mobile trước, dùng sm:/md:/lg: để nân
 ```
 frontend/src/
 ├── app/                              # Next.js App Router pages
+│   ├── fonts/                        # Be Vietnam Pro (woff2 + fonts.css + OFL.txt)
 │   ├── globals.css                   # Design tokens, base styles, component classes
 │   ├── layout.tsx                    # Root layout (font import, metadata)
 │   ├── page.tsx                      # Navigator công khai (ẩn danh)
 │   ├── login/page.tsx                # Đăng nhập (+ claim phiên tư vấn)
 │   ├── register/page.tsx             # Đăng ký (gắn phiên tư vấn)
 │   ├── doctor/                       # Khu vực Bác sĩ — RoleGuard("doctor")
-│   │   ├── page.tsx                  # Hàng chờ lịch hẹn + metrics + agent runs
+│   │   ├── page.tsx                  # Hàng chờ lịch hẹn + nhắc lịch đến hạn
 │   │   ├── encounters/[id]/page.tsx  # Lần khám: brief Copilot, hỏi Copilot, sửa & duyệt kế hoạch
 │   │   └── patients/                 # Danh sách + hồ sơ xuyên suốt bệnh nhân
 │   └── patient/                      # Khu vực Bệnh nhân — RoleGuard("patient")
@@ -454,10 +524,10 @@ frontend/src/
 │       ├── visits/[id]/page.tsx      # Kết luận + kế hoạch đã duyệt + hỏi đáp
 │       ├── education/page.tsx        # Tài liệu giáo dục
 │       └── reminders/page.tsx        # Lịch nhắc
-├── components/                       # Disclaimer, RedFlagAlert, PlanTable, SourceList, RecordTimeline, RoleGuard, ui.tsx…
+├── components/                       # Button, Card, Tabs, Disclosure (dùng chung), Disclaimer, RedFlagAlert, PlanTable, SourceList, RecordTimeline, RoleGuard, ui.tsx…
 │   ├── icons/                        # Barrel file export SVG icons
 │   ├── navigator/                    # NavigatorChat, QuickCheckForm, ResultPanel, SuggestionCard
-│   └── doctor/                       # BriefPanel, CopilotChat, MetricsCards, AgentRunsPanel, TraceEvents
+│   └── doctor/                       # BriefPanel, CopilotChat
 ├── lib/                              # api.ts (client + mock switch), auth.ts, consult.ts, errors.ts, format.ts, labels.ts
 ├── mocks/                            # engine.ts, fixtures.ts, handlers.ts
 └── types/
@@ -515,15 +585,17 @@ Trước khi submit code frontend, kiểm tra:
   - Không ghép nhãn dạng `'WORD — fragment'`; dùng dấu hai chấm hoặc subtitle.
   - Không dùng `font-mono` tùy tiện cho nhãn dữ liệu nhỏ.
   - Không gắn ký tự mũi tên (`→`, `›`, `↗`) vào văn bản; dùng icon SVG (`<ChevronRight />`, `<ExternalLink />`).
-- [ ] **Bảng màu đúng**: Không dùng blue-600 mặc định; Patient dùng teal, Doctor dùng indigo
-- [ ] **Tỷ lệ 60-30-10**: Không thêm màu mới ngoài hệ thống token
+- [ ] **Bảng màu đúng** (mục 2.2, 3.1): teal cho hành động chính, cyan cho viền và focus, Doctor dùng indigo; đỏ chỉ red-flag, vàng chỉ cảnh báo
+- [ ] **Không mã màu rải rác**: màu mới phải khai báo trong `tailwind.config.ts`; màu `cancer.*` chỉ ở ô icon và viền trái
 - [ ] **Không animation tự phát**: Không `fade-in` class trên section containers; tôn trọng `prefers-reduced-motion`
-- [ ] **Không `active:scale-95`** trên nút bấm
+- [ ] **Hiệu ứng** theo bảng 2.3: thẻ không bấm được thì không có hover; thử với `prefers-reduced-motion`
+- [ ] **Bậc nổi bật**: tối đa 1–2 thẻ `featured` mỗi màn
 - [ ] **Touch target & Cursor**: Chiều cao nút tối thiểu 42-44px trên mobile; có `cursor-pointer` trên mọi phần tử bấm được
 - [ ] **Skeleton loading**: Có thay spinner cho trang có fetch data
 - [ ] **Empty state actionable**: Có SVG icon + giải thích rõ ràng + nút hành động (CTA), không để màn hình cụt
 - [ ] **Focus visible**: Tab qua các phần tử tương tác, outline phải hiện rõ
 - [ ] **Responsive**: Kiểm tra trên 375px (mobile) và 1280px (desktop)
+- [ ] **Navigator**: một nút chính mỗi màn; các mục "luôn hiện" ở 5.3 không nằm trong phần thu gọn
 - [ ] **Copy y tế**: Giọng điệu bình tĩnh, không dọa dẫm, thông tin rõ ràng
 
 ---
@@ -536,7 +608,6 @@ Trước khi submit code frontend, kiểm tra:
 | `react` 18.x | UI Library | ✅ Đã có |
 | `tailwindcss` 3.x | Utility CSS | ✅ Đã có |
 | `lucide-react` | Icon library | ✅ Đã cài đặt |
-| `@fontsource/inter` | Font Inter local | 📦 Tùy chọn (hoặc dùng `next/font`) |
 | `clsx` hoặc `tailwind-merge` | Class name utils | 📦 Tùy chọn |
 
 **KHÔNG được cài** các thư viện UI nặng (MUI, Chakra, Ant Design, shadcn/ui) — dự án dùng Tailwind thuần để giữ bundle nhỏ và kiểm soát hoàn toàn thiết kế.

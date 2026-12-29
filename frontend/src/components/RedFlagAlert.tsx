@@ -18,7 +18,7 @@ export function RedFlagAlert({
   return (
     <section
       role="alert"
-      className="space-y-4 rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-red-50/60 p-4 sm:p-5"
+      className="space-y-4 rounded-2xl border border-l-4 border-red-500 bg-red-50/60 p-4 sm:p-6"
     >
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-700">
@@ -46,11 +46,11 @@ export function RedFlagAlert({
                 }`}
               >
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                {f.severity === "urgent" ? "Khám trong vài ngày" : "Khám trong vài tuần"}
+                {f.severity === "urgent" ? "Khám trong vài ngày" : "Nên khám sớm"}
               </span>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="font-semibold text-slate-900">{f.symptom}</p>
-                <p className="text-xs leading-relaxed text-slate-600">{f.advice}</p>
+                <p className="text-sm leading-relaxed text-slate-800">{f.advice}</p>
               </div>
             </li>
           ))}

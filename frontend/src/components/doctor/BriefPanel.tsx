@@ -97,8 +97,8 @@ export function BriefPanel({
                     type="button"
                     onClick={() => onFactClick(f.event_ids)}
                     aria-pressed={selected}
-                    className={`w-full cursor-pointer rounded-lg border p-3 text-left text-sm transition-colors ${
-                      selected ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white hover:border-indigo-300"
+                    className={`card-interactive w-full rounded-lg border p-3 text-left text-sm ${
+                      selected ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white"
                     }`}
                   >
                     <span className="block text-slate-800">{f.text}</span>

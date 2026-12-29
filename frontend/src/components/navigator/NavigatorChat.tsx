@@ -1,5 +1,6 @@
 "use client";
-import { FormEvent, KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { RichText } from "@/components/SimpleMarkdown";
+import { FormEvent, KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from "react";
 import type {
   Answer,
   CertaintyLevelsOut,
@@ -8,6 +9,7 @@ import type {
   NavigatorMessageIn,
   Questionnaire,
   ServiceOut,
+  Source,
   UserOut,
 } from "@/types/api";
 import { api } from "@/lib/api";
@@ -15,24 +17,22 @@ import { getUser, onSessionExpired } from "@/lib/auth";
 import { clearConsult, getStoredConsult, saveConsult, type StoredConsult } from "@/lib/consult";
 import { errorMessage, isStatus } from "@/lib/errors";
 import { DEFAULT_DISCLAIMER } from "@/lib/labels";
-import { initials } from "@/lib/format";
 import { Disclaimer } from "@/components/Disclaimer";
 import { SourceList } from "@/components/SourceList";
+import { Button } from "@/components/Button";
+import { Collapse, DisclosureChevron } from "@/components/Disclosure";
+import { TypingDots } from "@/components/TypingDots";
 import { InlineError, SkeletonList } from "@/components/ui";
+import { NavigatorHero } from "@/components/navigator/NavigatorHero";
 import { QuickCheckForm, valuesFromIntake } from "@/components/navigator/QuickCheckForm";
-import { ResultPanel } from "@/components/navigator/ResultPanel";
-import { CertaintySelector, certaintyBadge } from "@/components/navigator/CertaintySelector";
-import { AlertTriangle, Bot, ChevronDown, ListChecks, RefreshCw, Send, User } from "@/components/icons";
+import { hasBookingAction, RedFlagResultAlert, ResultPanel } from "@/components/navigator/ResultPanel";
+import { CertaintySelector, FULL_LEVEL, LevelChip, certaintyBadge } from "@/components/navigator/CertaintySelector";
+import { AlertTriangle, ListChecks, RefreshCw, Send, Settings } from "@/components/icons";
 
 const QUICK_PROMPTS = [
   "Tôi 45 tuổi, nữ, mẹ từng bị ung thư vú",
   "Ai nên tầm soát ung thư đại trực tràng?",
-  "Tôi nam 58 tuổi, hút thuốc 30 gói-năm",
-  "Chụp nhũ ảnh có đau không?",
 ];
-
-const WELCOME =
-  "Xin chào! Mình là trợ lý tầm soát ung thư của bệnh viện. Bạn có thể hỏi về loại ung thư nên tầm soát, độ tuổi bắt đầu và tần suất, hoặc cho mình biết tuổi, giới tính và tiền sử gia đình để nhận gợi ý theo hướng dẫn chuyên môn. Mình không chẩn đoán bệnh; nếu bạn có triệu chứng bất thường, hãy cho mình biết để được hướng dẫn đi khám sớm.";
 
 const MAX_LEN = 2000;
 
@@ -51,10 +51,21 @@ function currentOwner(): string | null {
  * - Bệnh nhân đã đăng nhập: phiên tạo bằng Bearer (gắn tài khoản), CTA dẫn thẳng tới đặt lịch.
  * - Mã phiên chỉ bị xoá khi backend xác nhận phiên không còn truy cập được (401/404); lỗi mạng/máy chủ thì giữ lại
  *   để thử lại, vì backend chỉ trả `access_token` một lần.
+ * - Bố cục một cột (SKILL.md 5.3): `intro` và `outro` chỉ hiện ở màn bắt đầu; mỗi màn một nút chính.
  */
-export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
+export function NavigatorChat({
+  mode,
+  intro,
+  outro,
+}: {
+  mode: "public" | "patient";
+  intro?: ReactNode;
+  outro?: ReactNode;
+}) {
   const [user, setUser] = useState<UserOut | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [restoring, setRestoring] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [consult, setConsult] = useState<ConsultationOut | null>(null);
   const [consultToken, setConsultToken] = useState<string | null>(null);
   /** Phiên đã lưu nhưng chưa tải lại được (lỗi mạng/máy chủ): tin nhắn kế tiếp vẫn gửi vào phiên này. */
@@ -64,7 +75,7 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("");
   const [certainty, setCertainty] = useState<CertaintyLevelsOut | null>(null);
-  const [selectedLevel, setSelectedLevel] = useState<number>(5);
+  const [selectedLevel, setSelectedLevel] = useState<number>(FULL_LEVEL);
   const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -72,15 +83,15 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const [pending, setPending] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const latestQuestionRef = useRef<HTMLLIElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const resultRef = useRef<HTMLDivElement>(null);
 
   const patient = user?.role === "patient" ? user : null;
   const storageOwner = patient?.id ?? null;
 
   const restore = useCallback((stored: StoredConsult, owner: string | null) => {
     setInitializing(true);
+    setRestoring(true);
     setRestoreError("");
     api
       .getConsultation(stored.id, stored.access_token)
@@ -100,7 +111,10 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
           setRestoreError(errorMessage(err, "Chưa tải lại được cuộc trò chuyện trước đó."));
         }
       })
-      .finally(() => setInitializing(false));
+      .finally(() => {
+        setInitializing(false);
+        setRestoring(false);
+      });
   }, []);
 
   // Khôi phục phiên đang dở (nếu còn hợp lệ)
@@ -142,12 +156,12 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
     [],
   );
 
-  // Cuộn khung chat xuống cuối (chỉ cuộn trong khung, không cuộn cả trang)
+  // Đưa câu hỏi mới nhất lên đầu màn hình để đọc câu trả lời từ đầu
   const messageCount = consult?.messages.length ?? 0;
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messageCount, pending, sending, showForm]);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    latestQuestionRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [messageCount, pending, showForm]);
 
   const ensureConsult = useCallback(async (): Promise<{ id: string; token: string | null }> => {
     if (consult) return { id: consult.id, token: consultToken };
@@ -226,13 +240,11 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
       { answers, ...turnOptions() },
       `Đã trả lời bảng hỏi nhanh (${answers.length} câu).`,
     );
-    if (ok) {
-      setShowForm(false);
-      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (ok) setShowForm(false);
   }
 
   async function openQuickCheck() {
+    setError("");
     setShowForm(true);
     if (questionnaire) return;
     setFormLoading(true);
@@ -272,55 +284,49 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
   const messages = consult?.messages ?? [];
   const reply = consult?.last_reply ?? null;
   const lastAssistantIndex = messages.map((m) => m.role).lastIndexOf("assistant");
-  const redFlag = Boolean(reply?.red_flag.detected);
-  const initial = patient ? initials(patient.full_name) : null;
+  // Tin đang gửi nằm chung danh sách: khi có câu trả lời, bong bóng giữ nguyên key nên không chạy lại hiệu ứng
+  const thread: ConsultationOut["messages"] =
+    pending === null ? messages : [...messages, { role: "user", content: pending, at: "" }];
+  const lastUserIndex = thread.map((m) => m.role).lastIndexOf("user");
   const limitReached = Boolean(consult?.turn_limit_reached);
+  const started = messages.length > 0 || pending !== null;
+  const showStart = !started && !restoring && !showForm;
+  const redFlag = Boolean(reply?.red_flag.detected);
+  // Red-flag: ô nhập không dính đáy để không che cảnh báo và nút đặt lịch ưu tiên
+  const composerSticky = started && !redFlag;
+  const sendIsPrimary = !hasBookingAction(reply);
+  const busy = sending || initializing;
+  const turnsUsed = consult?.turn_count ?? 0;
+  const turnsLeft = consult ? consult.max_turns - consult.turn_count : null;
+  const hasOptions = Boolean(certainty) || models.length > 1 || turnsUsed > 0;
+  const disclaimer = <Disclaimer text={reply?.disclaimer ?? DEFAULT_DISCLAIMER} />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <section
-        className="card flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-20 lg:col-span-3 lg:self-start"
-        aria-labelledby="navigator-title"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-              <Bot className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 id="navigator-title" className="text-sm font-semibold text-slate-900">
-                Trợ lý tầm soát (Navigator)
-              </h2>
-              <p className="text-xs text-slate-500">Trả lời theo hướng dẫn chuyên môn có trích nguồn</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {!showForm && !limitReached && (
-              <button type="button" onClick={() => void openQuickCheck()} className="btn-secondary min-h-[36px] px-3 text-xs">
-                <ListChecks className="h-4 w-4" aria-hidden="true" />
-                Bảng hỏi nhanh
-              </button>
-            )}
-            {(consult || unrestored) && (
-              <button
-                type="button"
-                onClick={resetConversation}
-                disabled={sending}
-                className="btn-ghost min-h-[36px] px-2.5 text-xs"
-                aria-label="Bắt đầu cuộc trò chuyện mới"
-              >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Trò chuyện mới</span>
-              </button>
-            )}
-          </div>
-        </header>
+    <div className="mx-auto w-full max-w-2xl">
+      {/* Vùng nội dung phía trên ô nhập */}
+      <div>
+        {showStart && intro}
+        {!showStart && (
+          <NavigatorHero
+            compact
+            title="Trợ lý tầm soát"
+            action={
+              (consult || unrestored) && !showForm ? (
+                <Button onClick={resetConversation} disabled={sending} variant="quiet" className="text-white hover:text-cyan-100">
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Trò chuyện mới
+                </Button>
+              ) : null
+            }
+          />
+        )}
 
-        <div ref={scrollRef} className="h-[28rem] overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
-          {initializing ? (
-            <SkeletonList rows={3} height="h-14" />
-          ) : showForm ? (
-            formLoading || !questionnaire ? (
+        {restoring ? (
+          <SkeletonList rows={3} height="h-14" />
+        ) : showForm ? (
+          <div className="space-y-8 pb-8">
+            {error && <InlineError message={error} />}
+            {formLoading || !questionnaire ? (
               <SkeletonList rows={4} height="h-12" />
             ) : (
               <QuickCheckForm
@@ -330,162 +336,224 @@ export function NavigatorChat({ mode }: { mode: "public" | "patient" }) {
                 onSubmit={(answers) => void sendAnswers(answers)}
                 onCancel={() => setShowForm(false)}
               />
-            )
-          ) : (
-            <ol className="space-y-4">
-              <AssistantBubble content={WELCOME} />
-              {messages.map((m, i) =>
-                m.role === "user" ? (
-                  <UserBubble key={i} content={m.content} initial={initial} />
-                ) : (
-                  <AssistantBubble
+            )}
+            {disclaimer}
+          </div>
+        ) : started ? (
+          <div className="space-y-8 pb-8">
+            <ol className="space-y-6" aria-label="Cuộc trò chuyện" aria-live="polite">
+              {thread.map((m, i) => {
+                if (m.role === "user") {
+                  return (
+                    <UserMessage
+                      key={i}
+                      content={m.content}
+                      itemRef={i === lastUserIndex ? latestQuestionRef : undefined}
+                    />
+                  );
+                }
+                const latest = i === lastAssistantIndex ? reply : null;
+                return (
+                  <AssistantMessage
                     key={i}
                     content={m.content}
                     model={m.model}
                     latencyMs={m.latency_ms}
                     level={m.certainty_level}
-                  >
-                    {i === lastAssistantIndex && reply && (
-                      <>
-                        {reply.insufficient_evidence && (
-                          <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
-                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            Chưa đủ tài liệu hướng dẫn để trả lời có căn cứ; bạn nên hỏi trực tiếp bác sĩ.
-                          </p>
-                        )}
-                        <SourceList sources={reply.sources} />
-                      </>
-                    )}
-                  </AssistantBubble>
-                ),
-              )}
-              {pending && <UserBubble content={pending} initial={initial} />}
-              {sending && <TypingBubble />}
+                    sources={latest?.sources}
+                    alert={
+                      latest?.red_flag.detected && consult ? (
+                        <RedFlagResultAlert reply={latest} consultId={consult.id} isPatient={Boolean(patient)} />
+                      ) : null
+                    }
+                    onOpenQuickCheck={
+                      // ResultPanel đã có nút này khi còn thiếu thông tin; red-flag không mời làm bảng hỏi
+                      latest?.insufficient_evidence && !latest.red_flag.detected && latest.missing_info.length === 0
+                        ? () => void openQuickCheck()
+                        : undefined
+                    }
+                  />
+                );
+              })}
+              {sending && <TypingIndicator />}
             </ol>
-          )}
-        </div>
-
-        {redFlag && !showForm && (
-          <button
-            type="button"
-            onClick={() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="mx-4 mb-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-red-200 border-l-4 border-l-red-500 bg-red-50 px-3 py-2 text-left text-sm font-medium text-red-900 lg:hidden"
-          >
-            <span className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-              Có dấu hiệu cần khám sớm, xem hướng dẫn
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
-        )}
-
-        {!showForm && limitReached && (
-          <div className="border-t border-slate-200 bg-white px-4 py-3">
-            <TurnLimitNotice maxTurns={consult?.max_turns ?? 0} onRestart={resetConversation} disabled={sending} />
+            {!sending && (
+              <ResultPanel
+                reply={reply}
+                intake={consult?.intake ?? null}
+                consultId={consult?.id ?? null}
+                isPatient={Boolean(patient)}
+                services={services}
+                onOpenQuickCheck={() => void openQuickCheck()}
+              />
+            )}
           </div>
-        )}
+        ) : null}
+      </div>
 
-        {!showForm && !limitReached && (
-          <div className="border-t border-slate-200 bg-white px-4 py-3">
-            {messages.length === 0 && !initializing && (
-              <div className="mb-3 flex flex-wrap gap-2" aria-label="Gợi ý câu hỏi">
-                {QUICK_PROMPTS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => void sendMessage(p)}
-                    disabled={sending}
-                    className="cursor-pointer rounded-full border border-slate-200 px-3 py-1.5 text-left text-sm text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 disabled:opacity-50"
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            )}
-            {restoreError && unrestored && (
-              <div className="mb-3">
-                <InlineError message={restoreError} onRetry={() => restore(unrestored, storageOwner)} />
-              </div>
-            )}
-            {error && (
-              <div className="mb-3">
-                <InlineError message={error} />
-              </div>
-            )}
-            {certainty && (
-              <CertaintySelector
-                data={certainty}
-                value={selectedLevel}
-                onChange={setSelectedLevel}
-                disabled={sending || initializing}
-                idSuffix={mode}
-              />
-            )}
-            {models.length > 1 && (
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <label htmlFor={`navigator-model-${mode}`} className="font-medium text-slate-600">
-                  Mô hình trả lời
-                </label>
-                <select
-                  id={`navigator-model-${mode}`}
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  disabled={sending || initializing}
-                  className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60"
-                >
-                  {models.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <form onSubmit={onSubmit} className="flex items-end gap-2">
-              <label htmlFor={`navigator-input-${mode}`} className="sr-only">
-                Nhập câu hỏi cho trợ lý
-              </label>
-              <textarea
-                id={`navigator-input-${mode}`}
-                ref={inputRef}
-                rows={1}
-                maxLength={MAX_LEN}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={onKeyDown}
-                disabled={sending || initializing}
-                placeholder="Ví dụ: Tôi 50 tuổi, nam, có cần tầm soát gì không?"
-                className="input max-h-40 min-h-[44px] flex-1 resize-y rounded-xl"
-              />
-              <button
-                type="submit"
-                disabled={sending || initializing || !input.trim()}
-                className="btn-primary h-11 shrink-0 rounded-xl px-4"
-                aria-label="Gửi tin nhắn"
+      {/* Ô nhập: trong dòng ở màn bắt đầu, dính đáy khi đã trò chuyện */}
+      {!showForm && !restoring && (
+        <div
+          className={
+            composerSticky
+              ? "sticky bottom-0 z-20 -mx-4 border-t border-cyan-200 bg-surface/90 px-4 pb-2 pt-3 backdrop-blur-md"
+              : started
+                ? "pb-8"
+                : "relative -mt-8 px-3 sm:px-4"
+          }
+        >
+          {limitReached ? (
+            <TurnLimitNotice
+              maxTurns={consult?.max_turns ?? 0}
+              onRestart={resetConversation}
+              disabled={sending}
+              primary={sendIsPrimary}
+            />
+          ) : (
+            <div className="space-y-2">
+              {restoreError && unrestored && (
+                <div className="space-y-1">
+                  <InlineError message={restoreError} onRetry={() => restore(unrestored, storageOwner)} />
+                  {!started && (
+                    <Button onClick={resetConversation} disabled={sending} variant="quiet">
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      Trò chuyện mới
+                    </Button>
+                  )}
+                </div>
+              )}
+              {error && <InlineError message={error} />}
+              {turnsLeft !== null && turnsLeft > 0 && turnsLeft <= 3 && (
+                <p className="text-sm font-medium text-amber-800" role="status">
+                  Còn {turnsLeft} lượt trong cuộc hội thoại này.
+                </p>
+              )}
+              <form
+                onSubmit={onSubmit}
+                className="flex items-end gap-2 rounded-xl border border-cyan-200 bg-white p-2 shadow-featured transition-colors duration-200 focus-within:border-cyan-500 focus-within:ring-2 focus-within:ring-cyan-500/25 hover:border-cyan-500"
               >
-                {sending ? <span className="spinner" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-                <span className="hidden sm:inline">Gửi</span>
-              </button>
-            </form>
-            <p className="mt-2 text-xs text-slate-500">
-              Enter để gửi, Shift + Enter để xuống dòng. Không nhập số CCCD, số điện thoại hay thông tin định danh.
-            </p>
-            {consult && consult.turn_count > 0 && <TurnCounter consult={consult} />}
-          </div>
-        )}
-      </section>
+                <label htmlFor={`navigator-input-${mode}`} className="sr-only">
+                  Nhập câu hỏi cho trợ lý
+                </label>
+                <textarea
+                  id={`navigator-input-${mode}`}
+                  ref={inputRef}
+                  rows={started ? 1 : 2}
+                  maxLength={MAX_LEN}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  disabled={busy}
+                  placeholder="Nhập câu hỏi"
+                  className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:outline-none"
+                />
+                {certainty && (
+                  <LevelChip
+                    level={selectedLevel}
+                    expanded={showOptions}
+                    controls={`navigator-options-${mode}`}
+                    onClick={() => setShowOptions((v) => !v)}
+                  />
+                )}
+                <Button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  variant={sendIsPrimary ? "primary" : "secondary"}
+                  size="lg"
+                  className="shrink-0 px-4"
+                  aria-label="Gửi tin nhắn"
+                >
+                  {sending ? <span className="spinner" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+                  <span className="hidden sm:inline">Gửi</span>
+                </Button>
+              </form>
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <Button
+                  onClick={() => void openQuickCheck()}
+                  disabled={busy}
+                  variant={started ? "quiet" : "secondary"}
+                  size={started ? "md" : "lg"}
+                >
+                  <ListChecks className="h-4 w-4" aria-hidden="true" />
+                  Bảng hỏi nhanh
+                </Button>
+                {hasOptions && (
+                  <Button
+                    onClick={() => setShowOptions((v) => !v)}
+                    aria-expanded={showOptions}
+                    aria-controls={`navigator-options-${mode}`}
+                    variant="quiet"
+                  >
+                    <Settings className="h-4 w-4" aria-hidden="true" />
+                    Tuỳ chọn
+                    <DisclosureChevron open={showOptions} />
+                  </Button>
+                )}
+              </div>
+              {hasOptions && (
+                <Collapse open={showOptions} id={`navigator-options-${mode}`}>
+                  <div
+                    className={`card mb-1 space-y-4 border-cyan-200 p-4 ${started ? "max-h-[45vh] overflow-y-auto" : ""}`}
+                  >
+                  {certainty && (
+                    <CertaintySelector
+                      data={certainty}
+                      value={selectedLevel}
+                      onChange={setSelectedLevel}
+                      disabled={busy}
+                      idSuffix={mode}
+                    />
+                  )}
+                  {models.length > 1 && (
+                    <div>
+                      <label htmlFor={`navigator-model-${mode}`} className="label">
+                        Mô hình trả lời
+                      </label>
+                      <select
+                        id={`navigator-model-${mode}`}
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value)}
+                        disabled={busy}
+                        className="input disabled:opacity-60"
+                      >
+                        {models.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {consult && turnsUsed > 0 && <TurnCounter consult={consult} />}
+                  </div>
+                </Collapse>
+              )}
+            </div>
+          )}
+          {started && <div className="pt-1">{disclaimer}</div>}
+        </div>
+      )}
 
-      <aside ref={resultRef} id="navigator-result" className="min-w-0 scroll-mt-24 space-y-4 lg:col-span-2" aria-label="Kết quả tham khảo">
-        <ResultPanel
-          reply={reply}
-          intake={consult?.intake ?? null}
-          consultId={consult?.id ?? null}
-          isPatient={Boolean(patient)}
-          services={services}
-          onOpenQuickCheck={() => void openQuickCheck()}
-        />
-        <Disclaimer text={reply?.disclaimer ?? DEFAULT_DISCLAIMER} />
-      </aside>
+      {/* Phần dưới ô nhập, chỉ ở màn bắt đầu */}
+      {showStart && (
+        <div className="mt-8 space-y-6 pb-8">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Gợi ý câu hỏi">
+            {QUICK_PROMPTS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => void sendMessage(p)}
+                disabled={busy}
+                className="card-interactive min-h-[44px] rounded-full border border-cyan-200 bg-white px-4 py-2 text-left text-sm text-slate-700 shadow-rest disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          {outro}
+          {disclaimer}
+        </div>
+      )}
     </div>
   );
 }
@@ -496,97 +564,126 @@ function formatLatency(ms?: number | null): string | null {
   return `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 }
 
-function AssistantBubble({
+/** Câu trả lời của trợ lý: chữ trần; cảnh báo đứng trước nội dung, mức và nguồn luôn hiện bên dưới. */
+function AssistantMessage({
   content,
   model,
   latencyMs,
   level,
-  children,
+  sources = [],
+  alert,
+  onOpenQuickCheck,
 }: {
   content: string;
   model?: string | null;
   latencyMs?: number | null;
   level?: number | null;
-  children?: ReactNode;
+  sources?: Source[];
+  alert?: ReactNode;
+  /** Có khi trợ lý thiếu căn cứ: thêm một dòng gợi ý nhẹ, không dùng khung cảnh báo. */
+  onOpenQuickCheck?: () => void;
 }) {
+  const [showDetails, setShowDetails] = useState(false);
   const latencyText = formatLatency(latencyMs);
   const badge = certaintyBadge(level);
+  const hasDetails = Boolean(model || latencyText);
   return (
-    <li className="flex items-start gap-2.5">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-        <Bot className="h-4 w-4" aria-hidden="true" />
-        <span className="sr-only">Trợ lý:</span>
-      </span>
-      <div className="min-w-0 max-w-[85%] space-y-2">
-        <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-4 py-2.5 text-sm leading-relaxed text-slate-800">
-          {content}
-        </div>
-        {(model || latencyText || badge) && (
-          <p className="px-1 text-[11px] text-slate-500">
+    <li className={`space-y-4 ${alert ? "" : "animate-rise"}`}>
+      {alert}
+      <div>
+        <span className="sr-only">Trợ lý: </span>
+        {/* Ô cảnh báo red-flag đã chứa đủ nội dung (khoa, thời điểm, 115): không lặp lại bằng chữ bên dưới. */}
+        {!alert && (
+          <div className="text-base leading-relaxed text-slate-800">
+            <RichText source={content} />
+          </div>
+        )}
+        {onOpenQuickCheck && (
+          <p className="mt-2 text-base leading-relaxed text-slate-600">
+            <button
+              type="button"
+              onClick={onOpenQuickCheck}
+              className="cursor-pointer font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800"
+            >
+              Trả lời bảng hỏi nhanh
+            </button>{" "}
+            để nhận thêm thông tin.
+          </p>
+        )}
+        {(badge || hasDetails || sources.length > 0) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-5">
+            <SourceList sources={sources} inline />
             {badge && (
               <span
-                className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${
-                  badge.unguarded ? "bg-rose-100 text-rose-800" : "bg-teal-50 text-teal-800"
+                className={`badge ${
+                  badge.unguarded ? "border border-amber-300 bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"
                 }`}
-                title={badge.unguarded ? "Không có lớp bảo vệ — câu trả lời nguyên văn của mô hình" : "Đầy đủ lớp bảo vệ"}
               >
+                {badge.unguarded && <AlertTriangle className="h-3 w-3" aria-hidden="true" />}
                 {badge.text}
               </span>
             )}
-            {[model, latencyText].filter(Boolean).join(" · ")}
-          </p>
+            {hasDetails && (
+              <Button
+                onClick={() => setShowDetails((v) => !v)}
+                aria-expanded={showDetails}
+                variant="quiet"
+              >
+                Chi tiết
+                <DisclosureChevron open={showDetails} />
+              </Button>
+            )}
+            {hasDetails && (
+              <Collapse open={showDetails} className="order-last basis-full">
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-500">
+                {model && (
+                  <div className="flex gap-1.5">
+                    <dt>Mô hình:</dt>
+                    <dd className="text-slate-700">{model}</dd>
+                  </div>
+                )}
+                {latencyText && (
+                  <div className="flex gap-1.5">
+                    <dt>Thời gian:</dt>
+                    <dd className="text-slate-700">{latencyText}</dd>
+                  </div>
+                )}
+              </dl>
+              </Collapse>
+            )}
+          </div>
         )}
-        {children}
       </div>
     </li>
   );
 }
 
-function UserBubble({ content, initial }: { content: string; initial: string | null }) {
+function UserMessage({ content, itemRef }: { content: string; itemRef?: Ref<HTMLLIElement> }) {
   return (
-    <li className="flex items-start justify-end gap-2.5">
-      <div className="min-w-0 max-w-[80%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-teal-700 px-4 py-2.5 text-sm leading-relaxed text-white">
+    <li ref={itemRef} className="flex animate-rise scroll-mt-32 justify-end">
+      <div className="min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-teal-700 px-4 py-2.5 text-base leading-relaxed text-white">
         <span className="sr-only">Bạn: </span>
         {content}
       </div>
-      <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-semibold text-teal-700"
-        aria-hidden="true"
-      >
-        {initial ?? <User className="h-4 w-4" aria-hidden="true" />}
-      </span>
     </li>
   );
 }
 
-function TypingBubble() {
+function TypingIndicator() {
   return (
-    <li className="flex items-start gap-2.5" aria-label="Trợ lý đang soạn trả lời">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-        <Bot className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3">
-        <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:0.15s]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:0.3s]" />
-      </div>
+    <li>
+      <TypingDots label="Trợ lý đang soạn trả lời" />
     </li>
   );
 }
 
-/** Số lượt đã dùng; báo khi các lượt cũ đã được tóm tắt và khi sắp hết lượt. */
+/** Số lượt đã dùng và ghi chú khi các lượt cũ đã được tóm tắt (nằm trong "Tuỳ chọn"). */
 function TurnCounter({ consult }: { consult: ConsultationOut }) {
-  const left = consult.max_turns - consult.turn_count;
-  const summarized = consult.turn_count > consult.history_window_turns;
   return (
-    <p className="mt-1 text-xs text-slate-500" aria-live="polite">
-      Lượt {consult.turn_count}/{consult.max_turns}
-      {summarized && (
-        <> · Các lượt trước {consult.history_window_turns} lượt gần nhất đã được tóm tắt để trợ lý ghi nhớ.</>
-      )}
-      {left > 0 && left <= 3 && (
-        <span className="font-medium text-amber-700"> Còn {left} lượt trong cuộc hội thoại này.</span>
-      )}
+    <p className="text-sm text-slate-600">
+      Đã dùng {consult.turn_count}/{consult.max_turns} lượt.
+      {consult.turn_count > consult.history_window_turns &&
+        ` Trợ lý nhớ nguyên văn ${consult.history_window_turns} lượt gần nhất, các lượt trước được tóm tắt.`}
     </p>
   );
 }
@@ -595,25 +692,28 @@ function TurnLimitNotice({
   maxTurns,
   onRestart,
   disabled,
+  primary,
 }: {
   maxTurns: number;
   onRestart: () => void;
   disabled: boolean;
+  primary: boolean;
 }) {
   return (
-    <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-      <p className="flex items-start gap-2 font-medium">
+    <div role="status" className="flex flex-col gap-3 py-1 sm:flex-row sm:items-center sm:justify-between">
+      <p className="flex items-start gap-2 text-sm font-medium text-amber-900">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
         Cuộc hội thoại đã đủ {maxTurns} lượt.
       </p>
-      <p className="mt-1 text-xs text-amber-800">
-        Mỗi cuộc hội thoại tối đa {maxTurns} lượt để trợ lý giữ đúng ngữ cảnh. Vui lòng bắt đầu cuộc hội thoại mới
-        để hỏi tiếp.
-      </p>
-      <button type="button" onClick={onRestart} disabled={disabled} className="btn-primary mt-2.5 min-h-[36px] px-3 text-xs">
+      <Button
+        onClick={onRestart}
+        disabled={disabled}
+        variant={primary ? "primary" : "secondary"}
+        size="lg"
+      >
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
         Bắt đầu cuộc hội thoại mới
-      </button>
+      </Button>
     </div>
   );
 }

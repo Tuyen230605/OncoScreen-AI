@@ -136,3 +136,9 @@ export const DEFAULT_DISCLAIMER =
 /** Lưu ý cho bác sĩ (mirror `COPILOT_DISCLAIMER_VI` của backend) khi trang không có `disclaimer` từ API. */
 export const COPILOT_DEFAULT_DISCLAIMER =
   "Công cụ hỗ trợ ra quyết định lâm sàng: tóm tắt hồ sơ và đối chiếu guideline có trích dẫn. AI không chẩn đoán và không diễn giải kết quả cận lâm sàng; bác sĩ chịu trách nhiệm chẩn đoán, chỉ định và phê duyệt kế hoạch trước khi gửi bệnh nhân.";
+
+/** Lịch tái khám bác sĩ hẹn (khác mục tầm soát định kỳ). Quy ước ở API_CONTRACT: `cancer_type = other`, method "Tái khám…". */
+export const isFollowUp = (r: { cancer_type: CancerType; method: string }): boolean =>
+  r.cancer_type === "other" && r.method.startsWith("Tái khám");
+export const reminderTopic = (r: { cancer_type: CancerType; method: string }): string =>
+  isFollowUp(r) ? "Bác sĩ hẹn" : cancerLabel(r.cancer_type);

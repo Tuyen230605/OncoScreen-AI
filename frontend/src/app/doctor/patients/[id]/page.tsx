@@ -96,9 +96,6 @@ export default function DoctorPatientRecordPage({ params }: { params: { id: stri
             </p>
           </header>
 
-          {/* Hồ sơ có hội thoại Navigator & kết quả Copilot → luôn kèm lưu ý (S6) */}
-          <Disclaimer text={record.encounters[0]?.disclaimer ?? COPILOT_DEFAULT_DISCLAIMER} variant="copilot" compact />
-
           <section className="card-padded">
             <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-900">
               <UserCircle className="h-5 w-5 text-indigo-600" aria-hidden="true" />
@@ -154,6 +151,9 @@ export default function DoctorPatientRecordPage({ params }: { params: { id: stri
               </section>
             </div>
           </div>
+
+          {/* Hồ sơ có hội thoại Navigator & kết quả Copilot → luôn kèm lưu ý (S6) */}
+          <Disclaimer text={record.encounters[0]?.disclaimer ?? COPILOT_DEFAULT_DISCLAIMER} />
         </>
       )}
     </div>

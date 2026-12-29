@@ -1,7 +1,8 @@
 "use client";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Answer, CancerType, IntakeProfile, Question, Questionnaire } from "@/types/api";
-import { ArrowLeft, ArrowRight, CheckCircle2, ListChecks, X } from "@/components/icons";
+import { Button } from "@/components/Button";
+import { ArrowLeft, ArrowRight, CheckCircle2, X } from "@/components/icons";
 
 export type AnswerValue = string | number | boolean | string[];
 export type QuickValues = Record<string, AnswerValue | undefined>;
@@ -56,10 +57,10 @@ export function valuesFromIntake(intake: IntakeProfile | null | undefined): Quic
 }
 
 const optionClass = (selected: boolean) =>
-  `flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
+  `card-interactive flex items-center justify-between gap-3 min-h-[52px] rounded-lg border px-4 py-3 text-base shadow-rest has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
     selected
       ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/20 font-medium text-teal-900"
-      : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50"
+      : "border-cyan-200 bg-white text-slate-700"
   }`;
 
 /** Bảng hỏi nhanh dạng wizard: một câu mỗi bước, có thanh tiến độ (SKILL.md 5.4). */
@@ -130,27 +131,24 @@ export function QuickCheckForm({
   const progress = Math.round(((index + 1) / visible.length) * 100);
 
   return (
-    <form onSubmit={next} className="space-y-5" aria-label="Bảng hỏi nhanh" noValidate>
+    <form onSubmit={next} className="space-y-8" aria-label="Bảng hỏi nhanh" noValidate>
       <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <ListChecks className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          Bảng hỏi nhanh
-        </p>
-        <button type="button" onClick={onCancel} className="btn-ghost min-h-0 px-2 py-1 text-xs" aria-label="Đóng bảng hỏi">
+        <h2 className="text-sm font-medium text-slate-600">Bảng hỏi nhanh</h2>
+        <Button variant="quiet" onClick={onCancel} className="px-2" aria-label="Đóng bảng hỏi">
           <X className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Quay lại trò chuyện</span>
-        </button>
+          Đóng
+        </Button>
       </div>
 
       <div>
-        <div className="mb-1.5 flex justify-between text-xs text-slate-500">
+        <div className="mb-2 flex justify-between text-sm text-slate-600">
           <span>
             Câu {index + 1}/{visible.length}
           </span>
           {!current.required && <span>Không bắt buộc</span>}
         </div>
         <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-cyan-100"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -161,10 +159,10 @@ export function QuickCheckForm({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {current.type === "number" || current.type === "text" ? (
           <>
-            <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-slate-900 outline-none">
+            <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-44 text-xl font-semibold leading-snug text-slate-900 outline-none">
               <label htmlFor={inputId}>{current.text}</label>
             </h3>
             {current.type === "number" ? (
@@ -174,7 +172,7 @@ export function QuickCheckForm({
                 inputMode="decimal"
                 min={0}
                 max={current.id === "age" ? 120 : undefined}
-                className={`input max-w-xs ${error ? "input-error" : ""}`}
+                className={`input max-w-xs text-base ${error ? "input-error" : ""}`}
                 value={typeof v === "number" ? v : ""}
                 onChange={(e) => setValue(current.id, e.target.value === "" ? undefined : Number(e.target.value))}
                 aria-invalid={Boolean(error)}
@@ -185,17 +183,16 @@ export function QuickCheckForm({
                 id={inputId}
                 rows={3}
                 maxLength={1000}
-                className="input resize-y"
+                className="input resize-y text-base"
                 value={typeof v === "string" ? v : ""}
                 onChange={(e) => setValue(current.id, e.target.value)}
-                placeholder="Mô tả ngắn gọn (không bắt buộc)"
               />
             )}
           </>
         ) : (
           <fieldset aria-describedby={error ? errorId : undefined}>
-            <legend className="mb-3 w-full">
-              <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-slate-900 outline-none">
+            <legend className="mb-4 w-full">
+              <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-44 text-xl font-semibold leading-snug text-slate-900 outline-none">
                 {current.text}
               </h3>
               {current.type === "multi_choice" && <span className="text-sm text-slate-500">Có thể chọn nhiều</span>}
@@ -273,20 +270,20 @@ export function QuickCheckForm({
       </div>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          className="btn-ghost"
+        <Button
+          variant="ghost"
+          size="lg"
           onClick={() => (index === 0 ? onCancel() : setStep(index - 1))}
           disabled={submitting}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {index === 0 ? "Huỷ" : "Quay lại"}
-        </button>
+        </Button>
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {!current.required && !isLast && (
-            <button
-              type="button"
-              className="btn-secondary"
+            <Button
+              variant="ghost"
+              size="lg"
               onClick={() => {
                 setValue(current.id, undefined);
                 setStep(index + 1);
@@ -294,9 +291,9 @@ export function QuickCheckForm({
               disabled={submitting}
             >
               Bỏ qua
-            </button>
+            </Button>
           )}
-          <button type="submit" className="btn-primary" disabled={submitting}>
+          <Button type="submit" variant="primary" size="lg" disabled={submitting}>
             {submitting ? (
               <>
                 <span className="spinner" aria-hidden="true" />
@@ -313,12 +310,9 @@ export function QuickCheckForm({
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
-          </button>
+          </Button>
         </div>
       </div>
-      <p className="text-xs text-slate-500">
-        Câu trả lời chỉ dùng để gợi ý mốc tầm soát theo hướng dẫn; trợ lý không chẩn đoán.
-      </p>
     </form>
   );
 }

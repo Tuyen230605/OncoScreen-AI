@@ -203,11 +203,11 @@ export function DateInput({
   }
 
   const segCls =
-    "bg-transparent text-center text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none";
+    "bg-transparent text-center text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none";
 
   return (
     <div
-      className={`input flex items-center justify-between gap-1 py-2 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20 ${className}`}
+      className={`input flex items-center justify-between gap-1 py-2 focus-within:border-cyan-500 focus-within:ring-2 focus-within:ring-cyan-500/25 ${className}`}
     >
       <div className="flex items-center gap-0.5 tabular-nums">
         <input

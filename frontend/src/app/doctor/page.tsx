@@ -4,13 +4,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { cancerLabel } from "@/lib/labels";
+import { reminderTopic } from "@/lib/labels";
 import { addDaysISO, formatDate, formatDateTime, todayISO } from "@/lib/format";
-import type { AppointmentOut, AppointmentStatus, MetricsOut, Page, ReminderOut } from "@/types/api";
-import { AgentRunsPanel } from "@/components/doctor/AgentRunsPanel";
+import type { AppointmentOut, AppointmentStatus, Page, ReminderOut } from "@/types/api";
 import { DateInput } from "@/components/DateInput";
-import { AgentIssues, MetricsCards } from "@/components/doctor/MetricsCards";
 import { AppointmentStatusBadge, PriorityBadge } from "@/components/StatusBadge";
+import { SubTabs } from "@/components/Tabs";
 import { EmptyState, InlineError, MetaDivider, SkeletonList } from "@/components/ui";
 import {
   Bell,
@@ -72,9 +71,9 @@ function QueueRow({
 
   return (
     <li
-      className={`space-y-3 rounded-lg border p-4 ${
+      className={`space-y-3 rounded-xl border p-4 shadow-rest ${
         urgent && appt.status !== "completed" && appt.status !== "cancelled"
-          ? "border-red-200 border-l-4 border-l-red-500 bg-red-50/40"
+          ? "border-red-200 border-l-4 border-l-red-500 bg-red-50"
           : "border-slate-200 bg-white"
       }`}
     >
@@ -118,7 +117,6 @@ function QueueRow({
                 max={addDaysISO(todayISO(), 180)}
                 value={date}
                 onChange={setDate}
-                className="focus-within:border-indigo-600 focus-within:ring-indigo-600/20"
               />
             </div>
             <button type="button" className="btn-secondary" onClick={() => void confirm()} disabled={busy !== null || !date}>
@@ -154,14 +152,12 @@ function QueueRow({
   );
 }
 
-/** Dashboard bác sĩ: hàng chờ lịch hẹn (ưu tiên trước), chỉ số vận hành, nhật ký agent. */
+/** Trang chính của bác sĩ hỗ trợ: hàng chờ lịch hẹn (ưu tiên trước) và nhắc lịch đến hạn. */
 export default function DoctorDashboard() {
   const [status, setStatus] = useState<AppointmentStatus | "">("");
   const [page, setPage] = useState(1);
   const [queue, setQueue] = useState<Page<AppointmentOut> | null>(null);
   const [queueError, setQueueError] = useState("");
-  const [metrics, setMetrics] = useState<MetricsOut | null>(null);
-  const [metricsError, setMetricsError] = useState("");
   const [due, setDue] = useState<ReminderOut[]>([]);
 
   const loadQueue = useCallback(() => {
@@ -173,21 +169,16 @@ export default function DoctorDashboard() {
       .catch((err) => setQueueError(errorMessage(err, "Chưa tải được hàng chờ.")));
   }, [status, page]);
 
-  const loadMetrics = useCallback(() => {
-    setMetricsError("");
-    api
-      .getMetrics()
-      .then(setMetrics)
-      .catch((err) => setMetricsError(errorMessage(err, "Chưa tải được chỉ số.")));
+  const loadDue = useCallback(() => {
     api.listDueReminders().then(setDue).catch(() => setDue([]));
   }, []);
 
   useEffect(loadQueue, [loadQueue]);
-  useEffect(loadMetrics, [loadMetrics]);
+  useEffect(loadDue, [loadDue]);
 
   const refreshAll = () => {
     loadQueue();
-    loadMetrics();
+    loadDue();
   };
   const totalPages = queue ? Math.max(1, Math.ceil(queue.total / queue.page_size)) : 1;
 
@@ -196,7 +187,7 @@ export default function DoctorDashboard() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="page-title">Hàng chờ khám</h1>
-          <p className="page-subtitle">Lịch ưu tiên (có dấu hiệu cần khám sớm) luôn hiển thị trước, sau đó theo ngày.</p>
+          <p className="page-subtitle">Lịch ưu tiên luôn hiển thị trước.</p>
         </div>
         <button type="button" onClick={refreshAll} className="btn-secondary self-start sm:self-auto">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -208,25 +199,19 @@ export default function DoctorDashboard() {
         <h2 id="queue-title" className="sr-only">
           Danh sách lịch hẹn
         </h2>
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Lọc trạng thái lịch hẹn">
-          {TABS.map((t) => (
-            <button
-              key={t.value || "all"}
-              type="button"
-              role="tab"
-              aria-selected={status === t.value}
-              onClick={() => {
-                setStatus(t.value);
-                setPage(1);
-              }}
-              className={`shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                status === t.value ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <SubTabs
+          items={TABS}
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            setPage(1);
+          }}
+          tone="doctor"
+          label="Lọc trạng thái lịch hẹn"
+          idPrefix="queue"
+        />
+
+        <div key={status} id="queue-panel" role="tabpanel" aria-labelledby={`queue-tab-${status}`} className="panel-enter space-y-4">
 
         {queueError && <InlineError message={queueError} onRetry={loadQueue} />}
         {!queue && !queueError && <SkeletonList rows={3} height="h-28" />}
@@ -272,6 +257,7 @@ export default function DoctorDashboard() {
             </button>
           </div>
         )}
+        </div>
       </section>
 
       {due.length > 0 && (
@@ -287,7 +273,7 @@ export default function DoctorDashboard() {
                   <strong className="font-semibold text-slate-900">{r.method}</strong>
                   <span className="text-slate-600">
                     {" "}
-                    ({cancerLabel(r.cancer_type)}), hạn {formatDate(r.due_date)}
+                    ({reminderTopic(r)}), hạn {formatDate(r.due_date)}
                   </span>
                 </span>
                 <Link
@@ -302,23 +288,6 @@ export default function DoctorDashboard() {
         </section>
       )}
 
-      <section className="space-y-3" aria-labelledby="metrics-title">
-        <h2 id="metrics-title" className="text-base font-semibold text-slate-900">
-          Chỉ số vận hành
-        </h2>
-        {metricsError && <InlineError message={metricsError} onRetry={loadMetrics} />}
-        {!metrics && !metricsError && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="skeleton h-24 rounded-lg" />
-            ))}
-          </div>
-        )}
-        {metrics && <MetricsCards m={metrics} />}
-        {metrics && <AgentIssues m={metrics} />}
-      </section>
-
-      <AgentRunsPanel />
     </div>
   );
 }

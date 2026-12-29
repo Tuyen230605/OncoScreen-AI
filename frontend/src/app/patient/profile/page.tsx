@@ -96,7 +96,7 @@ export default function ProfilePage() {
           <label
             key={opt.label}
             className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 transition-colors ${
-              lifestyle[key] === opt.value ? "border-teal-500 bg-teal-50" : "border-slate-200 hover:bg-slate-50"
+              lifestyle[key] === opt.value ? "border-teal-500 bg-teal-50" : "border-cyan-200 hover:border-cyan-500"
             }`}
           >
             <input
@@ -117,7 +117,7 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <header>
         <h1 className="page-title">Thông tin sức khoẻ cơ bản</h1>
-        <p className="page-subtitle">Giúp bác sĩ và trợ lý đối chiếu đúng hướng dẫn tầm soát. Bạn có thể cập nhật bất cứ lúc nào.</p>
+        <p className="page-subtitle">Giúp bác sĩ và trợ lý đối chiếu đúng hướng dẫn tầm soát.</p>
       </header>
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>

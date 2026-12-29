@@ -212,7 +212,7 @@ export interface NavigatorReply {
   disclaimer: string;
   trace_id: string;
   trace_events: TraceEvent[]; // luôn [] ở API công khai
-  certainty_level: number; // 0–5; < 5 = không guardrail (chế độ so sánh)
+  certainty_level: number; // 1–3; < 3 = không guardrail (chế độ so sánh)
 }
 export interface ConsultMessage {
   role: "user" | "assistant";
@@ -253,7 +253,7 @@ export interface NavigatorMessageIn {
   message?: string; // ≤ 2000 ký tự
   answers?: Answer[]; // bảng hỏi nhanh
   model_id?: string; // chọn model thử nghiệm trong danh sách cho phép
-  certainty_level?: number; // 0–5, mặc định 5 (GET /navigator/certainty-levels)
+  certainty_level?: number; // 1–3, mặc định 3 (GET /navigator/certainty-levels)
 }
 export interface CertaintyLevelOut {
   level: number;
@@ -359,6 +359,7 @@ export interface FinalizeEncounterIn {
   clinical_notes?: string;
   final_plan?: ScreeningPlan | null; // bỏ trống = dùng draft_plan; null tường minh = không lập kế hoạch
   use_draft?: boolean; // mặc định true khi final_plan không gửi
+  follow_up?: { date: string; note?: string } | null; // lịch tái khám → sinh một nhắc lịch cho bệnh nhân
 }
 export interface CopilotAskIn {
   question: string;

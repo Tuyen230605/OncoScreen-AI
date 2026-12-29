@@ -1,4 +1,7 @@
-import { Info, ShieldCheck } from "@/components/icons";
+"use client";
+import { useId, useState } from "react";
+import { Collapse } from "@/components/Disclosure";
+import { Info } from "@/components/icons";
 
 /**
  * Giới hạn lâm sàng (docs/CLINICAL_LIMITATIONS.md): mọi guideline trong kho tri thức đang ở `review_status: draft`.
@@ -7,39 +10,37 @@ import { Info, ShieldCheck } from "@/components/icons";
 export const CLINICAL_REVIEW_NOTICE =
   "Tài liệu hướng dẫn trong hệ thống chưa được bác sĩ thẩm định (đang ở trạng thái bản nháp); hệ thống chưa được kiểm định lâm sàng.";
 
+/** Dòng ngắn luôn hiện. */
+const SHORT_NOTICE = "Chỉ để tham khảo, không thay thế chẩn đoán của bác sĩ.";
+
 /**
- * BẮT BUỘC hiển thị trên mọi màn kết quả (S6). Nội dung lấy từ API (`disclaimer`).
- * variant="copilot": lưu ý dành cho bác sĩ khi dùng Clinical Copilot.
+ * BẮT BUỘC có trên mọi màn kết quả (S6), mỗi trang MỘT cái, đặt cuối trang. Nguyên văn lấy từ API (`disclaimer`).
+ * Dòng ngắn luôn hiện; "Xem chi tiết" mở nguyên văn và giới hạn lâm sàng.
  */
-export function Disclaimer({
-  text,
-  variant = "patient",
-  compact = false,
-}: {
-  text: string;
-  variant?: "patient" | "copilot";
-  compact?: boolean;
-}) {
-  const isCopilot = variant === "copilot";
-  const Icon = isCopilot ? ShieldCheck : Info;
+export function Disclaimer({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <aside
-      role="note"
-      className={`flex items-start gap-3 rounded-xl border ${
-        isCopilot ? "border-indigo-200 bg-indigo-50/70 text-indigo-950" : "border-amber-200/80 bg-amber-50/70 text-amber-900"
-      } ${compact ? "p-3 text-xs" : "p-4 text-sm"}`}
-    >
-      <Icon
-        className={`mt-0.5 shrink-0 ${compact ? "h-4 w-4" : "h-5 w-5"} ${isCopilot ? "text-indigo-600" : "text-amber-600"}`}
-        aria-hidden="true"
-      />
-      <div className="leading-relaxed">
-        <strong className="mr-1.5 font-semibold">
-          {isCopilot ? "Công cụ hỗ trợ, bác sĩ quyết định:" : "Lưu ý y khoa quan trọng:"}
-        </strong>
-        <span>{text}</span>
-        <span className="mt-1 block opacity-90">{CLINICAL_REVIEW_NOTICE}</span>
-      </div>
+    <aside role="note" aria-label="Lưu ý y khoa" className="text-xs leading-relaxed text-slate-600">
+      <p>
+        <Info className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+        {SHORT_NOTICE}{" "}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls={id}
+          className="min-h-[24px] cursor-pointer whitespace-nowrap font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
+        >
+          {open ? "Thu gọn" : "Xem chi tiết"}
+        </button>
+      </p>
+      <Collapse open={open} id={id}>
+        <div className="max-h-[40vh] space-y-1 overflow-y-auto pb-1 pt-1">
+          <p>{text}</p>
+          <p>{CLINICAL_REVIEW_NOTICE}</p>
+        </div>
+      </Collapse>
     </aside>
   );
 }

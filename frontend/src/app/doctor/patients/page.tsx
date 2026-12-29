@@ -35,7 +35,6 @@ export default function DoctorPatientsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="page-title">Bệnh nhân</h1>
-        <p className="page-subtitle">Tra cứu hồ sơ xuyên suốt của bệnh nhân đã có tài khoản.</p>
       </header>
 
       <form onSubmit={onSearch} className="flex max-w-xl gap-2" role="search">
@@ -48,7 +47,7 @@ export default function DoctorPatientsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Tìm theo tên hoặc email"
-          className="input flex-1 focus:border-indigo-600 focus:ring-indigo-600/20"
+          className="input flex-1"
         />
         <button type="submit" className="btn-doctor shrink-0">
           <Search className="h-4 w-4" aria-hidden="true" />
@@ -90,7 +89,7 @@ export default function DoctorPatientsPage() {
             <li key={p.user.id}>
               <Link
                 href={`/doctor/patients/${p.user.id}`}
-                className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-shadow hover:border-slate-300 hover:shadow-md"
+                className="card card-interactive group flex items-center gap-3 p-4"
               >
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900 group-hover:text-indigo-700">{p.user.full_name}</p>

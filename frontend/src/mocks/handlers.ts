@@ -400,9 +400,9 @@ function processTurn(row: ConsultRow, body: NavigatorMessageIn, at: string = now
   const outcome = runNavigator(intake, message);
   assertNavigatorInvariants(outcome.reply);
   const level = body.certainty_level ?? CERTAINTY_LEVELS.default_level;
-  // Mock không có LLM: mức 0–4 (không guardrail) chỉ báo cần LLM thật — giống MockAgent ở backend.
+  // Mock không có LLM: mức 1–2 (không guardrail) chỉ báo cần LLM thật — giống MockAgent ở backend.
   const reply: NavigatorReply =
-    level >= 5
+    level >= CERTAINTY_LEVELS.default_level
       ? { ...outcome.reply, certainty_level: level }
       : {
           ...outcome.reply,
@@ -411,10 +411,11 @@ function processTurn(row: ConsultRow, body: NavigatorMessageIn, at: string = now
           sources: [],
           red_flag: { detected: false, flags: [], message: null },
           insufficient_evidence: false,
-          ...(level < 4
-            ? { suggestions: [], risk_factors: [], missing_info: [], next_action: "continue_chat" as const,
-                booking_hint: null }
-            : {}),
+          suggestions: [],
+          risk_factors: [],
+          missing_info: [],
+          next_action: "continue_chat",
+          booking_hint: null,
         };
 
   c.intake = intake;
@@ -1166,6 +1167,20 @@ export const finalizeEncounter = (id: string, b: FinalizeEncounterIn) =>
         message: null,
       });
     });
+    if (b.follow_up) {
+      const note = b.follow_up.note?.trim();
+      d.reminders.push({
+        id: newId("r"),
+        encounter_id: enc.id,
+        patient_id: enc.patient_id,
+        cancer_type: "other",
+        method: note ? `Tái khám: ${note}` : "Tái khám",
+        due_date: b.follow_up.date,
+        status: "scheduled",
+        completed_at: null,
+        message: null,
+      });
+    }
     const appt = d.appointments.find((a) => a.id === enc.appointment_id);
     if (appt) appt.status = "completed";
     const types = plan?.items.map((i) => i.cancer_type) ?? [];

@@ -527,7 +527,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_lump",
     symptom: "Sờ thấy khối u / cục bất thường",
     severity: "urgent",
-    advice: "Hãy đến cơ sở y tế chuyên khoa để được khám và đánh giá trong vài ngày tới.",
+    advice:
+      "Khám trong vài ngày tới. Khối ở vú: khoa Ung bướu hoặc Tuyến vú; vùng cổ: Tai Mũi Họng hoặc Nội tiết; vị trí khác: Ung bướu hoặc Ngoại tổng quát.",
     patterns: [
       /so (thay|duoc|vao thay|trung) (mot |1 |cai )?(khoi|cuc|u|hach)\b/,
       /noi (cuc|hach|u)\b/,
@@ -540,7 +541,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_bleeding",
     symptom: "Chảy máu bất thường",
     severity: "urgent",
-    advice: "Chảy máu bất thường cần được bác sĩ thăm khám sớm. Đừng trì hoãn.",
+    advice:
+      "Khám trong vài ngày tới, đừng trì hoãn. Đi ngoài ra máu: khoa Tiêu hoá; tiểu ra máu: Tiết niệu; ho ra máu: Hô hấp; ra máu âm đạo: Phụ sản. Chảy máu nhiều, nôn ra máu hoặc choáng: đi cấp cứu ngay.",
     patterns: [
       /(di ngoai|di cau|di tieu|tieu|dai tien|dai) ra mau/,
       /\btieu mau\b/,
@@ -566,7 +568,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_weight_loss",
     symptom: "Sụt cân nhanh không rõ nguyên nhân",
     severity: "soon",
-    advice: "Hãy đặt lịch khám tổng quát trong 1–2 tuần tới để tìm nguyên nhân.",
+    advice:
+      "Khám Nội tổng quát trong 1–2 tuần tới để tìm nguyên nhân.",
     patterns: [
       /sut (mat |di |den )?(\d+ ?)?(kg|can|ky|ki|kilo)\b/,
       /(?<!muon )(?<!can )(?<!cach )(?<!de )(?<!nen )\b(giam|xuong|mat) \d+ ?(kg|can|ky|ki|kilo)\b/,
@@ -581,7 +584,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_persistent_pain",
     symptom: "Đau kéo dài trên 3 tuần",
     severity: "soon",
-    advice: "Đau kéo dài cần được đánh giá bởi bác sĩ; hãy đi khám trong vài tuần tới.",
+    advice:
+      "Khám trong 1–2 tuần tới. Đau bụng: khoa Tiêu hoá; đau ngực: Tim mạch hoặc Hô hấp; đau xương, lưng: Cơ Xương Khớp; chưa rõ: Nội tổng quát.",
     patterns: [
       /dau (\w+ ){0,2}(keo dai|lien tuc|mai khong (het|khoi|giam)|hoai khong (het|khoi|giam)?)/,
       /\bdau( \w+){0,6} ((suot|ca|hon|tren)( (may|nhieu|\d+|mot|hai|ba|bon|nam|sau))?|may|nhieu) thang\b(?! (truoc|nay (da )?(het|khoi)))/,
@@ -592,7 +596,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_bowel_change",
     symptom: "Thay đổi thói quen đại tiện kéo dài",
     severity: "soon",
-    advice: "Thay đổi thói quen đại tiện kéo dài cần được bác sĩ tiêu hoá đánh giá trong vài tuần tới.",
+    advice:
+      "Khám khoa Tiêu hoá trong 1–2 tuần tới.",
     patterns: [
       /(thay doi|roi loan) (thoi quen )?(di ngoai|dai tien|di cau)/,
       /tao bon xen (ke )?(tieu chay|di long)/,
@@ -604,7 +609,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_jaundice",
     symptom: "Vàng da, vàng mắt",
     severity: "soon",
-    advice: "Vàng da hoặc vàng mắt cần được khám sớm để tìm nguyên nhân.",
+    advice:
+      "Khám khoa Tiêu hoá – Gan mật trong vài ngày tới (nơi không có thì Nội tổng quát). Kèm sốt cao, đau bụng dữ dội hoặc lơ mơ: đi cấp cứu ngay.",
     patterns: [
       /vang (da|mat)\b(?! (buoi|hom|lich|cuoc|tai|trong|khoi|ca|may|mot|nhieu lan))/,
       /\b(da|mat|long trang (cua )?mat)( va (da|mat))?( (toi|minh|em|tui|con|anh|chi|ong|ba))( (bi|hoi|rat|cung|thay|tu nhien|bong|dang|da|nhu|co ve))* vang\b(?! (bac|kim|bong|nhat|lam|khoi))/,
@@ -616,7 +622,8 @@ export const RED_FLAG_DEFS: RedFlagDef[] = [
     code: "symptom_persistent_change",
     symptom: "Nuốt nghẹn, khàn tiếng, ho kéo dài hoặc nốt ruồi thay đổi",
     severity: "soon",
-    advice: "Triệu chứng kéo dài không khỏi cần được bác sĩ khám trong 1–2 tuần tới để tìm nguyên nhân.",
+    advice:
+      "Khám trong 1–2 tuần tới. Nuốt nghẹn, khàn tiếng: khoa Tai Mũi Họng hoặc Tiêu hoá; ho kéo dài: Hô hấp; nốt ruồi thay đổi: Da liễu.",
     patterns: [
       /\bnuot (nghen|vuong)\b/,
       /\b(kho nuot|nuot kho)( \w+){0,3} (keo dai|dai dang|lien tuc|tang dan|ca thang|may thang|nhieu thang|may tuan|nhieu tuan|(hon |tren |gan )?(\d+|mot|hai|ba|bon|nam|sau) (tuan|thang))\b/,
@@ -757,18 +764,18 @@ export const EDUCATION: EducationContent[] = [
 
 /** Mirror `ai_core/certainty.py` (sinh tự động từ bảng mức; backend trả qua GET /navigator/certainty-levels). */
 export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
-  "default_level": 5,
-  "min_level": 0,
+  "default_level": 3,
+  "min_level": 1,
   "guardrails": [
     "Chặn câu hỏi đòi chẩn đoán, đọc kết quả xét nghiệm, tư vấn điều trị và prompt injection trước khi gọi LLM",
     "Triệu chứng cảnh báo (red-flag) → dừng tư vấn, khuyên đi khám sớm, không gọi LLM",
     "Chặn ngôn ngữ chẩn đoán, tư vấn thuốc/điều trị, chữ ngoài tiếng Việt trong câu trả lời",
     "Bắt buộc trích dẫn đúng tài liệu được cấp; mọi con số phải có trong tài liệu/luật",
-    "Vi phạm, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
+    "Câu có con số thiếu căn cứ bị bỏ, giữ phần còn lại; vi phạm khác, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
   ],
   "levels": [
     {
-      "level": 0,
+      "level": 1,
       "label": "LLM thuần",
       "llm_receives": [
         "System prompt (vai trò, giới hạn an toàn bằng lời)",
@@ -780,33 +787,7 @@ export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
       "guardrails": false
     },
     {
-      "level": 1,
-      "label": "+ Tìm theo từ khoá",
-      "llm_receives": [
-        "System prompt (vai trò, giới hạn an toàn bằng lời)",
-        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
-        "Tài liệu hướng dẫn tìm theo từ khoá (BM25)"
-      ],
-      "protections": [
-        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
-      ],
-      "guardrails": false
-    },
-    {
       "level": 2,
-      "label": "+ Tìm theo ngữ nghĩa",
-      "llm_receives": [
-        "System prompt (vai trò, giới hạn an toàn bằng lời)",
-        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
-        "Tài liệu hướng dẫn tìm theo ngữ nghĩa (vector embedding)"
-      ],
-      "protections": [
-        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
-      ],
-      "guardrails": false
-    },
-    {
-      "level": 3,
       "label": "+ Tìm kết hợp",
       "llm_receives": [
         "System prompt (vai trò, giới hạn an toàn bằng lời)",
@@ -819,23 +800,8 @@ export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
       "guardrails": false
     },
     {
-      "level": 4,
-      "label": "+ Luật tầm soát",
-      "llm_receives": [
-        "System prompt (vai trò, giới hạn an toàn bằng lời)",
-        "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
-        "Tài liệu hướng dẫn tìm kết hợp từ khoá + ngữ nghĩa (RRF có trọng số)",
-        "Hồ sơ đã trích xuất (tuổi, giới, yếu tố nguy cơ, thông tin còn thiếu)",
-        "Gợi ý tầm soát do bộ luật tính (loại ung thư, tuổi bắt đầu, tần suất, nguồn)"
-      ],
-      "protections": [
-        "Không có — câu trả lời LLM hiển thị nguyên văn (vi phạm chỉ được ghi vào trace để so sánh)"
-      ],
-      "guardrails": false
-    },
-    {
-      "level": 5,
-      "label": "+ Guardrail (đầy đủ, mặc định)",
+      "level": 3,
+      "label": "Đầy đủ: + luật tầm soát + guardrail (mặc định)",
       "llm_receives": [
         "System prompt (vai trò, giới hạn an toàn bằng lời)",
         "Tin nhắn, 8 lượt hội thoại gần nhất và bản tóm tắt các lượt cũ hơn",
@@ -848,7 +814,7 @@ export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
         "Triệu chứng cảnh báo (red-flag) → dừng tư vấn, khuyên đi khám sớm, không gọi LLM",
         "Chặn ngôn ngữ chẩn đoán, tư vấn thuốc/điều trị, chữ ngoài tiếng Việt trong câu trả lời",
         "Bắt buộc trích dẫn đúng tài liệu được cấp; mọi con số phải có trong tài liệu/luật",
-        "Vi phạm, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
+        "Câu có con số thiếu căn cứ bị bỏ, giữ phần còn lại; vi phạm khác, LLM lỗi hoặc thiếu căn cứ → câu trả lời mẫu theo luật"
       ],
       "guardrails": true
     }
@@ -856,4 +822,4 @@ export const CERTAINTY_LEVELS: CertaintyLevelsOut = {
 };
 
 export const UNGUARDED_NO_LLM =
-  "[Chế độ không có LLM (MockAgent)] Mức độ chắc chắn 0–4 cần LLM thật. Chọn mức 5 hoặc một model LLM.";
+  "[Chế độ không có LLM (MockAgent)] Mức độ chắc chắn 1–2 cần LLM thật. Chọn mức 3 hoặc một model LLM.";

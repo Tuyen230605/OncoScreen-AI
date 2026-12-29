@@ -84,7 +84,7 @@ export async function login(page, base, email, password = "123456") {
 
 /** Gửi một tin nhắn cho Navigator ở trang chủ và chờ trợ lý trả lời xong. */
 export async function sendNavigatorMessage(page, message) {
-  const input = 'textarea[placeholder^="Ví dụ: Tôi 50 tuổi"], input[placeholder^="Ví dụ: Tôi 50 tuổi"]';
+  const input = 'textarea[id^="navigator-input-"]';
   await setValue(page, input, message);
   await page.click('button[aria-label="Gửi tin nhắn"]');
   await page.waitForSelector('[aria-label="Trợ lý đang soạn trả lời"]', { hidden: true, timeout: TIMEOUT });

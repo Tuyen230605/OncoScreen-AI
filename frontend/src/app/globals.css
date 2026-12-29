@@ -1,3 +1,4 @@
+@import "./fonts/fonts.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -37,12 +38,11 @@
   }
 
   body {
-    @apply min-h-screen bg-slate-50 text-slate-800 antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply min-h-screen bg-surface text-slate-800 antialiased;
   }
 
   *:focus-visible {
-    @apply outline-2 outline-offset-2 outline-teal-600;
+    @apply outline outline-2 outline-offset-2 outline-teal-600;
   }
 }
 
@@ -53,49 +53,106 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active,
+  [class*="btn-"]:active,
+  .card-interactive:hover,
+  .card-interactive:active {
+    transform: none !important;
   }
 }
 
 @layer components {
   /* ===== Buttons ===== */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-50 min-h-[42px] sm:min-h-[38px];
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition duration-150 ease-out cursor-pointer select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 min-h-[42px] sm:min-h-[38px];
   }
   .btn-primary {
-    @apply btn bg-teal-700 text-white shadow-sm hover:bg-teal-800 active:opacity-90;
+    @apply btn bg-teal-700 text-white shadow-sm hover:bg-teal-800;
   }
   .btn-doctor {
-    @apply btn bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:opacity-90;
+    @apply btn bg-indigo-600 text-white shadow-sm hover:bg-indigo-700;
   }
   .btn-secondary {
-    @apply btn border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300 active:opacity-90;
+    @apply btn border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700 active:opacity-90;
+    @apply btn bg-red-600 text-white hover:bg-red-700;
   }
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:opacity-90;
+    @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  /* Nút cỡ lớn (vùng chạm 44px) và nút chữ để mở phần thu gọn: dùng ở Navigator */
+  .btn-lg {
+    @apply min-h-[44px] px-4 text-base sm:px-5 sm:min-h-[44px];
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-[44px] cursor-pointer select-none items-center gap-1.5 rounded-lg text-sm font-medium text-slate-500 transition-colors duration-150 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   /* ===== Form inputs ===== */
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
-      transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20;
+    @apply block min-h-[44px] w-full rounded-lg border border-cyan-200 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500
+      transition-colors duration-200 hover:border-cyan-500 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/25 sm:text-sm;
   }
   .input-error {
-    @apply border-red-400 focus:border-red-500 focus:ring-red-500/20;
+    @apply border-amber-500 hover:border-amber-600 focus:border-amber-600 focus:ring-amber-500/25;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-slate-700;
   }
 
-  /* ===== Cards ===== */
+  /* ===== Cards: 3 bậc nổi bật (SKILL.md 3.4); bậc phụ không dùng thẻ ===== */
   .card {
-    @apply rounded-xl border border-slate-200/80 bg-white;
+    @apply rounded-xl border border-slate-200 bg-white shadow-rest;
   }
   .card-padded {
     @apply card p-5 sm:p-6;
+  }
+  .card-featured {
+    @apply rounded-2xl border border-teal-600 bg-white p-5 shadow-featured sm:p-6;
+  }
+  /* Chỉ cho thẻ bấm được */
+  .card-interactive {
+    @apply cursor-pointer transition duration-200 ease-out;
+  }
+  @media (hover: hover) {
+    .card-interactive:not(:disabled):hover {
+      @apply -translate-y-0.5 border-cyan-500 shadow-lift;
+    }
+  }
+
+  /* ===== Tabs, vùng thu gọn ===== */
+  .tab-bar {
+    @apply pointer-events-none absolute bottom-0 left-0 w-px origin-left transition-transform duration-[220ms] ease-out;
+  }
+  .collapse-panel {
+    @apply invisible grid grid-rows-[0fr] opacity-0 duration-[220ms] ease-out;
+    transition-property: grid-template-rows, opacity, visibility;
+  }
+  .collapse-panel > div {
+    @apply -translate-y-1 transition-transform duration-[220ms] ease-out;
+  }
+  .collapse-panel[data-open="true"] {
+    @apply visible grid-rows-[1fr] opacity-100;
+  }
+  .collapse-panel[data-open="true"] > div {
+    @apply translate-y-0;
+  }
+  .panel-enter {
+    animation: panel-enter 220ms ease-out;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   /* ===== Badges ===== */
@@ -120,4 +177,12 @@
 /* ===== Loading spinner ===== */
 .spinner {
   @apply inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent;
+}
+
+/* ===== Nội dung khi đổi tab ===== */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }

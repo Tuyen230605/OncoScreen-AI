@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { errorMessage, isStatus } from "@/lib/errors";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, todayISO } from "@/lib/format";
 import type {
   EncounterOut,
   FinalizeEncounterIn,
@@ -14,7 +14,7 @@ import type {
 } from "@/types/api";
 import { BriefPanel } from "@/components/doctor/BriefPanel";
 import { CopilotChat } from "@/components/doctor/CopilotChat";
-import { TraceEvents } from "@/components/doctor/TraceEvents";
+import { DateInput } from "@/components/DateInput";
 import { Disclaimer } from "@/components/Disclaimer";
 import { isValidInterval, PlanTable } from "@/components/PlanTable";
 import { ReminderList } from "@/components/RecordSections";
@@ -22,10 +22,9 @@ import { RecordTimeline, timelineAnchor } from "@/components/RecordTimeline";
 import { EncounterStatusBadge, PriorityBadge } from "@/components/StatusBadge";
 import { EmptyState, InlineError, MetaDivider, SkeletonList } from "@/components/ui";
 import {
-  Activity,
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
-  ChevronDown,
   ClipboardCheck,
   History,
   NotebookPen,
@@ -37,6 +36,7 @@ import {
 /** Giới hạn độ dài theo `FinalizeEncounterIn` của backend. */
 const MAX_CONCLUSION = 4000;
 const MAX_NOTES = 8000;
+const MAX_FOLLOW_UP_NOTE = 200;
 
 const clonePlan = (p: ScreeningPlan | null): ScreeningPlan | null => (p ? (JSON.parse(JSON.stringify(p)) as ScreeningPlan) : null);
 const planKey = (p: ScreeningPlan | null) =>
@@ -76,6 +76,8 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
   const [includePlan, setIncludePlan] = useState(true);
   const [conclusion, setConclusion] = useState("");
   const [notes, setNotes] = useState("");
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [followUpNote, setFollowUpNote] = useState("");
   const [highlight, setHighlight] = useState<string[]>([]);
   const [regenerating, setRegenerating] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
@@ -83,7 +85,6 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
   const [finalizing, setFinalizing] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
-  const [traceOpen, setTraceOpen] = useState(false);
 
   const applyEncounter = useCallback((e: EncounterOut, resetPlan: boolean) => {
     setEnc(e);
@@ -174,6 +175,8 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
     if (!conclusion.trim()) return "Vui lòng nhập kết luận / lời dặn gửi bệnh nhân.";
     if (conclusion.trim().length > MAX_CONCLUSION) return `Kết luận tối đa ${MAX_CONCLUSION} ký tự.`;
     if (notes.trim().length > MAX_NOTES) return `Ghi chú lâm sàng tối đa ${MAX_NOTES} ký tự.`;
+    if (followUpDate && followUpDate < todayISO()) return "Ngày tái khám phải từ hôm nay trở đi.";
+    if (!followUpDate && followUpNote.trim()) return "Vui lòng chọn ngày tái khám, hoặc xoá nội dung tái khám.";
     if (includePlan) {
       if (!plan || plan.items.length === 0) return "Kế hoạch đang trống. Thêm mục từ gợi ý guideline hoặc bỏ chọn lập kế hoạch.";
       const bad = plan.items.findIndex((i) => !i.method.trim() || !isValidInterval(i.interval_months));
@@ -191,7 +194,10 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
 
   async function finalize() {
     if (!enc) return;
-    const base = { conclusion: conclusion.trim(), clinical_notes: notes.trim() || undefined };
+    const base = {
+      conclusion: conclusion.trim(), clinical_notes: notes.trim() || undefined,
+      follow_up: followUpDate ? { date: followUpDate, note: followUpNote.trim() || undefined } : undefined,
+    };
     let body: FinalizeEncounterIn;
     if (!includePlan) body = { ...base, final_plan: null, use_draft: false };
     else if (enc.draft_plan && !dirty) body = { ...base, use_draft: true };
@@ -319,7 +325,6 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
         </div>
       )}
 
-      <Disclaimer text={brief?.disclaimer ?? enc.disclaimer} variant={brief ? "copilot" : "patient"} />
       {notice && (
         <p role="status" className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -379,7 +384,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-slate-800">Kế hoạch đã duyệt</h3>
                 {enc.integrity === "mismatch" && (
-                  <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                  <p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
                     Nội dung đã duyệt của lần khám này đã bị thay đổi ngoài quy trình (không khớp dấu kiểm). Không dùng
                     kế hoạch này cho tới khi kiểm tra lại với quản trị hệ thống.
                   </p>
@@ -391,7 +396,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                 )}
               </div>
               <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-slate-800">Nhắc lịch đã sinh</h3>
+                <h3 className="text-sm font-semibold text-slate-800">Lịch tái khám và tầm soát đã gửi</h3>
                 <ReminderList reminders={enc.reminders} />
               </div>
             </section>
@@ -405,7 +410,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                       Kế hoạch tầm soát
                     </h2>
                     <p className="text-sm text-slate-500">
-                      Bắt đầu từ bản nháp của Copilot. Mục có ngày hẹn sẽ sinh nhắc lịch cho bệnh nhân.
+                      Mục có ngày hẹn sẽ sinh nhắc lịch cho bệnh nhân.
                     </p>
                   </div>
                   {enc.draft_plan && dirty && (
@@ -450,7 +455,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                           rows={2}
                           value={plan.general_advice}
                           onChange={(e) => setPlan({ ...plan, general_advice: e.target.value })}
-                          className="input resize-y focus:border-indigo-600 focus:ring-indigo-600/20"
+                          className="input resize-y"
                         />
                       </div>
                       <p className="text-xs text-slate-500">
@@ -465,10 +470,38 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                   ))}
               </section>
 
+              <section className="card-padded space-y-4" aria-labelledby="follow-up-title">
+                <h2 id="follow-up-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <CalendarClock className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                  Lịch tái khám <span className="text-sm font-normal text-slate-500">(không bắt buộc)</span>
+                </h2>
+                <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+                  <div>
+                    <label htmlFor="follow-up-date" className="label">
+                      Ngày tái khám
+                    </label>
+                    <DateInput id="follow-up-date" min={todayISO()} value={followUpDate} onChange={setFollowUpDate} />
+                  </div>
+                  <div>
+                    <label htmlFor="follow-up-note" className="label">
+                      Nội dung tái khám
+                    </label>
+                    <input
+                      id="follow-up-note"
+                      type="text"
+                      maxLength={MAX_FOLLOW_UP_NOTE}
+                      value={followUpNote}
+                      onChange={(e) => setFollowUpNote(e.target.value)}
+                      className="input"
+                    />
+                  </div>
+                </div>
+              </section>
+
               <section className="card-padded space-y-4" aria-labelledby="finalize-title">
                 <h2 id="finalize-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
                   <ClipboardCheck className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-                  Kết luận và hoàn tất
+                  Kết luận gửi bệnh nhân
                 </h2>
                 <div>
                   <label htmlFor="conclusion" className="label">
@@ -481,7 +514,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                     maxLength={MAX_CONCLUSION}
                     value={conclusion}
                     onChange={(e) => setConclusion(e.target.value)}
-                    className="input resize-y focus:border-indigo-600 focus:ring-indigo-600/20"
+                    className="input resize-y"
                     placeholder="Bệnh nhân sẽ đọc nội dung này. Viết rõ ràng, bình tĩnh."
                   />
                 </div>
@@ -495,7 +528,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                     maxLength={MAX_NOTES}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="input resize-y focus:border-indigo-600 focus:ring-indigo-600/20"
+                    className="input resize-y"
                   />
                 </div>
                 {formError && <InlineError message={formError} />}
@@ -509,6 +542,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
                       {includePlan
                         ? ` và kế hoạch ${plan?.items.length ?? 0} mục (${plan?.items.filter((i) => i.next_due).length ?? 0} mục có ngày hẹn sinh nhắc lịch)`
                         : ", không kèm kế hoạch tầm soát"}
+                      {followUpDate ? `, và lịch tái khám ngày ${formatDate(followUpDate)}` : ""}
                       . Sau khi hoàn tất không thể chỉnh sửa.
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -540,29 +574,6 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
             </>
           )}
 
-          {brief && (
-            <section className="card" aria-labelledby="trace-title">
-              <button
-                type="button"
-                onClick={() => setTraceOpen((v) => !v)}
-                aria-expanded={traceOpen}
-                aria-controls="trace-panel"
-                className="flex w-full cursor-pointer items-center justify-between gap-2 px-5 py-4 text-left"
-              >
-                <span id="trace-title" className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <Activity className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  Trace tạo tóm tắt
-                  <span className="break-all text-xs font-normal text-slate-500">({brief.trace_id})</span>
-                </span>
-                <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${traceOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-              </button>
-              {traceOpen && (
-                <div id="trace-panel" className="border-t border-slate-100 bg-slate-50 p-4">
-                  <TraceEvents events={brief.trace_events} />
-                </div>
-              )}
-            </section>
-          )}
         </div>
 
         <aside className="min-w-0 space-y-6" aria-label="Hồ sơ và Copilot">
@@ -597,6 +608,8 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
           <CopilotChat encounterId={enc.id} onRecordClick={(id) => setHighlight([id])} />
         </aside>
       </div>
+
+      <Disclaimer text={brief?.disclaimer ?? enc.disclaimer} />
     </div>
   );
 }

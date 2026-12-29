@@ -216,7 +216,7 @@ function RegisterForm() {
             )}
           </button>
           <p className="text-xs leading-relaxed text-slate-500">
-            Tài khoản đăng ký dành cho bệnh nhân. Bác sĩ được bệnh viện cấp tài khoản riêng. Mật khẩu được mã hoá; bạn chỉ
+            Tài khoản đăng ký dành cho bệnh nhân. Bác sĩ hỗ trợ được bệnh viện cấp tài khoản riêng. Mật khẩu được mã hoá; bạn chỉ
             xem được dữ liệu của chính mình.
           </p>
         </form>
@@ -243,7 +243,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-slate-50">
+    <main className="flex min-h-screen flex-col bg-surface">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-6">
         <Brand />
       </div>

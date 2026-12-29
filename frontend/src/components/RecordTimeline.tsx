@@ -72,7 +72,7 @@ export function RecordTimeline({
               <span className="text-xs text-slate-500">{formatDateTime(e.at)}</span>
             </div>
             <p className="mt-0.5 text-sm leading-relaxed text-slate-700">{e.summary}</p>
-            {showIds && <p className="mt-1 break-all text-[11px] text-slate-400">Mã mốc: {e.id}</p>}
+            {showIds && <p className="mt-1 break-all text-[11px] text-slate-500">Mã mốc: {e.id}</p>}
           </li>
         );
       })}

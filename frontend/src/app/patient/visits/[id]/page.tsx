@@ -97,7 +97,7 @@ export default function VisitPage({ params }: { params: { id: string } }) {
             </section>
           ) : (
             <>
-              <section className="card-padded border-l-4 border-l-teal-600 shadow-sm">
+              <section className="card-featured">
                 <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-900">
                   <ClipboardCheck className="h-5 w-5 text-teal-700" aria-hidden="true" />
                   Lời dặn của bác sĩ
@@ -110,7 +110,7 @@ export default function VisitPage({ params }: { params: { id: string } }) {
               <section className="space-y-3">
                 <h2 className="text-base font-semibold text-slate-900">Kế hoạch tầm soát đã duyệt</h2>
                 {enc.integrity === "mismatch" && (
-                  <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                  <p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
                     Thông tin kế hoạch này có thể đã bị thay đổi sau khi bác sĩ duyệt. Vui lòng liên hệ cơ sở khám để
                     xác nhận trước khi làm theo.
                   </p>
@@ -127,7 +127,7 @@ export default function VisitPage({ params }: { params: { id: string } }) {
               <section className="card-padded">
                 <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-900">
                   <Bell className="h-5 w-5 text-teal-700" aria-hidden="true" />
-                  Nhắc lịch từ kế hoạch này
+                  Lịch tái khám và tầm soát
                 </h2>
                 <ReminderList reminders={enc.reminders} />
                 {enc.reminders.length > 0 && (

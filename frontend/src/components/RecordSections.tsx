@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { AppointmentOut, ConsultationOut, EncounterOut, PatientProfileOut, ReminderOut } from "@/types/api";
-import { cancerLabel, GENDER_LABEL, geneticsLabel, NEXT_ACTION_LABEL } from "@/lib/labels";
+import { cancerLabel, GENDER_LABEL, geneticsLabel, NEXT_ACTION_LABEL, reminderTopic } from "@/lib/labels";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { IntakeChips } from "@/components/navigator/ResultPanel";
 import {
@@ -111,7 +111,7 @@ export function EncounterList({
             {href ? (
               <Link
                 href={href}
-                className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-sm transition-shadow hover:border-slate-300 hover:shadow-md"
+                className="card-interactive group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-sm"
               >
                 <div className="min-w-0 flex-1 space-y-1">{body}</div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function ReminderList({ reminders }: { reminders: ReminderOut[] }) {
           <div className="min-w-0">
             <p className="font-medium text-slate-900">{r.method}</p>
             <p className="text-xs text-slate-500">
-              {cancerLabel(r.cancer_type)}, hạn {formatDate(r.due_date)}
+              {reminderTopic(r)}, hạn {formatDate(r.due_date)}
               {r.completed_at ? `, đã làm ${formatDate(r.completed_at)}` : ""}
             </p>
           </div>
@@ -195,7 +195,9 @@ export function ConsultationList({ consultations }: { consultations: Consultatio
                     {c.messages.map((m, i) => (
                       <li key={i} className="text-xs">
                         <span className="font-semibold text-slate-700">{m.role === "user" ? "Người dùng" : "Trợ lý"}: </span>
-                        <span className="whitespace-pre-wrap text-slate-600">{m.content}</span>
+                        <span className="whitespace-pre-wrap text-slate-600">
+                          {m.role === "user" ? m.content : m.content.replace(/\*\*/g, "")}
+                        </span>
                       </li>
                     ))}
                   </ol>

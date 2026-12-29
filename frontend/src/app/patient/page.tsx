@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { errorMessage, isStatus } from "@/lib/errors";
 import type { AppointmentOut, PatientRecordOut } from "@/types/api";
-import { cancerLabel, DEFAULT_DISCLAIMER, GENDER_LABEL } from "@/lib/labels";
+import { cancerLabel, DEFAULT_DISCLAIMER, GENDER_LABEL, reminderTopic } from "@/lib/labels";
 import { daysUntil, formatDate, formatDateTime } from "@/lib/format";
 import { Disclaimer } from "@/components/Disclaimer";
 import { AppointmentStatusBadge, PriorityBadge, ReminderStatusBadge } from "@/components/StatusBadge";
@@ -95,11 +95,10 @@ export default function PatientDashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="card-padded shadow-sm">
+      <section className="card-padded">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="page-title">Xin chào, {firstName}</h1>
-            <p className="page-subtitle">Theo dõi lịch khám, kết luận của bác sĩ và lịch tầm soát định kỳ của bạn.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link href="/patient/book" className="btn-primary">
@@ -115,7 +114,7 @@ export default function PatientDashboard() {
       </section>
 
       {redFlagConsult && !hasUrgentBooking && (
-        <section role="alert" className="rounded-xl border border-red-200 border-l-4 border-l-red-500 bg-red-50/60 p-4">
+        <section role="alert" className="rounded-2xl border border-l-4 border-red-500 bg-red-50/60 p-4">
           <p className="flex items-start gap-2 text-sm text-red-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
             <span>
@@ -135,12 +134,12 @@ export default function PatientDashboard() {
       )}
 
       {dueReminders.length > 0 && (
-        <section className="rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/60 p-4">
+        <section className="rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-start gap-2 text-sm text-amber-900">
               <Bell className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                Bạn có <strong>{dueReminders.length}</strong> mục tầm soát đã đến hạn theo kế hoạch bác sĩ duyệt:{" "}
+                Bạn có <strong>{dueReminders.length}</strong> lịch tái khám hoặc tầm soát đã đến hạn:{" "}
                 {dueReminders.map((r) => r.method).join(", ")}.
               </span>
             </p>
@@ -151,7 +150,7 @@ export default function PatientDashboard() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card-padded" aria-label="Lịch hẹn sắp tới">
           <SectionTitle icon={CalendarClock} title="Lịch hẹn sắp tới" />
           {actionError && (
@@ -165,7 +164,7 @@ export default function PatientDashboard() {
               title="Chưa có lịch hẹn"
               text="Trò chuyện với trợ lý để biết bạn nên tầm soát gì, hoặc đặt lịch tư vấn với bác sĩ."
               action={
-                <Link href="/patient/book" className="btn-primary">
+                <Link href="/patient/book" className="btn-secondary">
                   Đặt lịch khám
                 </Link>
               }
@@ -236,7 +235,7 @@ export default function PatientDashboard() {
         </section>
 
         <section className="card-padded" aria-label="Kết luận của bác sĩ">
-          <SectionTitle icon={ClipboardCheck} title="Kết luận của bác sĩ" subtitle="Các lượt khám đã được bác sĩ hoàn tất" />
+          <SectionTitle icon={ClipboardCheck} title="Kết luận của bác sĩ" />
           {finalized.length === 0 ? (
             <EmptyState
               icon={ClipboardCheck}
@@ -279,7 +278,7 @@ export default function PatientDashboard() {
         <section className="card-padded" aria-label="Nhắc lịch sắp tới">
           <SectionTitle
             icon={Bell}
-            title="Nhắc lịch tầm soát"
+            title="Tái khám và tầm soát"
             action={
               <Link href="/patient/reminders" className="text-sm font-semibold text-teal-700 underline-offset-2 hover:underline">
                 Xem tất cả
@@ -290,7 +289,7 @@ export default function PatientDashboard() {
             <EmptyState
               icon={Bell}
               title="Không có mục nào sắp đến hạn"
-              text="Nhắc lịch được tạo từ kế hoạch bác sĩ đã duyệt."
+              text="Lịch được tạo khi bác sĩ gửi kết luận."
               action={
                 <Link href="/patient/reminders" className="btn-secondary">
                   Mở trang nhắc lịch
@@ -304,7 +303,7 @@ export default function PatientDashboard() {
                   <div className="min-w-0">
                     <p className="font-medium text-slate-900">{r.method}</p>
                     <p className="text-xs text-slate-500">
-                      {cancerLabel(r.cancer_type)}, hạn {formatDate(r.due_date)}
+                      {reminderTopic(r)}, hạn {formatDate(r.due_date)}
                     </p>
                   </div>
                   <ReminderStatusBadge status={r.status} />
@@ -368,7 +367,7 @@ export default function PatientDashboard() {
         </section>
       </div>
 
-      <Disclaimer text={DEFAULT_DISCLAIMER} compact />
+      <Disclaimer text={DEFAULT_DISCLAIMER} />
     </div>
   );
 }

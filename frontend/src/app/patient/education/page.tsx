@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type EducationTopic } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { DEFAULT_DISCLAIMER } from "@/lib/labels";
+import { cancerLabel, DEFAULT_DISCLAIMER } from "@/lib/labels";
 import type { CancerType, EducationContent } from "@/types/api";
 import { Disclaimer } from "@/components/Disclaimer";
 import { SimpleMarkdown } from "@/components/SimpleMarkdown";
 import { SourceList } from "@/components/SourceList";
+import { SubTabs } from "@/components/Tabs";
+import { CancerIcon, cancerBorder } from "@/components/CancerIcon";
 import { InlineError, SkeletonText } from "@/components/ui";
 import { CheckCircle2, ShieldAlert } from "@/components/icons";
 
@@ -46,27 +48,17 @@ export default function EducationPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <header>
         <h1 className="page-title">Tài liệu tầm soát</h1>
-        <p className="page-subtitle">Kiến thức về dấu hiệu cảnh báo và cách phòng ngừa, tổng hợp từ hướng dẫn chuyên môn.</p>
       </header>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chủ đề">
-        {topics.map((t) => (
-          <button
-            key={t.cancer_type}
-            type="button"
-            role="tab"
-            aria-selected={active === t.cancer_type}
-            onClick={() => void openTopic(t.cancer_type)}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              active === t.cancer_type
-                ? "bg-teal-700 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            {t.title}
-          </button>
-        ))}
-      </div>
+      {active && (
+        <SubTabs
+          items={topics.map((t) => ({ value: t.cancer_type, label: cancerLabel(t.cancer_type) }))}
+          value={active}
+          onChange={(type) => void openTopic(type)}
+          label="Chủ đề"
+          idPrefix="education"
+        />
+      )}
 
       {error && <InlineError message={error} onRetry={active ? () => void openTopic(active) : undefined} />}
 
@@ -75,8 +67,17 @@ export default function EducationPage() {
           <SkeletonText />
         </div>
       ) : selected ? (
-        <article className="card-padded space-y-5">
-          <h2 className="text-xl font-bold text-slate-900">{selected.title}</h2>
+        <article
+          key={selected.cancer_type}
+          id="education-panel"
+          role="tabpanel"
+          aria-labelledby={`education-tab-${selected.cancer_type}`}
+          className={`card-padded panel-enter space-y-5 border-l-4 ${cancerBorder(selected.cancer_type)}`}
+        >
+          <div className="flex items-center gap-3">
+            <CancerIcon type={selected.cancer_type} />
+            <h2 className="text-xl font-bold text-slate-900">{selected.title}</h2>
+          </div>
           {selected.warning_signs.length > 0 && (
             <section className="space-y-2 rounded-lg border border-red-100 border-l-4 border-l-red-400 bg-red-50/50 p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-red-900">

@@ -3,6 +3,7 @@ import type { PlanItem, Provenance, ScreeningPlan } from "@/types/api";
 import { cancerLabel } from "@/lib/labels";
 import { daysUntil, formatDate, intervalLabel, todayISO } from "@/lib/format";
 import { DateInput } from "@/components/DateInput";
+import { CancerIcon, cancerBorder } from "@/components/CancerIcon";
 import { SourceList } from "@/components/SourceList";
 import { Calendar, Trash2 } from "@/components/icons";
 
@@ -12,17 +13,9 @@ const APPROVAL_LABEL: Record<Provenance["approval_status"], string> = {
   edited: "Bác sĩ đã duyệt có chỉnh sửa",
 };
 
-/** V1: nguồn gốc kế hoạch (chỉ bác sĩ thấy) — luật, phiên bản, prompt, model, index, trạng thái duyệt. */
+/** Trạng thái duyệt của kế hoạch (chỉ bác sĩ thấy). Phiên bản luật, prompt, model vẫn lưu ở backend để truy vết. */
 export function ProvenanceNote({ p }: { p: Provenance }) {
-  return (
-    <p className="rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600">
-      <strong className="mr-1 text-slate-700">Nguồn gốc:</strong>
-      {APPROVAL_LABEL[p.approval_status]} · luật {p.rules_version} ({p.rule_ids.join(", ") || "không có"}) · prompt{" "}
-      {p.prompt_version} · model {p.model} · index {p.index_version ?? "chưa ingest"}
-      {p.index_stale && <span className="ml-1 font-medium text-amber-700">(index cũ hơn kho guideline)</span>} · tài liệu:{" "}
-      {p.evidence.join(", ") || "không có"}
-    </p>
-  );
+  return <p className="text-xs text-slate-500">{APPROVAL_LABEL[p.approval_status]}</p>;
 }
 
 /** `PlanItem.interval_months` ở backend là số nguyên > 0 (nhập 1.5 sẽ bị từ chối). */
@@ -54,10 +47,6 @@ export function PlanTable({
   }
 
   const dueSoon = (it: PlanItem) => it.next_due !== null && daysUntil(it.next_due) <= 30;
-  const pill =
-    tone === "doctor"
-      ? "border-indigo-200 bg-indigo-50 text-indigo-800"
-      : "border-teal-200 bg-teal-50 text-teal-800";
 
   if (editable) {
     return (
@@ -65,20 +54,19 @@ export function PlanTable({
         {items.map((it, i) => (
           <div
             key={`${it.cancer_type}-${i}`}
-            className={`space-y-3 rounded-lg border border-slate-200 bg-white p-4 ${
-              it.priority === 1 ? "border-l-4 border-l-indigo-500" : ""
-            }`}
+            className={`space-y-3 rounded-lg border border-l-4 border-slate-200 bg-white p-4 ${cancerBorder(it.cancer_type)}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`badge border ${pill}`}>{cancerLabel(it.cancer_type)}</span>
+                <CancerIcon type={it.cancer_type} />
+                <span className="font-semibold text-slate-900">{cancerLabel(it.cancer_type)}</span>
                 {it.priority === 1 && <span className="text-xs font-medium text-indigo-700">Ưu tiên</span>}
                 {it.start_age !== null && <span className="text-xs text-slate-500">Bắt đầu từ {it.start_age} tuổi</span>}
               </div>
               <button
                 type="button"
                 onClick={() => removeItem(i)}
-                className="btn-ghost min-h-0 px-2 py-1 text-xs text-slate-500 hover:text-red-700"
+                className="btn-ghost min-h-0 px-2 py-1 text-xs text-slate-500 hover:text-slate-900"
                 aria-label={`Bỏ mục ${cancerLabel(it.cancer_type)} khỏi kế hoạch`}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -163,42 +151,43 @@ export function PlanTable({
   return (
     <div className="space-y-4">
       {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-cyan-200 bg-white shadow-rest md:block">
         <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-left">
+          <thead className="border-b border-cyan-200 bg-cyan-50 text-left text-cyan-900">
             <tr>
-              <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-3 font-semibold">
                 Loại ung thư
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-3 font-semibold">
                 Phương pháp
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-3 font-semibold">
                 Chu kỳ
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-3 font-semibold">
                 Lần tới
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-3 font-semibold">
                 Lý do và nguồn
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {items.map((it, i) => (
               <tr
                 key={`${it.cancer_type}-${i}`}
-                className={`align-top ${dueSoon(it) ? "bg-amber-50" : ""} ${
-                  it.priority === 1 ? (tone === "doctor" ? "border-l-4 border-l-indigo-500" : "border-l-4 border-l-teal-500") : ""
-                }`}
+                className={`border-l-4 border-t border-t-cyan-200 align-top ${cancerBorder(it.cancer_type)} ${dueSoon(it) ? "bg-amber-50" : ""}`}
               >
                 <td className="whitespace-nowrap px-4 py-3.5">
-                  <span className={`badge border ${pill}`}>{cancerLabel(it.cancer_type)}</span>
+                  <span className="flex items-center gap-2.5 font-medium text-slate-900">
+                    <CancerIcon type={it.cancer_type} />
+                    {cancerLabel(it.cancer_type)}
+                  </span>
                 </td>
                 <td className="px-4 py-3.5 font-semibold text-slate-900">{it.method}</td>
                 <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">{intervalLabel(it.interval_months)}</td>
                 <td className="whitespace-nowrap px-4 py-3.5">
-                  <span className={`inline-flex items-center gap-1 font-medium ${it.next_due ? "text-slate-800" : "text-slate-400"}`}>
+                  <span className={`inline-flex items-center gap-1 font-medium ${it.next_due ? "text-slate-800" : "text-slate-500"}`}>
                     <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                     {formatDate(it.next_due)}
                   </span>
@@ -206,7 +195,7 @@ export function PlanTable({
                 </td>
                 <td className="max-w-sm space-y-2 px-4 py-3.5">
                   <p className="text-xs leading-relaxed text-slate-700">{it.rationale}</p>
-                  <SourceList sources={it.sources} tone={tone} />
+                  <SourceList sources={it.sources} tone={tone} inline />
                 </td>
               </tr>
             ))}
@@ -219,12 +208,15 @@ export function PlanTable({
         {items.map((it, i) => (
           <div
             key={`${it.cancer_type}-${i}`}
-            className={`space-y-3 rounded-lg border border-slate-200 p-4 text-sm ${dueSoon(it) ? "bg-amber-50" : "bg-white"} ${
-              it.priority === 1 ? (tone === "doctor" ? "border-l-4 border-l-indigo-500" : "border-l-4 border-l-teal-500") : ""
+            className={`space-y-3 rounded-lg border border-l-4 border-slate-200 p-4 text-sm ${cancerBorder(it.cancer_type)} ${
+              dueSoon(it) ? "bg-amber-50" : "bg-white"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={`badge border ${pill}`}>{cancerLabel(it.cancer_type)}</span>
+              <span className="flex items-center gap-2.5 font-medium text-slate-900">
+                <CancerIcon type={it.cancer_type} />
+                {cancerLabel(it.cancer_type)}
+              </span>
               <span className="text-xs text-slate-500">{intervalLabel(it.interval_months)}</span>
             </div>
             <p className="font-semibold text-slate-900">{it.method}</p>

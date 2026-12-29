@@ -376,7 +376,11 @@ export function evaluate(intake: IntakeProfile): {
     if (order.indexOf(level) > order.indexOf(current.level)) current.level = level;
   };
   intake.family_history.forEach((t) => {
-    if (t !== "other") addRisk(t, "elevated", `Có người thân mắc ${LABEL_VI[t]}`);
+    // như AI Core: bỏ loại ung thư không có ở giới này; ung thư vú ở nam hiếm gặp, để bác sĩ đánh giá
+    const notApplicable = (t === "cervical" && intake.gender === "male") || (t === "prostate" && intake.gender === "female");
+    if (t === "other" || notApplicable) return;
+    const rare = t === "breast" && intake.gender === "male" ? ", bệnh hiếm gặp ở nam, bác sĩ cần đánh giá" : "";
+    addRisk(t, "elevated", `Có người thân mắc ${LABEL_VI[t]}${rare}`);
   });
   if (intake.smoking && (intake.pack_years ?? 0) >= 20) addRisk("lung", "high", `Hút thuốc ${intake.pack_years} gói-năm`);
   if (intake.hepatitis_b_or_c) addRisk("liver", "high", "Viêm gan B/C mạn tính");
@@ -412,7 +416,8 @@ export function evaluate(intake: IntakeProfile): {
 }
 
 // ---------------------------------------------------------------- triage
-function serviceFor(cancer_type: CancerType): string {
+function serviceFor(cancer_type: CancerType, gender: IntakeProfile["gender"]): string {
+  if (cancer_type === "breast" && gender === "male") return "general_screening";
   return SERVICES.find((s) => s.cancer_types.includes(cancer_type))?.code ?? "general_screening";
 }
 
@@ -464,7 +469,7 @@ export function triage(
     next_action: "suggest_booking",
     booking_hint: {
       priority: "routine",
-      service_codes: uniq(types.map(serviceFor)),
+      service_codes: uniq(types.map((t) => serviceFor(t, intake.gender))),
       reason: `${reasons.join("; ")}.`,
     },
   };
@@ -532,7 +537,7 @@ export function runNavigator(intake: IntakeProfile, message: string | null): Nav
         disclaimer: DISCLAIMER,
         trace_id,
         trace_events: [],
-        certainty_level: 5,
+        certainty_level: 3,
       },
     };
   }
@@ -624,7 +629,7 @@ export function runNavigator(intake: IntakeProfile, message: string | null): Nav
       disclaimer: DISCLAIMER,
       trace_id,
       trace_events: [],
-      certainty_level: 5,
+      certainty_level: 3,
     },
   };
 }
