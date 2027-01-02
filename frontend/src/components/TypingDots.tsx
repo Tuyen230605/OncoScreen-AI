@@ -5,7 +5,7 @@ export function TypingDots({ label, tone = "patient" }: { label: string; tone?: 
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className={`h-2 w-2 animate-typing-dot rounded-full ${tone === "doctor" ? "bg-indigo-600" : "bg-cyan-700"}`}
+          className={`h-2 w-2 animate-typing-dot rounded-full ${tone === "doctor" ? "bg-doctor-600" : "bg-brand-700"}`}
           style={{ animationDelay: `${i * 160}ms` }}
         />
       ))}

@@ -1,17 +1,16 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Role } from "@/types/api";
 import { clearSession, getUser, homeFor, loginHref, onSessionExpired } from "@/lib/auth";
 import { Brand, SiteFooter } from "@/components/Brand";
-import { useScrolled } from "@/lib/useScrolled";
 import { Button } from "@/components/Button";
-import { NavTabs, type NavTab } from "@/components/Tabs";
 import {
   Bell,
   BookOpen,
   CalendarPlus,
+  ChevronDown,
   ClipboardList,
   History,
   LayoutDashboard,
@@ -19,9 +18,13 @@ import {
   MessageSquare,
   UserCircle,
   Users,
+  type IconType,
 } from "@/components/icons";
 
-interface NavItem extends NavTab {
+interface NavItem {
+  href: string;
+  label: string;
+  icon: IconType;
   /** Các tiền tố đường dẫn cũng được tính là mục này (vd. trang chi tiết). */
   match?: string[];
 }
@@ -60,8 +63,9 @@ export function RoleGuard({ role, children }: { role: Role; children: React.Reac
   const router = useRouter();
   const pathname = usePathname();
   const [ok, setOk] = useState(false);
-  const scrolled = useScrolled();
   const [userName, setUserName] = useState("");
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const u = getUser();
@@ -103,53 +107,94 @@ export function RoleGuard({ role, children }: { role: Role; children: React.Reac
 
   const isDoctor = role === "doctor";
   const navItems = isDoctor ? DOCTOR_NAV : PATIENT_NAV;
-  const roleBadgeClass = isDoctor
-    ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
-    : "bg-teal-100 text-teal-800 border border-teal-200";
-
-  const nav = (
-    <NavTabs
-      items={navItems}
-      activeHref={navItems.find((item) => isActive(pathname, item))?.href ?? null}
-      tone={isDoctor ? "doctor" : "patient"}
-      label="Điều hướng chính"
-    />
-  );
+  const activeHref = navItems.find((item) => isActive(pathname, item))?.href;
+  const menuOpen = openMenuPath === pathname;
+  const roleLabel = isDoctor ? "Bác sĩ hỗ trợ" : "Bệnh nhân";
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
+    <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[224px_minmax(0,1fr)] xl:grid-cols-[244px_minmax(0,1fr)]">
+      <a href="#workspace" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">
+        Đến nội dung chính
+      </a>
       <header
-        className={`sticky top-0 z-30 border-b transition duration-200 ${
-          scrolled ? "border-cyan-200 bg-white/85 shadow-header backdrop-blur-md" : "border-cyan-200 bg-white"
-        }`}
+        className="sticky top-0 z-30 border-b border-line bg-white lg:h-dvh lg:border-b-0 lg:border-r"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            setOpenMenuPath(null);
+            menuToggle.current?.focus();
+          }
+        }}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Brand
-            href={homeFor(role)}
-            tone={isDoctor ? "doctor" : "patient"}
-            subtitle={isDoctor ? "Cổng bác sĩ hỗ trợ" : "Cổng bệnh nhân"}
-          />
-          {isDoctor && <div className="hidden min-w-0 flex-1 self-end lg:block">{nav}</div>}
-          <div className="ml-auto flex items-center gap-3">
-            <div className="hidden flex-col items-end text-right sm:flex">
-              <span className="max-w-[12rem] truncate text-sm font-semibold leading-tight text-slate-900">{userName}</span>
-              <span className={`badge mt-0.5 text-[10px] ${roleBadgeClass}`}>{isDoctor ? "Bác sĩ hỗ trợ" : "Bệnh nhân"}</span>
+        <div className="flex max-h-[100dvh] flex-col lg:h-full lg:overflow-y-auto">
+          <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 px-4 sm:px-6 lg:min-h-[84px] lg:border-b lg:border-line lg:px-5">
+            <Brand href={homeFor(role)} tone={role} subtitle={isDoctor ? "Cổng bác sĩ hỗ trợ" : "Cổng bệnh nhân"} />
+            <div className="flex items-center gap-1 lg:hidden">
+              <button
+                type="button"
+                ref={menuToggle}
+                className="btn-secondary px-2.5"
+                aria-expanded={menuOpen}
+                aria-controls="workspace-navigation"
+                onClick={() => setOpenMenuPath(menuOpen ? null : pathname)}
+              >
+                Menu
+                <ChevronDown className={`h-4 w-4 transition-transform ${menuOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
+              <Button variant="ghost" onClick={handleLogout} className="min-w-[44px] px-2.5" aria-label="Đăng xuất">
+                <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Button>
             </div>
-            <Button variant="ghost" onClick={handleLogout} className="min-w-[44px] px-2.5" aria-label="Đăng xuất">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Đăng xuất</span>
+          </div>
+          <nav
+            id="workspace-navigation"
+            aria-label="Điều hướng chính"
+            className={`max-h-[calc(75dvh-4rem)] overflow-y-auto border-t border-line p-3 sm:px-5 lg:block lg:max-h-none lg:border-0 lg:px-3 lg:py-5 ${menuOpen ? "block" : "hidden"}`}
+          >
+            <ul className="space-y-1">
+              {navItems.map(({ href, label, icon: Icon }) => {
+                const active = href === activeHref;
+                const activeStyle = isDoctor
+                  ? "border-doctor-100 bg-doctor-50 text-doctor-700"
+                  : "border-brand-100 bg-brand-50 text-brand-800";
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      onClick={() => setOpenMenuPath(null)}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex min-h-[46px] items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
+                        active ? `font-semibold ${activeStyle}` : "border-transparent font-medium text-muted-ink hover:bg-surface hover:text-ink"
+                      }`}
+                    >
+                      <Icon className="h-[19px] w-[19px] shrink-0" aria-hidden="true" />
+                      {label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div className="mt-auto hidden items-center gap-2.5 border-t border-line px-3 py-4 lg:flex">
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${isDoctor ? "bg-doctor-50 text-doctor-700" : "bg-brand-50 text-brand-800"}`} aria-hidden="true">
+              <UserCircle className="h-[19px] w-[19px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-sm font-semibold leading-snug text-ink">{userName}</p>
+              <p className="mt-0.5 text-xs text-muted-ink">{roleLabel}</p>
+            </div>
+            <Button variant="ghost" onClick={handleLogout} className="min-w-[44px] px-2.5" aria-label="Đăng xuất" title="Đăng xuất">
+              <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
             </Button>
           </div>
         </div>
-        <div className={`mx-auto max-w-6xl px-2 sm:px-4 ${isDoctor ? "lg:hidden" : ""}`}>{nav}</div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <div key={pathname} className="panel-enter">
+      <div className="flex min-h-screen min-w-0 flex-col">
+        <main id="workspace" tabIndex={-1} className="site-container flex-1 py-6 sm:py-8 lg:py-9">
           {children}
-        </div>
-      </main>
-      <SiteFooter />
+        </main>
+        <SiteFooter />
+      </div>
     </div>
   );
 }

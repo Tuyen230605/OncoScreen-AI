@@ -85,7 +85,7 @@ export function CopilotChat({ encounterId, onRecordClick }: { encounterId: strin
         )}
         {turns.map((t, i) =>
           t.role === "user" ? (
-            <div key={i} className="ml-auto w-fit max-w-[85%] animate-rise whitespace-pre-wrap rounded-2xl rounded-br-md bg-indigo-600 px-3.5 py-2 text-sm text-white">
+            <div key={i} className="ml-auto w-fit max-w-[85%] animate-rise whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-doctor-600 px-3.5 py-2 text-sm leading-relaxed text-white">
               <span className="sr-only">Bác sĩ: </span>
               {t.content}
             </div>

@@ -16,10 +16,12 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={`flex flex-col items-center gap-2 py-10 text-center ${className}`}>
-      <Icon className="h-12 w-12 text-slate-300" aria-hidden />
-      <p className="text-base font-medium text-slate-700">{title}</p>
-      {text && <p className="max-w-sm text-sm text-slate-500">{text}</p>}
+    <div className={`flex flex-col items-center gap-2 px-2 py-7 text-center sm:py-9 ${className}`}>
+      <span className="mb-1 grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-700">
+        <Icon className="h-[22px] w-[22px]" aria-hidden />
+      </span>
+      <p className="text-sm font-semibold text-ink sm:text-base">{title}</p>
+      {text && <p className="max-w-sm text-sm leading-relaxed text-muted-ink">{text}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
@@ -79,14 +81,14 @@ export function SectionTitle({
   action?: ReactNode;
   tone?: "patient" | "doctor" | "neutral";
 }) {
-  const color = tone === "doctor" ? "text-indigo-600" : tone === "patient" ? "text-teal-700" : "text-slate-500";
+  const color = tone === "doctor" ? "text-doctor-600" : tone === "patient" ? "text-brand-700" : "text-muted-ink";
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-      <div className="flex min-w-0 items-start gap-2">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-3">
+      <div className="flex min-w-0 items-start gap-2.5">
         <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden />
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+          <h2 className="text-base font-semibold leading-snug text-ink">{title}</h2>
+          {subtitle && <p className="mt-1 text-sm text-muted-ink">{subtitle}</p>}
         </div>
       </div>
       {action}

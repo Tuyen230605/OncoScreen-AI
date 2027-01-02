@@ -115,7 +115,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <header>
+      <header className="page-header">
         <h1 className="page-title">Thông tin sức khoẻ cơ bản</h1>
         <p className="page-subtitle">Giúp bác sĩ và trợ lý đối chiếu đúng hướng dẫn tầm soát.</p>
       </header>

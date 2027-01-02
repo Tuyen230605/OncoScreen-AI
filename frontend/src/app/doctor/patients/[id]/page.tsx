@@ -81,7 +81,7 @@ export default function DoctorPatientRecordPage({ params }: { params: { id: stri
       {!record && !error && <SkeletonList rows={4} height="h-24" />}
       {record && (
         <>
-          <header className="space-y-1">
+          <header className="page-header space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="page-title">{record.user.full_name}</h1>
               {redFlag && (
@@ -105,7 +105,7 @@ export default function DoctorPatientRecordPage({ params }: { params: { id: stri
           </section>
 
           <div className="grid gap-6 lg:grid-cols-5">
-            <section className="card-padded lg:col-span-2" aria-labelledby="dr-timeline">
+            <section className="card-padded xl:col-span-2" aria-labelledby="dr-timeline">
               <h2 id="dr-timeline" className="mb-4 flex items-center gap-2 text-base font-semibold text-slate-900">
                 <History className="h-5 w-5 text-indigo-600" aria-hidden="true" />
                 Dòng thời gian

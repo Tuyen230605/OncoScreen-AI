@@ -57,10 +57,10 @@ export function valuesFromIntake(intake: IntakeProfile | null | undefined): Quic
 }
 
 const optionClass = (selected: boolean) =>
-  `card-interactive flex items-center justify-between gap-3 min-h-[52px] rounded-lg border px-4 py-3 text-base shadow-rest has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
+  `card-interactive flex items-center justify-between gap-3 min-h-[52px] rounded-lg border px-4 py-3 text-base shadow-rest has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${
     selected
-      ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/20 font-medium text-teal-900"
-      : "border-cyan-200 bg-white text-slate-700"
+      ? "border-brand-700 bg-brand-50 ring-2 ring-brand-700/20 font-medium text-brand-900"
+      : "border-line bg-white text-slate-700"
   }`;
 
 /** Bảng hỏi nhanh dạng wizard: một câu mỗi bước, có thanh tiến độ (SKILL.md 5.4). */
@@ -148,14 +148,14 @@ export function QuickCheckForm({
           {!current.required && <span>Không bắt buộc</span>}
         </div>
         <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-cyan-100"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-brand-100"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
           aria-label="Tiến độ bảng hỏi"
         >
-          <div className="h-full rounded-full bg-teal-600 transition-[width] duration-200 ease-out" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-brand-700 transition-[width] duration-200 ease-out" style={{ width: `${progress}%` }} />
         </div>
       </div>
 
@@ -214,7 +214,7 @@ export function QuickCheckForm({
                         onChange={() => setValue(current.id, opt.value)}
                       />
                       <span>{opt.label}</span>
-                      {selected && <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />}
+                      {selected && <CheckCircle2 className="h-4 w-4 text-brand-700" aria-hidden="true" />}
                     </label>
                   );
                 })}
@@ -231,7 +231,7 @@ export function QuickCheckForm({
                         onChange={() => setValue(current.id, opt)}
                       />
                       <span>{opt}</span>
-                      {selected && <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />}
+                      {selected && <CheckCircle2 className="h-4 w-4 text-brand-700" aria-hidden="true" />}
                     </label>
                   );
                 })}
@@ -255,7 +255,7 @@ export function QuickCheckForm({
                         }}
                       />
                       <span>{opt}</span>
-                      {selected && <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />}
+                      {selected && <CheckCircle2 className="h-4 w-4 text-brand-700" aria-hidden="true" />}
                     </label>
                   );
                 })}

@@ -120,7 +120,11 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
   // Làm nổi bật mốc hồ sơ được dẫn chứng
   useEffect(() => {
     if (!highlight.length) return;
-    document.getElementById(timelineAnchor(highlight[0]))?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(timelineAnchor(highlight[0]))?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "nearest",
+    });
   }, [highlight]);
 
   const appointment = useMemo(
@@ -265,7 +269,7 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
   return (
     <div className="space-y-6">
       {back}
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <header className="page-header flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="page-title">{enc.patient_name}</h1>
@@ -332,8 +336,8 @@ export default function EncounterPage({ params }: { params: { id: string } }) {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {brief ? (
             <BriefPanel
               brief={brief}

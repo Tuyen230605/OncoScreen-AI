@@ -7,7 +7,7 @@ import { homeFor, safeNext, saveSession } from "@/lib/auth";
 import { anonymousConsultToken, clearConsult, saveConsult } from "@/lib/consult";
 import { errorMessage } from "@/lib/errors";
 import type { Role } from "@/types/api";
-import { Brand } from "@/components/Brand";
+import { AuthLayout } from "@/components/AuthLayout";
 import { InlineError } from "@/components/ui";
 import { Activity, Info, LogIn, User } from "@/components/icons";
 
@@ -61,10 +61,10 @@ function LoginForm() {
   const registerHref = consultId ? `/register?consult=${encodeURIComponent(consultId)}` : "/register";
 
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="space-y-1 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Đăng nhập</h1>
-        <p className="text-sm text-slate-500">Bệnh nhân và bác sĩ hỗ trợ dùng chung cổng đăng nhập.</p>
+    <div className="w-full max-w-md space-y-5 sm:space-y-6">
+      <div className="space-y-2">
+        <h1 className="page-title">Đăng nhập</h1>
+        <p className="page-subtitle">Bệnh nhân và bác sĩ hỗ trợ dùng chung cổng đăng nhập.</p>
       </div>
 
       {consultId && (
@@ -74,7 +74,7 @@ function LoginForm() {
         </p>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="card p-5 sm:p-7">
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="label" htmlFor="login-email">
@@ -141,15 +141,17 @@ function LoginForm() {
                     setPassword("123456");
                     setError(null);
                   }}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:border-teal-500 hover:bg-teal-50"
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-line p-2.5 text-left text-sm font-medium text-ink transition-colors hover:border-brand-600 hover:bg-brand-50"
                 >
                   {acc.role === "doctor" ? (
                     <Activity className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
                   ) : (
                     <User className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
                   )}
-                  <span className="truncate">{acc.label}</span>
-                  <span className="ml-auto truncate text-xs text-slate-500">{acc.email}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                    <span>{acc.label}</span>
+                    <span className="text-xs text-muted-ink">{acc.email}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -168,15 +170,10 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-surface">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-6">
-        <Brand />
-      </div>
-      <div className="flex flex-1 items-start justify-center px-4 pb-10 pt-4 sm:pt-10">
-        <Suspense fallback={<div className="skeleton h-96 w-full max-w-md rounded-xl" />}>
-          <LoginForm />
-        </Suspense>
-      </div>
-    </main>
+    <AuthLayout>
+      <Suspense fallback={<div className="skeleton h-96 w-full max-w-md rounded-xl" />}>
+        <LoginForm />
+      </Suspense>
+    </AuthLayout>
   );
 }

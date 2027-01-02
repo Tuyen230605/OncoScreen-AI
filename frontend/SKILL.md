@@ -46,18 +46,18 @@ Các dấu hiệu sau **PHẢI TRÁNH** vì chúng là đặc trưng của giao 
 ### 2.2 Quy tắc phối màu
 
 ```
-Nền trang          → surface (#F4FAFB, xanh xám rất nhạt); thẻ và bảng nền trắng
-Chính: teal        → nút chính, mục đang chọn
-Phụ: cyan          → viền tab, bảng, ô nhập; trạng thái hover/focus; đầu bảng
+Nền trang          → surface (#F5F8F7, xanh xám rất nhạt); thẻ và bảng nền trắng
+Chính: brand (teal) → nút chính, mục đang chọn
+Viền: line         → tab, bảng, thẻ. Ô nhập dùng slate-300 với brand khi hover/focus
 Nhận diện bệnh     → cancer.*: CHỈ cho ô icon và viền trái của thẻ, luôn kèm tên bệnh bằng chữ
 Đỏ                 → CHỈ red-flag
 Vàng (amber)       → CHỈ cảnh báo (mức < 3, lỗi, đến hạn, chưa thẩm định)
-Tiêu đề            → slate-900 (trắng khi nằm trên gradient đầu trang); không tô tiêu đề màu teal
+Tiêu đề            → ink trên nền sáng; không tô tiêu đề màu teal
 ```
 
 - Mọi màu khai báo trong `tailwind.config.ts`; **không viết mã màu trong component**.
 - Mỗi trang tối đa **một** dải gradient (`bg-hero`), ở đầu trang.
-- Áp dụng cho mọi trang: công khai, đăng nhập, bệnh nhân, bác sĩ. Khu bác sĩ giữ indigo cho nút chính và tab đang chọn.
+- Áp dụng cho mọi trang: công khai, đăng nhập, bệnh nhân, bác sĩ. Khu bác sĩ dùng token doctor (indigo) cho nút chính và tab đang chọn.
 - **Ít cảnh báo**: mỗi màn chỉ đóng khung cảnh báo khi người dùng cần làm gì đó. Trợ lý thiếu căn cứ thì chỉ viết câu trả lời,
   không thêm khung vàng.
 
@@ -67,13 +67,12 @@ Tiêu đề            → slate-900 (trắng khi nằm trên gradient đầu tr
 
 | Tương tác | Hiệu ứng | Thời lượng |
 |---|---|---|
-| Hover thẻ bấm được (`.card-interactive`) | nhấc 2px, viền cyan-500, `shadow-lift`; chỉ trên thiết bị có chuột | 200ms |
+| Hover thẻ bấm được (`.card-interactive`) | nhấc 2px, viền brand-600, `shadow-lift`; chỉ trên thiết bị có chuột | 200ms |
 | Tin nhắn, thẻ gợi ý mới (`animate-rise`) | mờ dần + trượt lên 8px, lần lượt cách nhau 50ms | 280ms |
 | Chờ trả lời (`animate-typing-dot`) | 3 chấm nhấp nhô nhẹ | lặp 1,2s |
-| Header dính khi cuộn (`useScrolled`) | nền trắng mờ 85% + blur, viền cyan-200 | 200ms |
 | Hover / bấm nút (`.btn`) | đổi sắc độ / thu còn 0.98 | 150ms |
 | Mở, thu gọn (`Collapse`, `Disclosure`) | trượt + mờ dần | 220ms |
-| Đổi tab (`NavTabs`, `SubTabs`, `.panel-enter`) | thanh chỉ báo trượt; nội dung trượt 6px + mờ dần | 220ms |
+| Đổi tab (`NavTabs`, `SubTabs`, `.panel-enter`) | thanh chỉ báo trượt; nội dung trượt 3px + mờ dần | 220ms |
 
 - Thẻ **không** bấm được: không có hiệu ứng hover.
 - Red-flag: nổi bật bằng màu và viền, **không** nhấp nháy, rung hay chuyển động.
@@ -96,69 +95,14 @@ Tiêu đề            → slate-900 (trắng khi nằm trên gradient đầu tr
 
 ### 3.1 Bảng màu (Color Palette)
 
-```css
-:root {
-  /* ── Nền & bề mặt ── */
-  --surface-primary:   #FFFFFF;
-  --surface-secondary: #F8FAFC;       /* slate-50: ô thông tin trong thẻ trắng */
-  /* Nền trang mới: token Tailwind `surface` #F4FAFB */
-  --surface-elevated:  #FFFFFF;
-
-  /* ── Thương hiệu chính: Medical Teal ── */
-  --brand-50:  #F0FDFA;
-  --brand-100: #CCFBF1;
-  --brand-500: #14B8A6;               /* teal-500 */
-  --brand-600: #0D9488;               /* teal-600 — nút chính */
-  --brand-700: #0F766E;               /* teal-700 — hover */
-  --brand-800: #115E59;               /* teal-800 — text đậm */
-  --brand-900: #134E4A;               /* teal-900 */
-
-  /* ── Phụ trợ: Indigo (cho khu vực Bác sĩ) ── */
-  --doctor-500: #6366F1;              /* indigo-500 */
-  --doctor-600: #4F46E5;              /* indigo-600 */
-  --doctor-50:  #EEF2FF;              /* indigo-50 */
-
-  /* ── Trạng thái ngữ nghĩa ── */
-  --success:   #059669;               /* emerald-600 */
-  --warning:   #D97706;               /* amber-600 */
-  --danger:    #DC2626;               /* red-600 */
-  --danger-soft: #FEF2F2;             /* red-50 */
-  --info:      #0284C7;               /* sky-600 */
-
-  /* ── Văn bản ── */
-  --text-primary:   #0F172A;          /* slate-900 */
-  --text-secondary: #475569;          /* slate-600 */
-  --text-tertiary:  #94A3B8;          /* slate-400: chỉ cho icon trang trí, KHÔNG đạt AA cho chữ */
-  --text-inverse:   #FFFFFF;
-
-  /* ── Viền & Phân cách ── */
-  --border-default: #E2E8F0;          /* slate-200 */
-  --border-strong:  #CBD5E1;          /* slate-300 */
-}
-```
-
-**Màu mới (khai báo trong `tailwind.config.ts`):**
-
-| Dùng cho | Token |
+| Vai trò | Token trong Tailwind |
 |---|---|
-| Nền trang | `surface` #F4FAFB |
-| Viền tab, bảng, ô nhập | `cyan-200`; hover/focus `cyan-500` (`.input`, `SubTabs`) |
-| Đầu bảng | nền `cyan-50`, chữ `cyan-900` |
-| Đầu trang Navigator | `bg-hero`: teal-700 → cyan-700, chữ trắng (5,5:1 và 5,4:1) |
-| Vú | `cancer-breast` #DB2777 (hồng) |
-| Cổ tử cung | `cancer-cervical` #9333EA (tím) |
-| Đại trực tràng | `cancer-colorectal` #2563EB (xanh dương) |
-| Gan | `cancer-liver` #9A3412 (nâu cam) |
-| Phổi | `cancer-lung` #0284C7 (xanh trời) |
-| Tuyến tiền liệt | `cancer-prostate` #4F46E5 (chàm) |
-
-Mỗi màu bệnh có thêm bản `-soft` làm nền ô icon.
-
-**Quy tắc ràng buộc:**
-- Khu vực **Bệnh nhân**: Dùng `--brand-*` (teal) làm điểm nhấn chính.
-- Khu vực **Bác sĩ**: Dùng `--doctor-*` (indigo) làm điểm nhấn chính.
-- `--danger` chỉ dùng cho Red-flag thực sự, KHÔNG dùng cho validation lỗi form thông thường (dùng `--warning` hoặc border đỏ nhạt).
-- Nền trang là `surface` (`#F4FAFB`), card nổi trên nền là trắng.
+| Nền trang, văn bản và viền | `surface` #F5F8F7, `ink` #142B2E, `muted-ink` #4E6366, `line` #DCE5E3 |
+| Công khai và bệnh nhân | `brand-700` #116354 cho hành động chính, `brand-800` cho hover, `brand-50` cho mục đang chọn |
+| Bác sĩ hỗ trợ | `doctor-600` #444F88 cho hành động chính và thanh chỉ báo, `doctor-50` cho mục đang chọn |
+| Đầu trang | `bg-hero` dùng nền xanh nhạt. Chữ dùng `ink` và `muted-ink` |
+| Nhận diện bệnh | `cancer.*` cho viền trái và ô icon. Luôn có tên bệnh bằng chữ |
+| Trạng thái | Đỏ cho dấu hiệu cảnh báo, amber cho cảnh báo hoặc đến hạn, emerald cho hoàn tất |
 
 ### 3.2 Typography (Phông chữ)
 
@@ -203,7 +147,7 @@ Spacing scale: 4px increments (Tailwind default)
   Section gap: 24px (space-y-6); Navigator: 32px giữa các mục (space-y-8), 16px trong mục, thẻ p-5
   Page padding: 16px mobile, 24px desktop (px-4 md:px-6)
 
-Max content width: 72rem (max-w-6xl) — giữ nguyên hiện tại
+Khung chung: site-container, tối đa 1280px. Điều hướng theo vai trò nằm bên trái trên desktop và mở qua Menu trên mobile.
 Card border-radius:
   - Card lớn (section): rounded-xl (12px)
   - Card nhỏ (stat, info): rounded-lg (8px)
@@ -215,14 +159,14 @@ Card border-radius:
 
 | Bậc | Class / component | Viền | Bóng | Đệm | Dùng cho |
 |---|---|---|---|---|---|
-| 1. Nổi bật | `<Card tier="featured">`, `.card-featured` | teal-600 | `shadow-featured` | 20px mobile, 24px từ `sm` | Gợi ý tầm soát, đặt lịch |
-| 2. Thường | `<Card>`, `.card`, `.card-padded` | slate-200 | `shadow-rest` | 20px mobile, 24px từ `sm` | Thẻ thông tin, ô nhập |
+| 1. Nổi bật | `<Card tier="featured">`, `.card-featured` | viền trên brand-700 | `shadow-rest` | 20px mobile, 24px từ `sm` | Gợi ý tầm soát, đặt lịch |
+| 2. Thường | `<Card>`, `.card`, `.card-padded` | line | `shadow-rest` | 20px mobile, 24px từ `sm` | Thẻ thông tin, ô nhập |
 | 3. Phụ | không dùng thẻ; `btn-quiet`, `Disclosure` | không | không | 0 | Nguồn, chi tiết, thông số |
 
 - Mỗi màn **tối đa 1–2 mục bậc 1**. Nhiều gợi ý thì gộp vào một thẻ, mỗi gợi ý một dòng (`SuggestionRow`).
 - Ở màn red-flag, thẻ cảnh báo viền đỏ là mục nổi bật duy nhất.
 - `shadow-lift` chỉ dành cho hover thẻ bấm được; `shadow-lg` cho modal, toast.
-- `lift`, `featured`, `header` có ánh cyan. Không tự đặt giá trị bóng khác ngoài `rest`, `lift`, `featured`, `header`.
+- Dùng `rest` cho bề mặt, `lift` cho hover thẻ tương tác và `featured` cho ô nhập dính cuối màn hình.
 
 ---
 
@@ -298,7 +242,7 @@ Dùng ở Hồ sơ, Nhắc lịch (có `count`), Tài liệu, Hàng chờ khám.
 
 ```
 Hệ phân cấp nút:
-  Primary   → bg brand-600, text white, hover brand-700
+  Primary   → bg brand-700, text white, hover brand-800
               Dùng cho: CTA chính mỗi trang (Bắt đầu đánh giá, Phê duyệt, Gửi)
               Tối đa 1 nút Primary mỗi viewport.
 
@@ -351,16 +295,16 @@ Nguyên tắc: **ít chữ, một cột, một hành động chính; chi tiết 
 
 ```
 Bố cục:
-  - Một cột max-w-2xl căn giữa; trang tự cuộn, KHÔNG có khung chat cao cố định cuộn riêng
-  - Đầu trang: NavigatorHero, gradient teal-700 → cyan-700, chữ trắng; thu nhỏ (compact) khi đã trò chuyện
-  - Màn bắt đầu: hero → ô nhập (nổi chồng lên hero) → tối đa 2 gợi ý câu hỏi → "Các bước tiếp theo" (thu gọn) → disclaimer
+  - Hội thoại và bảng hỏi dùng một cột max-w-3xl căn giữa, cuộn theo trang
+  - Trang công khai có NavigatorHero kèm ảnh minh họa buổi tư vấn. Đầu trang thu gọn khi đã trò chuyện
+  - Màn bắt đầu: đầu trang → ô nhập → tối đa 2 gợi ý câu hỏi → "Các bước tiếp theo" (thu gọn) → disclaimer
   - Khi trò chuyện: hội thoại → gợi ý tầm soát → đặt lịch → thông tin còn thiếu → thông tin đã ghi nhận → ô nhập → disclaimer
   - Ô nhập dính đáy khi trò chuyện; riêng red-flag thì KHÔNG dính, để không che cảnh báo và nút đặt lịch
   - Sau mỗi lượt, cuộn câu hỏi mới nhất lên đầu màn hình
   - Bậc 1 (`Card tier="featured"`): "Gợi ý tầm soát theo hướng dẫn" và "Đặt lịch"; ngoài ra chỉ đóng khung cảnh báo và ô nhập
 
 Tin nhắn (text-base):
-  - Người dùng: căn phải, bg-teal-700, chữ trắng, max-w 85%, không avatar
+  - Người dùng: căn phải, bg-brand-700, chữ trắng, max-w 85%, không avatar
   - Trợ lý: chữ trần, không bong bóng, không avatar
 
 Gợi ý (SuggestionRow, các dòng trong một thẻ bậc 1):
@@ -587,7 +531,7 @@ Trước khi submit code frontend, kiểm tra:
   - Không ghép nhãn dạng `'WORD — fragment'`; dùng dấu hai chấm hoặc subtitle.
   - Không dùng `font-mono` tùy tiện cho nhãn dữ liệu nhỏ.
   - Không gắn ký tự mũi tên (`→`, `›`, `↗`) vào văn bản; dùng icon SVG (`<ChevronRight />`, `<ExternalLink />`).
-- [ ] **Bảng màu đúng** (mục 2.2, 3.1): teal cho hành động chính, cyan cho viền và focus, Doctor dùng indigo; đỏ chỉ red-flag, vàng chỉ cảnh báo
+- [ ] **Bảng màu đúng** (mục 2.2, 3.1): brand cho hành động chính và focus, line cho viền, doctor cho vùng bác sĩ; đỏ chỉ red-flag, vàng chỉ cảnh báo
 - [ ] **Không mã màu rải rác**: màu mới phải khai báo trong `tailwind.config.ts`; màu `cancer.*` chỉ ở ô icon và viền trái
 - [ ] **Không animation tự phát**: Không `fade-in` class trên section containers; tôn trọng `prefers-reduced-motion`
 - [ ] **Hiệu ứng** theo bảng 2.3: thẻ không bấm được thì không có hover; thử với `prefers-reduced-motion`

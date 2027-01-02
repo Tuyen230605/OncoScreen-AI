@@ -207,7 +207,7 @@ export function DateInput({
 
   return (
     <div
-      className={`input flex items-center justify-between gap-1 py-2 focus-within:border-cyan-500 focus-within:ring-2 focus-within:ring-cyan-500/25 ${className}`}
+      className={`input flex items-center justify-between gap-1 py-2 focus-within:border-brand-700 focus-within:ring-2 focus-within:ring-brand-700/20 ${className}`}
     >
       <div className="flex items-center gap-0.5 tabular-nums">
         <input

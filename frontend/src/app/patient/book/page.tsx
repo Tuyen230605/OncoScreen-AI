@@ -342,7 +342,7 @@ function BookingForm() {
 export default function BookPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <header>
+      <header className="page-header">
         <h1 className="page-title flex items-center gap-2">
           <CalendarPlus className="h-6 w-6 text-teal-700" aria-hidden="true" />
           Đặt lịch khám

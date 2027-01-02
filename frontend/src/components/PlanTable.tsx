@@ -151,9 +151,9 @@ export function PlanTable({
   return (
     <div className="space-y-4">
       {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-xl border border-cyan-200 bg-white shadow-rest md:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-line bg-white shadow-rest md:block">
         <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-cyan-200 bg-cyan-50 text-left text-cyan-900">
+          <thead className="border-b border-line bg-surface text-left text-ink">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">
                 Loại ung thư
@@ -176,7 +176,7 @@ export function PlanTable({
             {items.map((it, i) => (
               <tr
                 key={`${it.cancer_type}-${i}`}
-                className={`border-l-4 border-t border-t-cyan-200 align-top ${cancerBorder(it.cancer_type)} ${dueSoon(it) ? "bg-amber-50" : ""}`}
+                className={`border-l-4 border-t border-t-line align-top ${cancerBorder(it.cancer_type)} ${dueSoon(it) ? "bg-amber-50" : ""}`}
               >
                 <td className="whitespace-nowrap px-4 py-3.5">
                   <span className="flex items-center gap-2.5 font-medium text-slate-900">

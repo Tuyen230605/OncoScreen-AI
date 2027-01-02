@@ -28,7 +28,7 @@ import { NavigatorHero } from "@/components/navigator/NavigatorHero";
 import { QuickCheckForm, valuesFromIntake } from "@/components/navigator/QuickCheckForm";
 import { hasBookingAction, RedFlagResultAlert, ResultPanel } from "@/components/navigator/ResultPanel";
 import { CertaintySelector, FULL_LEVEL, LevelChip, certaintyBadge } from "@/components/navigator/CertaintySelector";
-import { AlertTriangle, ListChecks, RefreshCw, Send, Settings } from "@/components/icons";
+import { AlertTriangle, ArrowRight, ListChecks, MessageSquare, RefreshCw, Send, Settings } from "@/components/icons";
 
 const QUICK_PROMPTS = [
   "Tôi 45 tuổi, nữ, mẹ từng bị ung thư vú",
@@ -301,9 +301,10 @@ export function NavigatorChat({
   const turnsLeft = consult ? consult.max_turns - consult.turn_count : null;
   const hasOptions = Boolean(certainty) || models.length > 1 || turnsUsed > 0;
   const disclaimer = <Disclaimer text={reply?.disclaimer ?? DEFAULT_DISCLAIMER} />;
+  const publicIntro = showStart && mode === "public";
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className={publicIntro ? undefined : "mx-auto w-full max-w-3xl"}>
       {/* Vùng nội dung phía trên ô nhập */}
       <div>
         {showStart && intro}
@@ -313,7 +314,7 @@ export function NavigatorChat({
             title="Trợ lý tầm soát"
             action={
               (consult || unrestored) && !showForm ? (
-                <Button onClick={resetConversation} disabled={sending} variant="quiet" className="text-white hover:text-cyan-100">
+                <Button onClick={resetConversation} disabled={sending} variant="quiet">
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Trò chuyện mới
                 </Button>
@@ -398,10 +399,12 @@ export function NavigatorChat({
         <div
           className={
             composerSticky
-              ? "sticky bottom-0 z-20 -mx-4 border-t border-cyan-200 bg-surface/90 px-4 pb-2 pt-3 backdrop-blur-md"
+              ? "sticky bottom-0 z-20 -mx-2 rounded-t-xl border border-b-0 border-line bg-white px-2 pb-2 pt-2 shadow-featured sm:-mx-3 sm:px-3"
               : started
                 ? "pb-8"
-                : "relative -mt-8 px-3 sm:px-4"
+                : publicIntro
+                  ? "card-padded mx-auto mt-5 max-w-4xl sm:mt-7"
+                  : "card-padded"
           }
         >
           {limitReached ? (
@@ -412,7 +415,13 @@ export function NavigatorChat({
               primary={sendIsPrimary}
             />
           ) : (
-            <div className="space-y-2">
+            <div className={started ? "space-y-1" : "space-y-3"}>
+              {showStart && (
+                <h2 className="flex items-center gap-2.5 text-base font-semibold text-ink sm:text-lg">
+                  <MessageSquare className="h-5 w-5 text-brand-700" aria-hidden="true" />
+                  Hỏi trợ lý
+                </h2>
+              )}
               {restoreError && unrestored && (
                 <div className="space-y-1">
                   <InlineError message={restoreError} onRetry={() => restore(unrestored, storageOwner)} />
@@ -432,7 +441,7 @@ export function NavigatorChat({
               )}
               <form
                 onSubmit={onSubmit}
-                className="flex items-end gap-2 rounded-xl border border-cyan-200 bg-white p-2 shadow-featured transition-colors duration-200 focus-within:border-cyan-500 focus-within:ring-2 focus-within:ring-cyan-500/25 hover:border-cyan-500"
+                className="flex items-end gap-1.5 rounded-xl border border-slate-300 bg-surface p-1.5 transition-colors duration-150 hover:border-brand-600 focus-within:border-brand-700 focus-within:ring-2 focus-within:ring-brand-700/20 sm:gap-2 sm:p-2"
               >
                 <label htmlFor={`navigator-input-${mode}`} className="sr-only">
                   Nhập câu hỏi cho trợ lý
@@ -462,14 +471,14 @@ export function NavigatorChat({
                   disabled={busy || !input.trim()}
                   variant={sendIsPrimary ? "primary" : "secondary"}
                   size="lg"
-                  className="shrink-0 px-4"
+                  className="shrink-0 px-3 sm:px-4"
                   aria-label="Gửi tin nhắn"
                 >
                   {sending ? <span className="spinner" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
                   <span className="hidden sm:inline">Gửi</span>
                 </Button>
               </form>
-              <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <Button
                   onClick={() => void openQuickCheck()}
                   disabled={busy}
@@ -495,7 +504,7 @@ export function NavigatorChat({
               {hasOptions && (
                 <Collapse open={showOptions} id={`navigator-options-${mode}`}>
                   <div
-                    className={`card mb-1 space-y-4 border-cyan-200 p-4 ${started ? "max-h-[45vh] overflow-y-auto" : ""}`}
+                    className={`card mb-1 space-y-4 p-4 ${started ? "max-h-[45vh] overflow-y-auto" : ""}`}
                   >
                   {certainty && (
                     <CertaintySelector
@@ -538,19 +547,23 @@ export function NavigatorChat({
 
       {/* Phần dưới ô nhập, chỉ ở màn bắt đầu */}
       {showStart && (
-        <div className="mt-8 space-y-6 pb-8">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Gợi ý câu hỏi">
-            {QUICK_PROMPTS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => void sendMessage(p)}
-                disabled={busy}
-                className="card-interactive min-h-[44px] rounded-full border border-cyan-200 bg-white px-4 py-2 text-left text-sm text-slate-700 shadow-rest disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {p}
-              </button>
-            ))}
+        <div className="mx-auto mt-5 max-w-4xl space-y-5 pb-8">
+          <div className="space-y-2" role="group" aria-labelledby={`navigator-prompts-${mode}`}>
+            <p id={`navigator-prompts-${mode}`} className="text-sm font-semibold text-ink">Gợi ý câu hỏi</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {QUICK_PROMPTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => void sendMessage(p)}
+                  disabled={busy}
+                  className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-left text-sm text-ink transition-colors hover:border-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {p}
+                  <ArrowRight className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
           {outro}
           {disclaimer}
@@ -709,7 +722,7 @@ function DocumentList({ documents }: { documents: MessageDocument[] }) {
 function UserMessage({ content, itemRef }: { content: string; itemRef?: Ref<HTMLLIElement> }) {
   return (
     <li ref={itemRef} className="flex animate-rise scroll-mt-32 justify-end">
-      <div className="min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-teal-700 px-4 py-2.5 text-base leading-relaxed text-white">
+      <div className="min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-700 px-4 py-2.5 text-base leading-relaxed text-white">
         <span className="sr-only">Bạn: </span>
         {content}
       </div>

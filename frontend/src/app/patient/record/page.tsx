@@ -44,7 +44,7 @@ export default function PatientRecordPage() {
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="page-header">
         <h1 className="page-title">Hồ sơ xuyên suốt</h1>
       </header>
 

@@ -46,7 +46,7 @@ export default function EducationPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header>
+      <header className="page-header">
         <h1 className="page-title">Tài liệu tầm soát</h1>
       </header>
 

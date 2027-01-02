@@ -66,7 +66,7 @@ export default function VisitPage({ params }: { params: { id: string } }) {
 
       {enc && (
         <>
-          <header className="space-y-2">
+          <header className="page-header space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="page-title">Kết quả lượt khám</h1>
               <EncounterStatusBadge status={enc.status} />

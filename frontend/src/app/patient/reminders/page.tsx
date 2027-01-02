@@ -63,7 +63,7 @@ export default function RemindersPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <header>
+      <header className="page-header">
         <h1 className="page-title">Nhắc lịch tái khám và tầm soát</h1>
         <p className="page-subtitle">Theo kết luận và kế hoạch bác sĩ đã gửi.</p>
       </header>

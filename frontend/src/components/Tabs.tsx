@@ -1,13 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import type { IconType } from "@/components/icons";
 
 type Tone = "patient" | "doctor";
 
-const TONE: Record<Tone, { active: string; icon: string; bar: string }> = {
-  patient: { active: "bg-teal-50 font-semibold text-teal-800", icon: "text-teal-700", bar: "bg-teal-700" },
-  doctor: { active: "bg-indigo-50 font-semibold text-indigo-700", icon: "text-indigo-600", bar: "bg-indigo-600" },
+const TAB_INDICATOR: Record<Tone, { bar: string; border: string }> = {
+  patient: { bar: "bg-brand-700", border: "border-brand-700" },
+  doctor: { bar: "bg-doctor-600", border: "border-doctor-600" },
 };
 
 interface Bar {
@@ -58,54 +56,6 @@ function ActiveBar({ bar, className }: { bar: Bar | null; className: string }) {
   );
 }
 
-export interface NavTab {
-  href: string;
-  label: string;
-  icon: IconType;
-}
-
-/** Tab chính (điều hướng): icon + nhãn 16px, nền thương hiệu nhạt, thanh chỉ báo trượt sang tab mới. */
-export function NavTabs({
-  items,
-  activeHref,
-  tone = "patient",
-  label,
-}: {
-  items: NavTab[];
-  activeHref: string | null;
-  tone?: Tone;
-  label: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const bar = useActiveBar(ref, activeHref ?? "");
-  const t = TONE[tone];
-  return (
-    <nav aria-label={label} className="min-w-0">
-      <div ref={ref} className="no-scrollbar relative flex items-stretch gap-1 overflow-x-auto">
-        {items.map((item) => {
-          const active = item.href === activeHref;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              data-active={active}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-h-[48px] shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg px-3.5 text-base transition-colors duration-150 focus-visible:-outline-offset-2 ${
-                active ? t.active : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <Icon className={`h-5 w-5 shrink-0 ${active ? t.icon : "text-slate-500"}`} aria-hidden />
-              {item.label}
-            </Link>
-          );
-        })}
-        <ActiveBar bar={bar} className={`h-[3px] ${t.bar}`} />
-      </div>
-    </nav>
-  );
-}
-
 /** Tab phụ (lọc, đổi phần trong trang): chữ 14px, không icon, chỉ gạch chân. Panel do trang cha hiển thị. */
 export function SubTabs<T extends string>({
   items,
@@ -125,6 +75,7 @@ export function SubTabs<T extends string>({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const bar = useActiveBar(ref, value);
+  const indicator = TAB_INDICATOR[tone];
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const index = items.findIndex((it) => it.value === value);
@@ -147,7 +98,7 @@ export function SubTabs<T extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="no-scrollbar relative flex gap-4 overflow-x-auto border-b border-cyan-200"
+      className="relative flex flex-wrap gap-x-1 gap-y-0.5 border-b border-line sm:flex-nowrap sm:gap-2 sm:overflow-x-auto"
     >
       {items.map((it) => {
         const active = it.value === value;
@@ -162,8 +113,8 @@ export function SubTabs<T extends string>({
             tabIndex={active ? 0 : -1}
             data-active={active}
             onClick={() => onChange(it.value)}
-            className={`min-h-[44px] shrink-0 whitespace-nowrap px-1 text-sm transition-colors duration-150 focus-visible:-outline-offset-2 ${
-              active ? "font-medium text-slate-900" : "text-slate-500 hover:text-slate-900"
+            className={`min-h-[46px] max-w-full cursor-pointer rounded-t-lg border-b-2 px-3 text-sm transition-colors duration-150 focus-visible:-outline-offset-2 sm:shrink-0 sm:whitespace-nowrap sm:border-transparent ${
+              active ? `${indicator.border} font-semibold text-ink` : "border-transparent text-muted-ink hover:bg-surface hover:text-ink"
             }`}
           >
             {it.label}
@@ -171,7 +122,7 @@ export function SubTabs<T extends string>({
           </button>
         );
       })}
-      <ActiveBar bar={bar} className={`h-0.5 ${TONE[tone].bar}`} />
+      <ActiveBar bar={bar} className={`hidden h-0.5 sm:block ${indicator.bar}`} />
     </div>
   );
 }

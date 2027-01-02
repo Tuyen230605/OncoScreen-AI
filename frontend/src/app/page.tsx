@@ -16,10 +16,16 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 sm:px-6 sm:pt-8">
+      <main className="site-container flex-1 pt-5 sm:pt-8">
         <NavigatorChat
           mode="public"
-          intro={<NavigatorHero title="Bạn nên tầm soát ung thư gì?" description="Có triệu chứng bất thường? Hãy kể ngay." />}
+          intro={
+            <NavigatorHero
+              illustrated
+              title={<>Bạn nên tầm soát <span className="whitespace-nowrap">ung thư gì?</span></>}
+              description="Hỏi trợ lý để tìm hiểu các bước tầm soát. Nếu có triệu chứng bất thường, hãy mô tả trong cuộc trò chuyện."
+            />
+          }
           outro={<Journey />}
         />
       </main>
@@ -35,7 +41,7 @@ function Journey() {
         {JOURNEY.map((step, i) => (
           <li key={step.title} className="flex gap-3 text-sm leading-relaxed">
             <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-50 font-semibold text-teal-800"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-800"
               aria-hidden="true"
             >
               {i + 1}

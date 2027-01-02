@@ -12,17 +12,17 @@ export function Brand({
   subtitle?: string;
 }) {
   return (
-    <Link href={href} className="flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="OncoScreen AI, về trang chính">
+    <Link href={href} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg sm:gap-2.5" aria-label="OncoScreen AI, về trang chính">
       <span
-        className={`flex h-8 w-8 items-center justify-center rounded-lg text-white ${
-          tone === "doctor" ? "bg-indigo-600" : "bg-teal-700"
+        className={`flex h-8 w-8 items-center justify-center rounded-lg text-white sm:h-10 sm:w-10 ${
+          tone === "doctor" ? "bg-doctor-600" : "bg-brand-700"
         }`}
       >
         <HeartPulse className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="flex flex-col">
-        <span className="text-base font-bold leading-tight tracking-tight text-slate-900">OncoScreen AI</span>
-        <span className="text-[11px] font-medium text-slate-500">{subtitle}</span>
+        <span className="text-sm font-bold leading-tight tracking-tight text-ink sm:text-base">OncoScreen AI</span>
+        <span className="hidden text-[11px] font-medium text-muted-ink min-[365px]:block">{subtitle}</span>
       </span>
     </Link>
   );
@@ -30,10 +30,10 @@ export function Brand({
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-slate-200/80 bg-white py-4 text-xs text-slate-500">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
+    <footer className="border-t border-line bg-white py-5 text-xs leading-relaxed text-muted-ink">
+      <div className="site-container flex flex-col items-center justify-between gap-2 text-center xl:flex-row xl:text-left">
         <span>OncoScreen AI hỗ trợ tìm hiểu và theo dõi tầm soát ung thư tại bệnh viện.</span>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center justify-center gap-x-2">
           <span>Không chẩn đoán</span>
           <span className="inline-block h-2.5 w-px bg-slate-300" aria-hidden="true" />
           <span>Kế hoạch do bác sĩ duyệt</span>

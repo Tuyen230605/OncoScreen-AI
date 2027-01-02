@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { getUser, homeFor, saveSession } from "@/lib/auth";
 import { anonymousConsultToken, clearConsult, getStoredConsult, saveConsult } from "@/lib/consult";
 import { errorMessage } from "@/lib/errors";
-import { Brand } from "@/components/Brand";
+import { AuthLayout } from "@/components/AuthLayout";
 import { InlineError } from "@/components/ui";
 import { CheckCircle2, Info, MessageSquare, UserPlus } from "@/components/icons";
 
@@ -86,13 +86,13 @@ function RegisterForm() {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="space-y-1 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tạo tài khoản bệnh nhân</h1>
-        <p className="text-sm text-slate-500">Để đặt lịch khám và theo dõi kế hoạch tầm soát của bạn.</p>
+    <div className="w-full max-w-md space-y-5 sm:space-y-6">
+      <div className="space-y-2">
+        <h1 className="page-title">Tạo tài khoản bệnh nhân</h1>
+        <p className="page-subtitle">Để đặt lịch khám và theo dõi kế hoạch tầm soát của bạn.</p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="card p-5 sm:p-7">
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {consult && (
             <div className="rounded-lg border border-teal-200 bg-teal-50 p-3">
@@ -243,15 +243,10 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-surface">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-6">
-        <Brand />
-      </div>
-      <div className="flex flex-1 items-start justify-center px-4 pb-10 pt-4 sm:pt-10">
-        <Suspense fallback={<div className="skeleton h-96 w-full max-w-md rounded-xl" />}>
-          <RegisterForm />
-        </Suspense>
-      </div>
-    </main>
+    <AuthLayout>
+      <Suspense fallback={<div className="skeleton h-96 w-full max-w-md rounded-xl" />}>
+        <RegisterForm />
+      </Suspense>
+    </AuthLayout>
   );
 }
