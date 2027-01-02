@@ -1,0 +1,38 @@
+\begin{tikzpicture}[font=\footnotesize]
+\draw[black!14] (0.000,0) -- (0.000,3.88);
+\node[below] at (0.000,0) {0};
+\draw[black!14] (2.188,0) -- (2.188,3.88);
+\node[below] at (2.188,0) {25};
+\draw[black!14] (4.375,0) -- (4.375,3.88);
+\node[below] at (4.375,0) {50};
+\draw[black!14] (6.562,0) -- (6.562,3.88);
+\node[below] at (6.562,0) {75};
+\draw[black!14] (8.750,0) -- (8.750,3.88);
+\node[below] at (8.750,0) {100};
+\node[left,align=right] at (-0.16,3.434) {BM25};
+\fill[docviolet!80] (0,3.499) rectangle (8.750,3.709);
+\node[right] at (8.750,3.604) {22/22};
+\fill[medblue!85] (0,3.159) rectangle (8.345,3.369);
+\node[right] at (8.345,3.264) {103/108};
+\node[left,align=right] at (-0.16,2.464) {Dense};
+\fill[docviolet!80] (0,2.529) rectangle (6.761,2.739);
+\node[right] at (6.761,2.634) {17/22};
+\fill[medblue!85] (0,2.189) rectangle (6.562,2.399);
+\node[right] at (6.562,2.294) {81/108};
+\node[left,align=right] at (-0.16,1.494) {RRF 60, 1:1};
+\fill[docviolet!80] (0,1.559) rectangle (7.557,1.769);
+\node[right] at (7.557,1.664) {19/22};
+\fill[medblue!85] (0,1.219) rectangle (8.021,1.429);
+\node[right] at (8.021,1.324) {99/108};
+\node[left,align=right] at (-0.16,0.524) {RRF 3, 1:0,4};
+\fill[docviolet!80] (0,0.589) rectangle (8.750,0.799);
+\node[right] at (8.750,0.694) {22/22};
+\fill[medblue!85] (0,0.249) rectangle (8.507,0.459);
+\node[right] at (8.507,0.354) {105/108};
+\draw[black!65] (0,0) -- (8.75,0);
+\node[below] at (4.375,-0.36) {Tỷ lệ đạt (\%)};
+\fill[docviolet!80] (0.2,4.09) rectangle (0.48000000000000004,4.26);
+\node[right] at (0.51,4.17) {Hit@3};
+\fill[medblue!85] (4.2,4.09) rectangle (4.48,4.26);
+\node[right] at (4.51,4.17) {Phủ từ khóa};
+\end{tikzpicture}

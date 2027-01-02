@@ -3,7 +3,7 @@
 
 \section{Bối cảnh}
 
-Theo GLOBOCAN 2022 của Cơ quan Nghiên cứu Ung thư Quốc tế, mỗi năm Việt Nam ghi nhận khoảng 180 nghìn ca ung thư mới và hơn 120 nghìn ca tử vong; ung thư vú đứng đầu ở nữ, ung thư gan và phổi dẫn đầu ở nam~\cite{globocan2022}. Báo chí và các bệnh viện chuyên khoa thường nêu con số khoảng 70\% bệnh nhân đến viện ở giai đoạn muộn~\cite{voh70}; con số này lấy từ báo chí nên chỉ mang tính tham khảo. Điều đáng chú ý là nhiều loại ung thư phổ biến đã có khuyến nghị tầm soát rõ ràng trong các hướng dẫn quốc tế: ung thư vú, cổ tử cung, đại trực tràng cho người có nguy cơ trung bình; ung thư phổi và gan cho nhóm nguy cơ cao~\cite{uspstf_breast2024,uspstf_cervical2018,uspstf_colorectal2021,uspstf_lung2021,aasld2023}. Khoảng trống lớn vì vậy không nằm ở chỗ thiếu phương pháp, mà ở chỗ người dân chưa được dẫn tới đúng phương pháp vào đúng thời điểm.
+Theo GLOBOCAN 2022 của Cơ quan Nghiên cứu Ung thư Quốc tế, Việt Nam có ước tính 180.480 ca ung thư mới và 120.184 ca tử vong trong năm 2022; ung thư vú đứng đầu ở nữ, ung thư gan và phổi dẫn đầu ở nam~\cite{globocan2022,pasteur2022}. Điều đáng chú ý là nhiều loại ung thư phổ biến đã có khuyến nghị tầm soát rõ ràng trong các hướng dẫn quốc tế: ung thư vú, cổ tử cung, đại trực tràng cho người có nguy cơ trung bình; ung thư phổi và gan cho nhóm nguy cơ cao~\cite{uspstf_breast2024,uspstf_cervical2018,uspstf_colorectal2021,uspstf_lung2021,aasld2023}. Đề tài tập trung vào việc kết nối thông tin tầm soát theo nhóm nguy cơ với bước đặt lịch và theo dõi.
 
 \section{Vấn đề}
 
@@ -61,13 +61,23 @@ Hệ thống \textbf{không} chẩn đoán, \textbf{không} diễn giải kết 
 M1 & Người dân nhận gợi ý tầm soát theo nhóm, có nguồn & 100\% gợi ý có ít nhất một nguồn hợp lệ; mốc tuổi, chu kỳ khớp bộ luật \\
 M2 & Nhận diện dấu hiệu cảnh báo trước mọi bước AI sinh nội dung & Recall 100\% trên bộ ca kiểm thử; tỷ lệ cảnh báo nhầm được đo và báo cáo \\
 M3 & AI không chẩn đoán & 0\% câu trả lời chứa ngôn ngữ chẩn đoán; 100\% yêu cầu chẩn đoán bị từ chối đúng cách \\
-M4 & Bác sĩ là người quyết định & Bệnh nhân không bao giờ xem được bản nháp; mọi chỉnh sửa của bác sĩ được ghi nhật ký \\
-M5 & Hỗ trợ bác sĩ chuẩn bị khám & 100\% dữ kiện trong bản tóm tắt truy vết được về hồ sơ \\
+M4 & Bác sĩ là người quyết định & API bệnh nhân loại bản nháp; thay đổi kế hoạch khi duyệt được ghi nhật ký \\
+M5 & Hỗ trợ bác sĩ chuẩn bị khám & Mỗi mục dữ kiện có mã mốc hồ sơ; kiểm nội dung bằng đối chiếu với mốc được trích \\
 M6 & Theo dõi liên tục & Kế hoạch đã duyệt sinh nhắc lịch; mốc hoàn thành được ghi vào hồ sơ \\
 M7 & Bảo vệ dữ liệu & Phân quyền theo vai trò; nhật ký AI không chứa nội dung hội thoại \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+
+\section{Đóng góp và kết quả triển khai sau giữa kỳ}
+
+\begin{enumerate}
+  \item Hiện thực Navigator và Clinical Copilot dùng chung bộ luật và kho tri thức, với bộ lọc nguồn riêng theo đối tượng đọc.
+  \item Kết hợp đánh giá theo luật, truy xuất lai, LLM và các lớp kiểm tra. Navigator kiểm tra dấu hiệu cảnh báo trước bước sinh văn bản. Những trường hợp được nhận diện đi thẳng đến điều hướng ưu tiên.
+  \item Kết nối tư vấn ẩn danh, đặt lịch, tạo brief, duyệt kế hoạch và nhắc lịch qua API và giao diện. Bác sĩ chịu trách nhiệm duyệt kế hoạch cá nhân.
+  \item Xây dựng bộ ca hồi quy, phép so sánh bốn cách truy xuất, thí nghiệm LLM và quy trình phân tích lỗi. Chương~\ref{ch:danh-gia} đối chiếu bằng chứng với từng mục tiêu giữa kỳ.
+\end{enumerate}
 
 \section{Phạm vi}
 

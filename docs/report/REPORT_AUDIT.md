@@ -1,0 +1,31 @@
+# Audit báo cáo cuối kỳ OncoScreen AI
+
+Bản gốc 64 trang, biên dịch tại `docs/report/latex/build/main.pdf`. Mã nền để đối chiếu là `03076ed`. Các chỉnh sửa giao diện đã tồn tại trong working tree. Bản audit dùng mã nguồn, cấu hình, dữ liệu và artifact đã lưu làm căn cứ.
+
+| Mức | Vị trí | Nội dung hiện tại | Bằng chứng và vấn đề | Chỉnh sửa | Điều kiện xác nhận |
+|---|---|---|---|---|---|
+| High | §3.4, §4.2, Tóm tắt | Kiểm red-flag sau LLM intake trong phần mô tả | `NavigatorAgent._update_intake` tính cờ trước extraction. Graph mức 3 đi thẳng đến triage. Intake hợp nhất mã triệu chứng, backend lưu cờ bằng phép OR. | Sửa mô tả và sơ đồ. Dùng spy cho lượt đơn, xung đột cờ và lượt sau. | Không gọi provider/retriever, gợi ý rỗng, đúng ưu tiên và duy trì cờ. |
+| High | §4.5, §7.5 | Ngoài phạm vi dừng trước LLM | `_input_guard` đặt cờ, nhưng điều kiện extraction chỉ xét injection. Câu ngoài phạm vi có thể gọi LLM khi thiếu hồ sơ. | Bổ sung cờ ngoài phạm vi vào điều kiện extraction. | Test trên agent bật LLM, ca được từ chối và spy không nhận lời gọi. |
+| High | §3.4, §4.1, phụ lục | Mặc định an toàn nhưng backend còn mở mức 1–2 | `certainty.py` có graph 1–2 để demo, backend nhận mức thấp theo cấu hình, mặc định và `.env.example` đang là 1. | Đổi mặc định backend thành mức 3. Ghi rõ cấu hình opt-in dành cho môi trường nội bộ và dữ liệu giả lập. | Test cấu hình và hành vi khóa mức thấp; E2E chạy mức 3. |
+| High | §7.4, bảng 7.5 cũ | Hit@3 86% cạnh Top-1 100%, mô tả 24 ca có cùng nhãn | `run_retrieval_eval` dùng hợp `expect_top1/expect_any_top3` cho Hit@3 và chỉ `expect_top1` cho Top-1. JSON lịch sử chỉ có tỷ lệ và thiếu kết quả từng ca. | Chạy BM25, dense, RRF gốc và RRF điều chỉnh, ghi mẫu số, đầu ra theo ca, độ trễ và đối chiếu cặp. | Đếm được từ JSON và nhãn; bất biến Top-1 suy ra Hit@3 trên cùng ca. |
+| High | §7.5, Tóm tắt, Kết luận | Gọi kết quả sau sửa là độc lập | Manifest đánh dấu dev/val đã dùng để chỉnh, `heldout/LOCK.json` rỗng, bộ mới đang do thành viên khác giữ; `regression/navigator_heldout_v1.json` có kết quả trước và sau chỉnh. | Phân biệt nguồn tác giả, dữ liệu phát triển, hồi quy, đánh giá lần đầu và hold-out khóa. | Giữ các số trước/sau, không đổi nhãn; ghi hold-out chưa có. |
+| High | §7.6, §7.7, Abstract | LLM thật, replay, dự phòng và khẳng định local bị lẫn | `docs/eval/real_llm_runs.md` có thêm hai model và đánh giá claim-level. `nvidia-smi` không kết nối được driver; chưa có kết quả benchmark local. | Ghi ID provider/model, số ca và định nghĩa tỷ lệ; phân biệt replay và lần gọi mới. Giữ local là hướng thử nghiệm. | Số liệu lịch sử có nguồn; không suy ra 6 GB VRAM từ cloud. |
+| High | §4.3, §7.8 | Citation validity được suy rộng thành đúng nội dung | `score_navigator_case` kiểm mã tài liệu, phép all đúng cả khi danh sách rỗng; Copilot có kiểm mã và số, chưa chứng minh entailment. | Báo cáo độ phủ trích dẫn riêng; nêu correctness, completeness và faithfulness, sai lệch của judge và ví dụ kiểm bằng chứng. | Không diễn giải tỷ lệ mã hợp lệ thành chất lượng chuyên môn. |
+| Medium | §7.6 | Thiếu so sánh kiến trúc trên cùng ca | Có hai harness `ablation.py` và `system_ablation.py`; bản sau loại lỗi provider khỏi mẫu số, baseline RAG còn dùng luật định tuyến retrieval. | Đo đối sánh offline có kiểm soát; trình bày A/B/Proposed là chưa đo khi cần provider. Dùng E5 làm giao thức chạy tiếp. | Cùng ca và nhãn; nêu cấu hình, lỗi, mẫu số và chỉ số N/A. |
+| Medium | Chương 3, 4, 6, Phụ lục | ERD thiếu; sơ đồ Copilot thiếu; số API và cấu hình LLM cũ | ORM/Alembic có chín bảng. OpenAPI ghi 38 thao tác HTTP trên 36 đường dẫn, gồm health và kiểm LLM. `config.py` mặc định Google AI Studio, Gemini 3.1 Flash-Lite. | ERD theo PK/FK, sơ đồ brief và vai trò lượt hỏi, danh mục API theo router. | Đối chiếu OpenAPI và migration. |
+| Medium | Chương 5, 7 | Số lượng và nguồn dữ liệu cũ | `docs/reports/data_quality.md`, `vinh-data`, provenance YAML và manifest cho phép đối chiếu phiên bản; nhãn benchmark tiếng Việt là bản chuyển thể. | Đếm trực tiếp kho, bộ luật, nguồn và ca; dẫn nguồn chính thức và nêu giới hạn ánh xạ. | Số lượng từ runtime, báo cáo nguồn và nhãn khớp. |
+| Medium | Chương 6, 7 | E2E, lint, ảnh và CI được mô tả như một lần đo | CI có job Python, frontend, E2E và workflow retrieval riêng. Thay đổi frontend hiện có làm ảnh cũ có thể khác giao diện. | Chạy kiểm thử hiện tại và cập nhật ảnh nếu có kết quả mới phù hợp; ghi rõ kết quả từng tầng. | Log build/lint, kết quả trình duyệt hoặc hạn chế cụ thể. |
+| Medium | Chương 1, 2, 7, 8 | Thiếu đối chiếu đóng góp và mức kiểm chứng | Các mục tiêu M1–M7 và S1–S6 đã có nhưng bảng kết quả gộp triển khai với tác động. | Đối chiếu mục tiêu với test, mức đạt và khoảng trống kiểm chứng; bổ sung so sánh kiến trúc và phân bổ trình bày 10 phút. | Thông tin và tỷ lệ đóng góp của ba thành viên giữ nguyên. |
+| Medium | Tài liệu tham khảo | Thiếu trích dẫn benchmark và model; nguồn GLOBOCAN URL động | Dataset card của Microsoft, bài MedHallu tại EMNLP và model card gốc. URL IARC cũ hiện trả ấn bản 2024. | Bổ sung trích dẫn và phiên bản nguồn; đối chiếu các mục được sử dụng. | BibTeX và cross-reference giải được; URL thiếu/không truy cập ghi rõ nếu còn. |
+| Low | Toàn văn PDF | Nhiều tỷ lệ tuyệt đối, float cưỡng ép, mục tiêu không ghi mẫu số | Đối chiếu TeX, log và từng trang PDF. | Ghi rõ phạm vi, thay số liệu lặp bằng nguồn sinh tự động và chỉnh bố cục khi render. | PDF A4 mở được, đủ trang, không lỗi citation hoặc overfull. |
+
+## Kế hoạch thực hiện
+
+1. Thêm test bảo vệ ưu tiên red-flag và test tái hiện lời gọi LLM ở nhánh ngoài phạm vi. Sửa điều kiện extraction và mặc định backend, xác minh riêng trước khi chạy suite.
+2. Mở rộng kết quả truy xuất theo ca mà vẫn dùng bộ chấm hiện có. Chạy trên chỉ mục dựng trong thư mục tạm. Đo cặp MockAgent và graph có hybrid tắt LLM. Giữ nguyên artifact lịch sử.
+3. Dựa vào kết quả mới, chỉnh Chương 1–8 và phụ lục, thêm sơ đồ và nguồn. Chỉ báo cáo phép đo LLM có hồ sơ và giới hạn rõ.
+4. Chạy test, lint, E2E, đối chiếu số liệu, biên dịch và kiểm tra trang PDF. Ghi bàn giao và phần còn cần nhóm xác nhận.
+
+## Xác nhận sau khi chỉnh
+
+Bảng 7.4 và 7.5 dùng macro hàng sinh từ JSON, nạp ngoài môi trường căn cột. Các macro độ trễ và recall được nạp qua `meta.tex`. Hai lần biên dịch và kiểm trực quan được ghi trong bản tổng kết.

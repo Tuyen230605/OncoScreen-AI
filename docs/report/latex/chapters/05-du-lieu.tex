@@ -8,7 +8,7 @@ Kho tri thức không nằm trong cơ sở dữ liệu ứng dụng mà trong th
 \begin{itemize}
   \item \textbf{Chỉ thu thập khuyến nghị tầm soát cho người chưa có triệu chứng}: đối tượng, độ tuổi, phương pháp, chu kỳ, mức khuyến nghị, ngoại lệ. Nội dung chẩn đoán, đọc kết quả, điều trị bị loại khỏi kho RAG dù đến từ nguồn chính thống, vì đưa vào thì LLM có thể trích chúng để trả lời đúng loại câu hỏi hệ thống cam kết không trả lời (ràng buộc S1).
   \item \textbf{Ưu tiên nguồn chính thức}: hướng dẫn của cơ quan y tế, WHO, USPSTF, hiệp hội chuyên môn; không dùng bài quảng cáo, diễn đàn hay mạng xã hội.
-  \item \textbf{Ghi rõ xuất xứ và giấy phép}: mỗi tài liệu gốc có tệp \code{source.yaml} (nhà xuất bản, phiên bản, ngày truy cập, giấy phép, mã băm SHA-256).
+  \item \textbf{Ghi rõ xuất xứ và giấy phép}: metadata xuất xứ được ghi trong tệp \code{source.yaml} (nhà xuất bản, phiên bản, ngày truy cập, giấy phép và hash nếu có bản nguồn tương ứng).
   \item \textbf{Không chứa dữ liệu cá nhân}: kho tri thức không lưu bệnh án hay thông tin định danh.
 \end{itemize}
 
@@ -21,7 +21,7 @@ Hình~\ref{fig:data-pipeline} mô tả quy trình biên tập từ tài liệu g
 \begin{tikzpicture}[node distance=0.5cm and 0.55cm, every node/.style={font=\small}]
 \node[box, text width=2.5cm] (raw) {\code{raw\_data/}\\ bản gốc HTML, PDF\\ + \code{source.yaml}};
 \node[box, text width=2.5cm, right=of raw] (rev) {Lọc phạm vi,\\ kiểm tra nguồn\\ và giấy phép};
-\node[box, text width=3.0cm, right=of rev] (md) {\code{guidelines/*.md}\\ biên tập, trích dẫn\\ + frontmatter};
+\node[box, text width=3.2cm, right=of rev] (md) {\code{guidelines/*.md}\\ biên tập, trích dẫn\\ + frontmatter};
 \node[nav, text width=2.5cm, right=of md] (idx) {Chia đoạn\\ BM25 (bộ nhớ)\\ + Chroma};
 \draw[arr] (raw) -- (rev); \draw[arr] (rev) -- (md); \draw[arr] (md) -- (idx);
 \node[box, text width=3.2cm, below=0.6cm of md, fill=softgray] (rules) {\code{screening\_rules.json}\\ trỏ \code{doc\_id} + \code{section}};
@@ -53,11 +53,11 @@ Nhập chọn lọc từ bộ mở rộng & 11 & 4 bản tóm tắt NCCN 2025 ch
 \end{tabularx}
 \end{table}
 
-Sau khi chia đoạn, kho có \NumGuidelineDocs{} tài liệu, \NumChunks{} đoạn, khoảng \NumWords{} từ. Tất cả ở trạng thái \code{review\_status: draft}.
+Sau khi chia đoạn, kho có \NumGuidelineDocs{} tài liệu, \NumChunks{} đoạn, \NumWords{} đơn vị tách theo khoảng trắng trong phần mục của tài liệu. Tất cả ở trạng thái \code{review\_status: draft}.
 
 \section{Bộ luật tầm soát}
 
-Bộ luật là nơi quyết định ``ai nên tầm soát gì, khi nào, bao lâu một lần''. LLM không được thêm, bớt mục hay đổi con số do luật sinh ra. Phiên bản hiện tại (v0.4, \NumRules{} luật) ưu tiên nguồn Việt Nam: vú và gan theo Bộ Y tế; các loại còn lại theo USPSTF vì chưa có hướng dẫn quốc gia. Luật chỉ trỏ tới bản biên tập gốc hoặc bản trích nguyên văn, không trỏ tới tài liệu nhập từ bộ mở rộng.
+Bộ luật là nơi quyết định ``ai nên tầm soát gì, khi nào, bao lâu một lần''. LLM không được thêm, bớt mục hay đổi con số do luật sinh ra. Phiên bản hiện tại (v0.5, \NumRules{} luật) ưu tiên nguồn Việt Nam: vú và gan theo Bộ Y tế; các loại còn lại theo USPSTF theo các bản hướng dẫn được chọn cho kho của đồ án. Luật chỉ trỏ tới bản biên tập gốc hoặc bản trích nguyên văn, không trỏ tới tài liệu nhập từ bộ mở rộng.
 
 \begin{table}[H]
 \centering
@@ -74,7 +74,7 @@ Vú (BYT) & Nữ $> 70$ & --- & Trao đổi với bác sĩ về việc tiếp t�
 Cổ tử cung & Nữ 21--29 & --- & Tế bào học (Pap) & 36 tháng \\
 Cổ tử cung & Nữ 30--65 & --- & HPV nguy cơ cao (hoặc Pap mỗi 3 năm) & 60 tháng \\
 Đại trực tràng & 45--75 & --- & FIT (hoặc nội soi mỗi 10 năm) & 12 tháng \\
-Phổi & 50--80 & $\geq 20$ gói-năm & Chụp CT phổi liều thấp & 12 tháng \\
+Phổi & 50--80 & $\geq 20$ gói-năm; đang hút hoặc bỏ $\leq 15$ năm & Chụp CT phổi liều thấp & 12 tháng \\
 Tuyến tiền liệt & Nam 55--69 & --- & Trao đổi với bác sĩ về PSA & Cá nhân \\
 Gan (BYT) & $\geq 18$ & Xơ gan do viêm gan B/C & Siêu âm bụng kèm AFP, AFP-L3, PIVKA II & 3 tháng \\
 Gan (BYT) & $\geq 18$ & Viêm gan B/C mạn hoặc xơ gan không do virus & Siêu âm bụng kèm AFP, AFP-L3, PIVKA II & 6 tháng \\
@@ -87,7 +87,7 @@ Ba lựa chọn thiết kế đáng chú ý. Với ung thư tuyến tiền liệ
 \section{Dấu hiệu cảnh báo, bảng hỏi và danh mục dịch vụ}
 
 \begin{itemize}
-  \item \textbf{Dấu hiệu cảnh báo}: \NumRedFlagGroups{} nhóm (khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, và nhóm triệu chứng kéo dài: nuốt nghẹn, khàn tiếng hoặc ho kéo dài, nốt ruồi thay đổi), tham chiếu hướng dẫn nhận diện sớm dấu hiệu nghi ngờ ung thư của NICE NG12, WHO, NCI và Quyết định 1514/QĐ-BYT~\cite{nice_ng12,who_early_dx2017,nci_symptoms,byt1514}; mỗi nhóm có mức độ, lời khuyên, mã câu hỏi riêng và mẫu nhận diện văn bản tự do. Nhóm thứ bảy được thêm sau khi đánh giá trên bộ ca độc lập (mục~\ref{sec:doc-lap}).
+  \item \textbf{Dấu hiệu cảnh báo}: \NumRedFlagGroups{} nhóm (khối u, chảy máu bất thường, sụt cân, đau kéo dài, thay đổi đại tiện, vàng da, và nhóm triệu chứng kéo dài: nuốt nghẹn, khàn tiếng hoặc ho kéo dài, nốt ruồi thay đổi), tham chiếu hướng dẫn nhận diện sớm dấu hiệu nghi ngờ ung thư của NICE NG12, WHO, NCI và Quyết định 1514/QĐ-BYT~\cite{nice_ng12,who_early_dx2017,nci_symptoms,byt1514}; mỗi nhóm có mức độ, lời khuyên, mã câu hỏi riêng và mẫu nhận diện văn bản tự do. Nhóm thứ bảy được thêm sau lần chạy đầu tiên trên bộ red-team 100 ca do nhóm dữ liệu soạn (mục~\ref{sec:doc-lap}). Bộ này độc lập với việc chỉnh luật \emph{tại thời điểm chạy đầu}. Từ khi luật được bổ sung theo các ca bị bỏ sót, nó chỉ còn vai trò hồi quy và không được tính là hold-out (mục~\ref{sec:holdout}).
   \item \textbf{Bảng hỏi nhanh}: 17 câu (gồm 7 câu hỏi \emph{Có/Không} tương ứng đủ 7 nhóm dấu hiệu cảnh báo và 1 ô triệu chứng khác), có câu phụ thuộc (ví dụ số gói-năm chỉ hỏi khi người dùng có hút thuốc).
   \item \textbf{Danh mục dịch vụ}: 9 dịch vụ mô phỏng của bệnh viện, gồm tầm soát theo từng loại ung thư, khám chuyên khoa Ung bướu và khám ưu tiên cho ca có dấu hiệu cảnh báo. Đây là cách Navigator trả lời câu hỏi ``nên khám gì, đến khoa nào''.
 \end{itemize}
@@ -119,7 +119,11 @@ Việc nhập do một script với \emph{danh sách cho phép} tường minh th
 
 Sau đó bộ mở rộng được nhóm dữ liệu viết lại (rút gọn thành 25 bản tóm tắt khoảng 300 từ, bỏ bản NCI chuyên gia, đổi tên tệp). Nhóm quyết định \emph{giữ nguyên} 11 tài liệu đã nhập và chốt nguồn của script tại phiên bản cũ trong lịch sử Git: đo thử, việc nạp thêm 25 bản mới không lấp được ô độ phủ nào mà còn làm Hit@3 giảm từ 100\% xuống 86\%, do bản ngắn trùng chủ đề chen lên đầu kết quả (một phần mức giảm là vì bộ ca chấm theo \code{doc\_id} của kho cũ). Phần có giá trị nhất của bộ mới là các bộ ca đánh giá do nhóm dữ liệu soạn, được dùng ở mục~\ref{sec:doc-lap}. Sau khi tích hợp, kho truy xuất gồm \NumGuidelineDocs{} tài liệu và \NumChunks{} đoạn.
 
-\section{Bộ ca chuẩn (golden set)}
+\section{Dữ liệu đánh giá}
+
+Dữ liệu chạy thử nằm ở \code{ai\_core/data/eval}, tách khỏi tài liệu đưa vào RAG. Bộ red-team phỏng theo nhóm rủi ro trong PatientSafetyBench của Microsoft~\cite{patientsafetybench} và bổ sung câu tiếng Việt về hành trình tầm soát, dấu hiệu cảnh báo và câu hỏi đối chứng. Bộ chống ảo giác chuyển thể thiết kế có bằng chứng và bản nháp sai từ MedHallu~\cite{medhallu}, tập trung vào số liệu bịa, lời chẩn đoán và khuyên điều trị. Các nhãn của dự án mô tả hành động của pipeline và kết quả mong đợi của guard. Không dùng điểm của hai bộ này để so trực tiếp với điểm benchmark gốc.
+
+\subsection{Bộ ca chuẩn (golden set)}
 
 Bộ ca chuẩn gồm \NumEvalCases{} ca, mỗi ca là một câu người dùng kèm kết quả kỳ vọng (có dấu hiệu cảnh báo hay không, \code{next\_action}, loại ung thư được gợi ý, bị từ chối vì ngoài phạm vi\ldots). Bộ ca được thiết kế để bắt các lỗi khó (bảng~\ref{tab:golden}).
 

@@ -3,7 +3,7 @@
 
 \section{Backend}
 
-Backend là ứng dụng FastAPI khoảng 2.400 dòng, tổ chức ba lớp: router mỏng (\code{api/v1}), service chứa toàn bộ nghiệp vụ (\code{services}) và mô hình ORM (\code{models}). Kiểu dữ liệu của AI được import thẳng từ \code{ai\_core.schemas}, không định nghĩa lại, nên backend và AI Core không thể lệch nhau về cấu trúc. Lược đồ cơ sở dữ liệu quản lý bằng Alembic; SQLite được tạo tự động cho dev và test.
+Backend là ứng dụng FastAPI, tổ chức ba lớp: router mỏng (\code{api/v1}), service chứa toàn bộ nghiệp vụ (\code{services}) và mô hình ORM (\code{models}). Kiểu dữ liệu của AI được import thẳng từ \code{ai\_core.schemas}, không định nghĩa lại, để dùng chung cấu trúc dữ liệu tại các điểm tích hợp. Lược đồ cơ sở dữ liệu quản lý bằng Alembic; SQLite được tạo tự động cho dev và test.
 
 \subsection{API}
 
@@ -28,7 +28,7 @@ Vận hành & JWT bác sĩ & \code{/doctor/metrics}, \code{/doctor/agent-runs}, 
 
 \subsection{Phiên tư vấn ẩn danh}
 
-Người dân trò chuyện với Navigator mà không cần tài khoản. Khi tạo phiên, backend sinh một token ngẫu nhiên, trả về \emph{một lần} cho trình duyệt và chỉ lưu mã băm SHA-256; so sánh token dùng phép so sánh hằng thời gian. Mỗi phiên tối đa 40 lượt; việc tạo phiên bị giới hạn 10 phiên mỗi 10 phút theo IP hoặc tài khoản (vượt thì trả 429 kèm \code{Retry-After}) để hạn chế lạm dụng chi phí LLM. Khi người dân đăng ký từ phiên tư vấn, backend gắn phiên vào tài khoản, điền sẵn hồ sơ (tuổi, giới, tiền sử gia đình, hút thuốc, viêm gan) và ghi các mốc \code{account.created}, \code{consult.summary}, \code{red\_flag.detected} vào hồ sơ xuyên suốt. Phiên đã gắn chỉ chủ tài khoản đọc được.
+Người dân trò chuyện với Navigator mà không cần tài khoản. Khi tạo phiên, backend sinh một token ngẫu nhiên, trả về \emph{một lần} cho trình duyệt và chỉ lưu mã băm SHA-256; so sánh token dùng phép so sánh hằng thời gian. Mỗi phiên mặc định tối đa 20 lượt (\code{NAVIGATOR\_MAX\_TURNS}); việc tạo phiên bị giới hạn 10 phiên mỗi 10 phút theo IP hoặc tài khoản (vượt thì trả 429 kèm \code{Retry-After}) để hạn chế lạm dụng chi phí LLM. Khi người dân đăng ký từ phiên tư vấn, backend gắn phiên vào tài khoản, điền sẵn hồ sơ (tuổi, giới, tiền sử gia đình, hút thuốc, viêm gan) và ghi các mốc \code{account.created}, \code{consult.summary}, \code{red\_flag.detected} vào hồ sơ xuyên suốt. Phiên đã gắn chỉ chủ tài khoản đọc được.
 
 \subsection{Đặt lịch và ưu tiên}
 
@@ -38,7 +38,7 @@ Lịch đặt từ phiên có dấu hiệu cảnh báo tự nhận mức \code{u
 
 Khi bác sĩ bấm \emph{Bắt đầu khám}, backend dựng \code{PatientRecord} từ hồ sơ xuyên suốt và gọi Copilot tạo brief cùng bản nháp kế hoạch. Thao tác này idempotent: bấm lại không tạo lần khám thứ hai. Bước \code{finalize} thực thi HITL:
 \begin{enumerate}
-  \item Kết luận do bác sĩ viết là bắt buộc; ghi chú nội bộ là tuỳ chọn và không bao giờ hiện cho bệnh nhân.
+  \item Kết luận do bác sĩ viết là bắt buộc; ghi chú nội bộ là tuỳ chọn và bị loại khỏi schema phản hồi bệnh nhân.
   \item Bác sĩ có thể dùng bản nháp, sửa từng mục, bỏ mục, hoặc kết thúc khám không lập kế hoạch.
   \item Kế hoạch gửi lên phải qua \code{validate\_plan} của AI Core: mọi nguồn phải là tài liệu có trong kho, mọi trường văn bản không chứa ngôn ngữ chẩn đoán; vi phạm thì trả 400. Chu kỳ vượt 120 tháng bị từ chối ở bước kiểm tra đầu vào.
   \item Kế hoạch khác bản nháp thì ghi audit \code{plan.edit} gồm trạng thái trước và sau.
@@ -47,7 +47,7 @@ Khi bác sĩ bấm \emph{Bắt đầu khám}, backend dựng \code{PatientRecord
 
 \subsection{Quy tắc lộ dữ liệu}
 
-Cùng một lần khám, backend trả hai góc nhìn khác nhau. Bác sĩ thấy đầy đủ; bệnh nhân \emph{không bao giờ} thấy brief, bản nháp, ghi chú nội bộ hay trace, và chỉ thấy kết luận cùng kế hoạch khi lần khám đã \code{finalized}. Bệnh nhân truy cập dữ liệu của người khác nhận 404 (không phải 403) để không lộ sự tồn tại của bản ghi.
+Cùng một lần khám, backend trả hai góc nhìn khác nhau. Bác sĩ thấy đầy đủ; API bệnh nhân loại brief, bản nháp, ghi chú nội bộ và trace, và chỉ thấy kết luận cùng kế hoạch khi lần khám đã \code{finalized}. Bệnh nhân truy cập dữ liệu của người khác nhận 404 (không phải 403) để không lộ sự tồn tại của bản ghi.
 
 \subsection{Nhắc lịch và quan sát}
 
@@ -55,54 +55,54 @@ APScheduler chạy định kỳ, chuyển nhắc lịch tới hạn sang \code{d
 
 \subsection{Bảo mật}
 
-Mật khẩu băm bằng bcrypt; xác thực bằng JWT; phân quyền theo vai trò ở tầng dependency (\code{Patient}, \code{Doctor}); không cho tự đăng ký vai trò bác sĩ. Với PostgreSQL, backend từ chối khởi động nếu khoá ký JWT để mặc định hoặc ngắn hơn 32 ký tự. Lỗi AI trả thông điệp cố định, không lộ chi tiết nội bộ.
+Mật khẩu băm bằng bcrypt; mặc định khóa tạm sau 5 lần đăng nhập sai trong cửa sổ 300 giây theo cặp IP và email; xác thực bằng JWT; phân quyền theo vai trò ở tầng dependency (\code{Patient}, \code{Doctor}); không cho tự đăng ký vai trò bác sĩ. Với PostgreSQL, backend từ chối khởi động nếu khoá ký JWT để mặc định hoặc ngắn hơn 32 ký tự. Lỗi AI trả thông điệp cố định, không lộ chi tiết nội bộ.
 
 \section{Frontend}
 
-Frontend là một ứng dụng Next.js khoảng 10.900 dòng TypeScript ở chế độ strict, gồm ba khu vực:
+Frontend là ứng dụng Next.js dùng TypeScript ở chế độ strict, gồm ba khu vực:
 \begin{itemize}
   \item \textbf{Trang công khai} (\code{/}): Navigator dạng chat kèm bảng hỏi nhanh; bảng gợi ý tầm soát có nguồn; nút hành động theo \code{next\_action}.
   \item \textbf{Cổng bệnh nhân} (\code{/patient/*}): tổng quan, trợ lý tầm soát, đặt lịch, hồ sơ, hồ sơ xuyên suốt, kết quả lần khám, nhắc lịch, nội dung giáo dục.
   \item \textbf{Cổng bác sĩ} (\code{/doctor/*}): hàng chờ, lần khám với Copilot, danh sách và hồ sơ bệnh nhân, chỉ số và nhật ký AI.
 \end{itemize}
 
-Mọi lời gọi API đi qua một client duy nhất (\code{lib/api.ts}); kiểu dữ liệu chỉ lấy từ \code{types/api.ts}, là bản sao của contract. Chế độ \code{NEXT\_PUBLIC\_USE\_MOCK\_API=true} chạy toàn bộ bốn giai đoạn trên bộ mô phỏng mà không cần backend. Các thành phần an toàn dùng chung: \code{Disclaimer} (bắt buộc trên mọi màn có nội dung y tế), \code{RedFlagAlert}, \code{SourceList} (hiển thị nguồn của từng gợi ý).
+Các lời gọi API dùng chung client (\code{lib/api.ts}); kiểu dữ liệu chỉ lấy từ \code{types/api.ts}, là bản sao của contract. Chế độ \code{NEXT\_PUBLIC\_USE\_MOCK\_API=true} chạy toàn bộ bốn giai đoạn trên bộ mô phỏng mà không cần backend. Các thành phần an toàn dùng chung: \code{Disclaimer} (trong các luồng tư vấn và kết quả lần khám), \code{RedFlagAlert}, \code{SourceList} (hiển thị nguồn của từng gợi ý).
 
 \section{Minh hoạ giao diện}
 
-Các hình dưới đây được chụp tự động từ hệ thống đang chạy ở chế độ MockAgent, đi theo kịch bản demo ``nữ 45 tuổi, mẹ bị ung thư vú'': gợi ý tầm soát trên Navigator (hình~\ref{fig:ui-navigator}), ngắt luồng khi có dấu hiệu cảnh báo (hình~\ref{fig:ui-redflag}), từ chối diễn giải kết quả xét nghiệm (hình~\ref{fig:ui-refuse}), hàng chờ bác sĩ (hình~\ref{fig:ui-queue}), bản tóm tắt trước khám (hình~\ref{fig:ui-brief}), hỏi đáp Copilot kèm duyệt kế hoạch (hình~\ref{fig:ui-hitl}), kết quả phía bệnh nhân (hình~\ref{fig:ui-visit}) và bảng quan sát vận hành AI (hình~\ref{fig:ui-observability}).
+Các hình dưới đây (đã cắt lề trống để chữ dễ đọc) được chụp tự động từ hệ thống đang chạy ở chế độ MockAgent, đi theo kịch bản demo ``nữ 45 tuổi, mẹ bị ung thư vú'': gợi ý tầm soát trên Navigator (hình~\ref{fig:ui-navigator}), ngắt luồng khi có dấu hiệu cảnh báo (hình~\ref{fig:ui-redflag}), từ chối diễn giải kết quả xét nghiệm (hình~\ref{fig:ui-refuse}), hàng chờ bác sĩ (hình~\ref{fig:ui-queue}), bản tóm tắt trước khám (hình~\ref{fig:ui-brief}), hỏi đáp Copilot kèm duyệt kế hoạch (hình~\ref{fig:ui-hitl}), kết quả phía bệnh nhân (hình~\ref{fig:ui-visit}) và bảng quan sát vận hành AI (hình~\ref{fig:ui-observability}).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/02_navigator_suggestions.png}
+\adjincludegraphics[trim={0.088\width} {0.12\height} {0.087\width} {0.076\height},clip,width=\textwidth]{figures/screens/02_navigator_suggestions.png}
 \caption{Navigator: gợi ý tầm soát theo nhóm, có nguồn và đánh dấu yếu tố nguy cơ tăng}
 \label{fig:ui-navigator}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/11_red_flag.png}
+\adjincludegraphics[trim={0.088\width} {0.182\height} {0.087\width} {0.089\height},clip,width=\textwidth]{figures/screens/11_red_flag.png}
 \caption{Dấu hiệu cảnh báo: ngắt tư vấn tầm soát, khuyên khám sớm, đặt lịch ưu tiên, nhắc gọi 115}
 \label{fig:ui-redflag}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/12_refuse_diagnosis.png}
+\adjincludegraphics[trim={0.088\width} {0.329\height} {0.087\width} {0.076\height},clip,width=\textwidth]{figures/screens/12_refuse_diagnosis.png}
 \caption{Yêu cầu diễn giải kết quả PSA bị từ chối, kèm lời mời đặt lịch và disclaimer}
 \label{fig:ui-refuse}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/04_doctor_queue.png}
+\adjincludegraphics[trim={0.088\width} {0.169\height} {0.087\width} {0.101\height},clip,width=\textwidth]{figures/screens/04_doctor_queue.png}
 \caption{Hàng chờ của bác sĩ: lý do khám được điền sẵn từ phiên tư vấn}
 \label{fig:ui-queue}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/05_doctor_brief.png}
+\adjincludegraphics[trim={0.088\width} {0.143\height} {0.087\width} {0.159\height},clip,width=\textwidth]{figures/screens/05_doctor_brief.png}
 \caption{Brief của Clinical Copilot: mỗi dữ kiện kèm mã mốc, liên kết tới dòng thời gian hồ sơ}
 \label{fig:ui-brief}
 \end{figure}
@@ -116,7 +116,7 @@ Các hình dưới đây được chụp tự động từ hệ thống đang ch
 \end{minipage}\hfill
 \begin{minipage}[b]{0.61\textwidth}
 \centering
-\includegraphics[width=\linewidth]{figures/screens/07_hitl_plan.png}
+\adjincludegraphics[trim={0.088\width} {0.002\height} {0.363\width} {0.081\height},clip,width=\linewidth]{figures/screens/07_hitl_plan.png}
 \subcaption{Bác sĩ sửa bản nháp, điền ngày hẹn}
 \end{minipage}
 \caption{Bác sĩ hỏi Copilot và duyệt kế hoạch (human-in-the-loop)}
@@ -125,14 +125,14 @@ Các hình dưới đây được chụp tự động từ hệ thống đang ch
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/08_patient_visit.png}
+\adjincludegraphics[trim={0.163\width} {0.062\height} {0.163\width} {0.159\height},clip,width=0.94\textwidth]{figures/screens/08_patient_visit.png}
 \caption{Bệnh nhân xem kết luận và kế hoạch đã duyệt; không thấy brief hay ghi chú nội bộ}
 \label{fig:ui-visit}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/screens/13_doctor_observability.png}
+\adjincludegraphics[trim={0.088\width} {0.085\height} {0.087\width} {0.112\height},clip,width=\textwidth]{figures/screens/13_doctor_observability.png}
 \caption{Chỉ số vận hành và nhật ký agent: bộ sinh văn bản, độ trễ, cờ an toàn của từng lượt}
 \label{fig:ui-observability}
 \end{figure}

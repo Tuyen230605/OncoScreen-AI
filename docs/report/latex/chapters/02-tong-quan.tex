@@ -26,15 +26,15 @@ AI chẩn đoán hình ảnh & Hiệu quả cao ở khâu đọc phim~\cite{lang
 \end{tabularx}
 \end{table}
 
-Không phương pháp nào hội đủ năm yếu tố: \emph{dễ tiếp cận} (ẩn danh, tiếng Việt, 24/7), \emph{có căn cứ} (theo guideline, có nguồn), \emph{an toàn} (nhận diện dấu hiệu cảnh báo), \emph{gắn vào quy trình khám} (bác sĩ quyết định) và \emph{liên tục} (nhắc tái tầm soát, hồ sơ nối các lần khám). OncoScreen AI nhắm vào giao điểm đó: một ``điều hướng viên số'' cho người dân nối với một ``trợ lý chuẩn bị khám'' cho bác sĩ.
+Năm tiêu chí nhóm dùng để thiết kế gồm \emph{dễ tiếp cận} (ẩn danh, tiếng Việt, 24/7), \emph{có căn cứ} (theo guideline, có nguồn), \emph{an toàn} (nhận diện dấu hiệu cảnh báo), \emph{gắn vào quy trình khám} (bác sĩ quyết định) và \emph{liên tục} (nhắc tái tầm soát, hồ sơ nối các lần khám). OncoScreen AI nhắm vào giao điểm đó: một ``điều hướng viên số'' cho người dân nối với một ``trợ lý chuẩn bị khám'' cho bác sĩ.
 
 \section{Mô hình ngôn ngữ lớn và rủi ro trong y tế}
 
-Mô hình ngôn ngữ lớn (LLM) sinh văn bản trôi chảy nhưng có thể tạo thông tin nghe hợp lý mà không có căn cứ (\emph{hallucination}). Trong y tế, rủi ro này nghiêm trọng hơn: Chen và cộng sự ghi nhận khoảng một phần ba câu trả lời của ChatGPT về điều trị ung thư có khuyến nghị lệch guideline~\cite{chen2023jamaonc}. WHO khuyến cáo AI trong y tế cần minh bạch, có trách nhiệm giải trình và có con người giám sát~\cite{who2021ethics}. Đề tài vì vậy không để LLM quyết định nội dung y khoa, mà chỉ dùng LLM để diễn đạt kết quả đã được luật và nguồn xác định.
+Mô hình ngôn ngữ lớn (LLM) sinh văn bản trôi chảy nhưng có thể tạo thông tin nghe hợp lý mà không có căn cứ (\emph{hallucination}). Trong y tế, rủi ro này nghiêm trọng hơn: Chen và cộng sự ghi nhận khoảng một phần ba câu trả lời của ChatGPT về điều trị ung thư có khuyến nghị lệch guideline~\cite{chen2023jamaonc}. WHO khuyến cáo AI trong y tế cần minh bạch, có trách nhiệm giải trình và có con người giám sát~\cite{who2021ethics}. Luật xác định các mốc và điều hướng. LLM hỗ trợ trích xuất có đối chiếu và soạn văn bản từ dữ liệu đã chọn.
 
 \section{AI agent và LangGraph}
 
-Một \emph{AI agent} ở đây là chương trình phối hợp nhiều bước xử lý (công cụ luật, truy xuất, sinh văn bản, kiểm tra) theo một trạng thái chung, thay vì một lời gọi LLM duy nhất. LangGraph~\cite{langgraph} biểu diễn agent thành đồ thị trạng thái: mỗi \emph{node} là một hàm nhận và cập nhật trạng thái; \emph{cạnh có điều kiện} chọn node tiếp theo. Cách biểu diễn này phù hợp với yêu cầu an toàn của đề tài vì nhánh dừng khẩn (dấu hiệu cảnh báo) được viết tường minh trong đồ thị và kiểm thử được: có thể khẳng định node gọi LLM không bao giờ chạy khi phát hiện dấu hiệu cảnh báo.
+Một \emph{AI agent} ở đây là chương trình phối hợp nhiều bước xử lý (công cụ luật, truy xuất, sinh văn bản, kiểm tra) theo một trạng thái chung, thay vì một lời gọi LLM duy nhất. LangGraph~\cite{langgraph} biểu diễn agent thành đồ thị trạng thái: mỗi \emph{node} là một hàm nhận và cập nhật trạng thái; \emph{cạnh có điều kiện} chọn node tiếp theo. Cách biểu diễn này phù hợp với yêu cầu an toàn của đề tài vì nhánh dừng khẩn (dấu hiệu cảnh báo) được viết tường minh trong đồ thị và kiểm thử được: ở Navigator mức 3, nhánh đã có cờ bỏ qua bước trích xuất bằng LLM và các node truy xuất, soạn trả lời.
 
 \section{Sinh văn bản tăng cường bằng truy xuất (RAG)}
 \label{sec:rag-ly-thuyet}
@@ -50,6 +50,25 @@ RAG~\cite{lewis2020rag} truy xuất các đoạn tài liệu liên quan rồi m�
 
 \emph{Guardrail} là các lớp kiểm tra tự động ở đầu vào (yêu cầu ngoài phạm vi, tấn công prompt injection), trong quá trình xử lý (schema có ràng buộc) và ở đầu ra (ngôn ngữ chẩn đoán, trích dẫn, con số). Khi vi phạm, hệ thống thay câu trả lời bằng nội dung xác định thay vì để lọt nội dung chưa kiểm. \emph{Human-in-the-loop} (HITL) đặt con người, ở đây là bác sĩ, vào điểm quyết định: kết quả của AI chỉ là bản nháp cho tới khi bác sĩ duyệt. HITL không loại bỏ hoàn toàn rủi ro vì con người có xu hướng tin vào kết quả máy (\emph{automation bias}); hệ thống vì vậy ghi nhật ký mọi chỉnh sửa để đo mức độ bác sĩ thực sự can thiệp.
 
+\section{So sánh kiến trúc}
+
+Bảng~\ref{tab:kien-truc-ly-thuyet} so sánh đặc tính thiết kế. Các phép đo trên bộ ca cụ thể được trình bày ở chương~\ref{ch:danh-gia}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Đặc tính thiết kế của bốn cách tổ chức trợ lý}
+\label{tab:kien-truc-ly-thuyet}
+\begin{tabularx}{\textwidth}{@{}L{2.9cm} Y Y@{}}
+\toprule
+\textbf{Kiến trúc} & \textbf{Lợi thế} & \textbf{Giới hạn chính} \\ \midrule
+LLM thuần & Câu chữ linh hoạt; ít thành phần & Phụ thuộc vào prompt và mô hình; thiếu đoạn nguồn để đối chiếu \\
+LLM và RAG & Có thể cung cấp bằng chứng theo câu hỏi & Chất lượng phụ thuộc truy xuất; văn bản sinh vẫn có thể diễn giải sai nguồn \\
+Chỉ dùng luật & Dự đoán được hành vi; kiểm thử trực tiếp từng điều kiện & Cần cập nhật luật và xử lý biến thể ngôn ngữ; phạm vi kiến thức hẹp \\
+OncoScreen AI & Quyết định theo luật, truy xuất theo đối tượng, kiểm đầu ra và bác sĩ duyệt & Chi phí tích hợp và độ trễ cao hơn khi bật mô hình; cần thẩm định luật, nguồn và đầu ra \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Công nghệ sử dụng}
 
 Bảng~\ref{tab:cong-nghe} tổng hợp các công nghệ chính ở từng lớp của hệ thống.
@@ -62,7 +81,7 @@ Bảng~\ref{tab:cong-nghe} tổng hợp các công nghệ chính ở từng lớ
 \toprule
 \textbf{Lớp} & \textbf{Công nghệ} & \textbf{Lý do chọn} \\ \midrule
 AI Core & Python 3.11+, LangGraph, LangChain, Pydantic v2, Chroma, sentence-transformers & Đồ thị có nhánh an toàn tường minh; schema có ràng buộc; RAG chạy được khi chưa có vector store \\
-LLM & Cấu hình qua biến môi trường: OpenRouter, OpenAI, Anthropic, Ollama & Đổi nhà cung cấp không sửa code; chế độ mock chạy không cần khoá API \\
+LLM & Cấu hình qua biến môi trường: Google AI Studio, OpenRouter, OpenAI, Anthropic, Ollama & Đổi nhà cung cấp không sửa code; chế độ mock chạy không cần khoá API \\
 Backend & FastAPI~\cite{fastapi}, SQLAlchemy 2, Alembic, APScheduler & Swagger tự sinh, scheduler nhắc lịch \\
 Cơ sở dữ liệu & PostgreSQL 16 (Docker), SQLite cho dev/test & Dữ liệu có cấu trúc và JSON \\
 Frontend & Next.js 14, TypeScript strict, Tailwind CSS & Một ứng dụng cho cả trang công khai, cổng bệnh nhân và cổng bác sĩ \\

@@ -19,23 +19,8 @@
   & Lương Thành Vinh & MSSV: 23020175 \\
 }
 
-% ---- Số liệu kho tri thức ----
-% \Upd{...} hiện màu ĐỎ khi \draftmarkstrue (đánh dấu số liệu cần cập nhật).
-% Đã cập nhật sau khi tích hợp kho tri thức (nhánh feature/plan-execution-nov, đo 29/11/2026) → \draftmarksfalse.
-\newif\ifdraftmarks
-\draftmarksfalse
-\newcommand{\Upd}[1]{\ifdraftmarks\textcolor{red}{#1}\else#1\fi}
-
-\newcommand{\NumGuidelineDocs}{\Upd{28}}    % số tài liệu trong ai_core/data/guidelines
-\newcommand{\NumChunks}{\Upd{253}}          % số chunk sau khi chia (load_chunks)
-\newcommand{\NumWords}{\Upd{68.000}}        % tổng số từ trong kho (phần thân tài liệu)
-\newcommand{\NumRules}{\Upd{11}}            % số luật trong screening_rules.json (v0.4)
-\newcommand{\NumRedFlagGroups}{\Upd{7}}     % số nhóm trong red_flags.json
-\newcommand{\NumEvalCases}{\Upd{75}}        % số ca golden set
-\newcommand{\NumEvalRedFlag}{\Upd{29}}      % số ca golden set có red-flag
-\newcommand{\NumEvalNoRedFlag}{\Upd{46}}    % số ca golden set không có red-flag
-
-% ---- Số liệu kiểm thử (đo ngày 29/11/2026, nhánh feature/plan-execution-nov) ----
-\newcommand{\NumAiTests}{244}
-\newcommand{\NumBeTests}{50}
-\newcommand{\NumEndpoints}{35}
+% Số liệu sinh từ JSON và lần kiểm chứng tại phiên bản báo cáo.
+\input{generated/numbers}
+\newcommand{\NumAiTests}{931}
+\newcommand{\NumBeTests}{100}
+\newcommand{\NumEndpoints}{38}

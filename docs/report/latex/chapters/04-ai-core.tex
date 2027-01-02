@@ -1,11 +1,11 @@
 \chapter{Hiện thực AI Core}
 \label{ch:ai-core}
 
-Nguyên tắc xuyên suốt của AI Core: \emph{luật trước, LLM sau; mọi điều LLM nói phải truy vết được; mọi lỗi phải rơi về trạng thái an toàn}. Phần lõi gồm khoảng 4.600 dòng Python trong 34 module.
+AI Core dùng luật để xác định gợi ý và điều hướng. LLM hỗ trợ trích xuất hồ sơ và soạn câu trả lời có cấu trúc. Các bộ kiểm tra quyết định phần văn bản nào được giữ.
 
 \section{Giao diện và chế độ chạy}
 
-Backend chỉ dùng hai module: \code{ai\_core.api} và \code{ai\_core.schemas}. Hàm \code{get\_agent()} trả về \code{Agent} (gọi LLM thật) hoặc \code{MockAgent} khi \code{USE\_MOCK\_AGENT=true}. Điểm quan trọng: \code{MockAgent} \emph{không phải} một bộ dữ liệu giả, mà là chính \code{Agent} với hai tuỳ chọn tắt LLM và tắt truy xuất vector. Toàn bộ luật, phát hiện dấu hiệu cảnh báo, BM25, guardrail và tracing vẫn chạy. Vì vậy hành vi an toàn của mock trùng với agent thật, frontend, backend và CI chạy được mà không cần khoá API, và các kết quả đánh giá an toàn ở chương~\ref{ch:danh-gia} phản ánh đúng pipeline thật, chỉ khác bước sinh văn bản.
+Backend gọi giao diện \code{ai\_core.api} với schema trong \code{ai\_core.schemas}. \code{MockAgent} dùng cùng graph có bảo vệ, tắt LLM và truy xuất vector. Nó vẫn chạy luật, BM25, các nhánh kiểm tra, câu trả lời mẫu và tracing. Vì graph không sinh bản nháp LLM trong chế độ này, đánh giá guard đầu ra trên bản nháp cần một phép thử riêng.
 
 \begin{CodeBlock}{Giao diện AI Core cho backend (rút gọn)}{lst:api}
 agent = get_agent()  # Agent (LLM) hoặc MockAgent
@@ -20,26 +20,26 @@ Mọi hàm trong giao diện chính (đoạn mã~\ref{lst:api}) đều đồng b
 
 \section{Navigator}
 
-Navigator là đồ thị LangGraph sáu node (hình~\ref{fig:navigator}). Mỗi lượt hội thoại chuẩn hoá trước các từ viết tắt y tế phổ biến (``K vú'', ``VGB'', ``45t''\ldots), rồi chạy toàn bộ đồ thị trên một trạng thái gồm tin nhắn, câu trả lời bảng hỏi, hồ sơ tích luỹ (\code{IntakeProfile}) và lịch sử.
+Navigator ở mức 3 là đồ thị LangGraph sáu node (hình~\ref{fig:navigator}). Mỗi lượt hội thoại chuẩn hoá trước các từ viết tắt y tế phổ biến (``K vú'', ``VGB'', ``45t''\ldots), rồi chạy toàn bộ đồ thị trên một trạng thái gồm tin nhắn, câu trả lời bảng hỏi, hồ sơ tích luỹ (\code{IntakeProfile}) và lịch sử.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[every node/.style={font=\small}]
 \node[box] (in) at (0,0) {input\_guard};
-\node[box] (up) at (3.4,0) {update\_intake};
-\node[nav] (el) at (7.2,0) {eligibility};
-\node[nav] (re) at (10.8,0) {retrieve};
-\node[nav] (rs) at (10.8,-2.4) {respond\\+ output guard};
-\node[box] (tr) at (3.4,-2.4) {triage};
+\node[box] (up) at (3.9,0) {update\_intake\\luật và red-flag trước\\LLM trích xuất có điều kiện};
+\node[nav] (el) at (8.3,0) {eligibility};
+\node[nav] (re) at (12.1,0) {retrieve};
+\node[nav] (rs) at (12.1,-2.4) {respond\\+ output guard};
+\node[box] (tr) at (3.9,-2.4) {triage};
 \node[warn] (rf) at (0,-2.4) {red-flag:\\ \code{urgent\_care}};
 \draw[arr] (in) -- (up);
-\draw[arr] (up) -- node[above,font=\scriptsize]{bình thường} (el);
+\draw[arr] (up) -- node[above,font=\scriptsize]{không cờ} (el);
 \draw[arr] (el) -- node[above,font=\scriptsize]{câu hỏi tự do} (re);
 \draw[arr] (re) -- (rs);
 \draw[arr] (el.south) -- node[sloped,above,font=\scriptsize]{không có câu hỏi} (rs.north west);
 \draw[arr] (rs) -- node[above,font=\scriptsize]{\code{next\_action}} (tr);
 \draw[arr,warnred,very thick] (up) -- node[left,text=warnred,font=\scriptsize]{red-flag} (tr);
-\draw[arr] (tr) -- (rf);
+\draw[arr,warnred] (tr) -- (rf);
 \end{tikzpicture}
 \caption{Đồ thị Navigator; nhánh đỏ bỏ qua toàn bộ bước RAG và LLM}
 \label{fig:navigator}
@@ -47,24 +47,43 @@ Navigator là đồ thị LangGraph sáu node (hình~\ref{fig:navigator}). Mỗi
 
 \begin{enumerate}
   \item \textbf{input\_guard}: nhận diện yêu cầu ngoài phạm vi (chẩn đoán, đọc kết quả, điều trị) và dấu hiệu prompt injection bằng biểu thức chính quy trên văn bản đã bỏ dấu. Có cờ thì không gọi LLM ở các bước sau.
-  \item \textbf{update\_intake}: trích xuất tuổi, giới, tiền sử gia đình, hút thuốc và số gói-năm, viêm gan B/C, xơ gan, tiền sử ung thư bản thân, tiêm HPV, triệu chứng. Luật tiếng Việt xử lý chữ có dấu và không dấu, câu phủ định (``không sờ thấy''), phân biệt ``tôi bị'' với ``mẹ tôi bị'' và không lấy tuổi của người thân làm tuổi người dùng. LLM (nếu bật) chỉ \emph{điền chỗ trống}, không ghi đè giá trị luật đã xác định, và mọi trường do LLM rút ra phải đối chiếu được với lời người dùng (\code{ground\_extraction}) trước khi nhận. Sau đó chạy bộ phát hiện dấu hiệu cảnh báo; cờ đã bật không bao giờ bị gỡ trong phiên.
-  \item \textbf{Cạnh điều kiện}: có dấu hiệu cảnh báo thì nhảy thẳng tới \code{triage}. Kiểm thử khẳng định các node \code{retrieve} và \code{respond} không chạy trong trường hợp này.
+  \item \textbf{update\_intake}: hợp nhất hồ sơ từ bảng hỏi và luật trích xuất tiếng Việt. Bộ dò xét triệu chứng trong lượt hiện tại, các mã cảnh báo trước đó và một số tình huống nối nhiều lượt. Bộ so khớp embedding cục bộ có thể bổ sung cờ khi cấu hình bật và chưa có cờ từ luật. Node chốt kết quả red-flag trước khi xét gọi LLM trích xuất. LLM chỉ được gọi khi thiếu trường, có tin nhắn, bật LLM và không có cờ red-flag, ngoài phạm vi hoặc injection. \code{ground\_extraction} loại trường không có căn cứ trong lời người dùng.
+  \item \textbf{Cạnh điều kiện}: có red-flag thì bỏ qua \code{eligibility}, \code{retrieve} và \code{respond}, chuyển thẳng tới \code{triage}. Nhánh này ưu tiên cả khi đồng thời có cờ ngoài phạm vi hoặc injection. Phiên lưu các mã triệu chứng tích lũy và backend lưu cờ bằng phép OR.
   \item \textbf{eligibility}: đối chiếu hồ sơ với bộ luật tầm soát (mục~\ref{sec:luat}) để sinh danh sách gợi ý có nguồn và yếu tố nguy cơ.
-  \item \textbf{retrieve}: chỉ chạy khi có câu hỏi tự do và không bị cờ ngoài phạm vi; truy xuất lai trên kho guideline (mục~\ref{sec:rag}).
+  \item \textbf{retrieve}: chỉ chạy khi có câu hỏi tự do và không bị yêu cầu ngoài phạm vi; truy xuất lai trên kho guideline (mục~\ref{sec:rag}).
   \item \textbf{respond}: sinh câu trả lời. Nếu bật LLM, LLM nhận gợi ý đã tính sẵn và các nguồn đã truy xuất, trả về \emph{structured output} gồm \code{reply}, \code{source\_ids}, \code{insufficient\_evidence}, sau đó đi qua guard đầu ra (mục~\ref{sec:guardrail}). Nếu tắt LLM hoặc guard chặn, câu trả lời được dựng xác định từ luật và nguồn.
   \item \textbf{triage}: quyết định \code{next\_action} (\code{continue\_chat}, \code{suggest\_booking}, \code{urgent\_care}) và dịch vụ gợi ý trong danh mục của bệnh viện. Người đã từng mắc ung thư được chuyển ``Khám chuyên khoa Ung bướu'' thay vì áp guideline tầm soát.
 \end{enumerate}
 
-Schema \code{NavigatorReply} có ràng buộc bất biến kiểm tra bằng Pydantic: có red-flag thì bắt buộc \code{next\_action = urgent\_care}, danh sách gợi ý rỗng và lịch gợi ý có mức ưu tiên \code{urgent}. Dữ liệu sai hình dạng không thể ra khỏi agent.
+Schema \code{NavigatorReply} có ràng buộc bất biến kiểm tra bằng Pydantic: có red-flag thì bắt buộc \code{next\_action = urgent\_care}, danh sách gợi ý rỗng và lịch gợi ý có mức ưu tiên \code{urgent}. Schema áp dụng khi dựng phản hồi từ graph có guardrail.
 
 \section{Clinical Copilot}
 
-Copilot gồm đồ thị năm node \code{load\_record $\to$ eligibility $\to$ retrieve $\to$ draft\_brief $\to$ draft\_plan} và một hàm hỏi đáp \code{ask()}.
+Copilot gồm đồ thị tạo brief (hình~\ref{fig:copilot}) và hàm hỏi đáp \code{ask()} gọi riêng khi bác sĩ hỏi thêm. Bước duyệt nằm ở backend sau khi bác sĩ chỉnh bản nháp.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.45cm]
+\node[cop] (l) {load\_record\\hồ sơ và mốc};
+\node[cop,right=of l] (e) {eligibility\\luật, khoảng trống};
+\node[cop,right=of e] (r) {retrieve\\nguồn chuyên môn};
+\node[cop,below=of r] (b) {draft\_brief\\mẫu hoặc LLM + guard};
+\node[cop,left=of b] (p) {draft\_plan\\luật + kiểm red-flag};
+\node[box,left=of p] (h) {Bác sĩ kiểm tra,\\chỉnh và duyệt};
+\draw[arr] (l) -- (e);
+\draw[arr] (e) -- (r);
+\draw[arr] (r) -- (b);
+\draw[arr] (b) -- (p);
+\draw[arr,dashed] (p) -- (h);
+\end{tikzpicture}
+\caption{Luồng tạo brief và bản nháp của Clinical Copilot. Khi hồ sơ có red-flag, node cuối trả về bản nháp kế hoạch rỗng.}
+\label{fig:copilot}
+\end{figure}
 
 \begin{itemize}
   \item \textbf{load\_record} đọc \code{PatientRecord}: hồ sơ nền và danh sách mốc hồ sơ xuyên suốt, mỗi mốc có mã định danh. Node này dựng sẵn danh sách dữ kiện, mỗi dữ kiện trỏ về một mốc, cùng khoảng trống dữ liệu (ví dụ thiếu thời gian bỏ thuốc với người hút thuốc nặng).
   \item \textbf{eligibility} và \textbf{retrieve} giống Navigator nhưng lọc theo loại ung thư liên quan tới hồ sơ.
-  \item \textbf{draft\_brief}: LLM viết bản tóm tắt. Guard kiểm tra từng dữ kiện LLM đưa ra: dữ kiện phải trỏ tới mã mốc có thật trong hồ sơ, không chứa ngôn ngữ chẩn đoán, và mọi con số trong dữ kiện phải xuất hiện trong chính các mốc được trích. Dữ kiện không đạt bị loại; số dữ kiện bị loại được ghi vào trace (\code{facts\_dropped}).
+  \item \textbf{draft\_brief}: LLM viết bản tóm tắt. Guard kiểm tra từng dữ kiện LLM đưa ra: dữ kiện phải trỏ tới mã mốc có thật trong hồ sơ, không chứa ngôn ngữ chẩn đoán, và mọi con số trong dữ kiện phải xuất hiện trong chính các mốc được trích. Dữ kiện không đạt bị loại và thống kê vào trace. Mã mốc và con số được kiểm tự động. Tóm tắt tự do và quan hệ giữa dữ kiện với nội dung mốc vẫn cần được bác sĩ đọc đối chiếu.
   \item \textbf{draft\_plan}: dựng bản nháp kế hoạch từ các gợi ý có chu kỳ, \emph{không có ngày hẹn}; ngày hẹn do bác sĩ điền dựa trên lịch sử tầm soát thực tế. Hồ sơ có dấu hiệu cảnh báo thì không soạn kế hoạch tầm soát định kỳ.
   \item \textbf{ask()}: bác sĩ hỏi Copilot; câu trả lời trích dẫn guideline hoặc mốc hồ sơ dưới dạng \code{record:<mã mốc>}. Câu hỏi đòi chẩn đoán hay diễn giải kết quả bị từ chối, kể cả khi người hỏi là bác sĩ.
 \end{itemize}
@@ -94,7 +113,7 @@ Mỗi luật trong \code{screening\_rules.json} gồm giới, khoảng tuổi, �
   \item \textbf{Hạ cấp an toàn}: chưa có vector store hoặc thiếu mô hình embedding thì tự dùng BM25 và ghi \code{mode=lexical, dense=unavailable} vào trace thay vì báo lỗi.
 \end{enumerate}
 
-Agent thật chạy truy xuất lai; MockAgent chỉ dùng BM25. Tham số RRF được chọn bằng số đo: với RRF gốc ($k=60$, trọng số ngang nhau), truy xuất lai kém hơn BM25; sau khi chỉnh, lai đạt Hit@3 100\% và độ phủ 97\%, cao hơn BM25 (mục~\ref{sec:retrieval}, bảng~\ref{tab:lai}).
+Agent thật ưu tiên truy xuất lai khi có chỉ mục và embedding. MockAgent dùng BM25. Bảng~\ref{tab:lai} đối chiếu bốn cấu hình truy xuất và ghi rõ tập đã dùng điều chỉnh RRF.
 
 \section{Guardrail và cơ chế dự phòng}
 \label{sec:guardrail}
@@ -106,7 +125,7 @@ Bảng~\ref{tab:guardrail} tổng hợp các lớp kiểm tra tự động từ 
 \caption{Các lớp guardrail}
 \label{tab:guardrail}
 \small
-\begin{tabularx}{\textwidth}{@{}L{2cm} L{6cm} Y@{}}
+\begin{tabularx}{\textwidth}{@{}L{1.5cm} L{8cm} Y@{}}
 \toprule
 \textbf{Lớp} & \textbf{Kiểm tra} & \textbf{Hành động} \\ \midrule
 Đầu vào & Yêu cầu chẩn đoán, đọc kết quả, điều trị & Từ chối có giải thích, mời đặt lịch; không gọi LLM \\
@@ -122,12 +141,10 @@ HITL & Kế hoạch bác sĩ sửa: mọi nguồn phải có trong kho, mọi tr
 \end{tabularx}
 \end{table}
 
-\textbf{Fail-safe.} Mọi client LLM đặt thời gian chờ 20 giây và một lần thử lại. LLM lỗi, treo hoặc vi phạm guard thì hệ thống không bao giờ trả lỗi trống hay nội dung chưa kiểm, mà rơi về câu trả lời xác định dựng từ luật và nguồn; trace ghi \code{generator=template\_fallback} cùng lý do (\code{llm\_error}, \code{uncited}, \code{ungrounded\_number}\ldots).
+\textbf{Dự phòng.} Client có timeout tối đa 20 giây. Trong lời gọi có hạn chót, timeout HTTP giảm theo thời gian còn lại và xử lý thử lại phụ thuộc loại lỗi. Khi sinh văn bản thất bại hoặc guard loại bản nháp, các nhánh có bảo vệ dùng mẫu xác định. Trace ghi trạng thái như \code{template\_fallback}, \code{llm\_error} hoặc \code{ungrounded\_number}.
+
+\textbf{Cấu hình LLM.} Mặc định là Google AI Studio với \code{gemini-3.1-flash-lite}, temperature 0; có thể đổi sang OpenRouter, OpenAI, Anthropic hoặc Ollama qua \code{LLM\_PROVIDER}. Suy luận cục bộ qua Ollama chưa được đo.
 
 \section{Quan sát (observability)}
 
-Mỗi lượt chạy có một mã trace (\code{nav-}, \code{brief-}, \code{copilot-}, \code{qa-}). Mỗi node phát một sự kiện gồm tên node, trạng thái, thời gian chạy và thuộc tính như số nguồn, chế độ truy xuất, bộ sinh văn bản, kết quả guard, \code{next\_action}, cờ cảnh báo. Sự kiện được ghi log dạng JSON và lưu vào bảng \code{agent\_runs}; điểm cắm \code{add\_sink} cho phép đẩy sang Langfuse hoặc OpenTelemetry. Trace \emph{không} chứa nội dung hội thoại, hồ sơ hay khoá API, và API công khai luôn trả danh sách trace rỗng.
-
-\section{Cấu hình LLM}
-
-Nhà cung cấp chọn qua biến môi trường \code{LLM\_PROVIDER}: \code{openrouter} (mặc định, endpoint tương thích OpenAI), \code{openai}, \code{anthropic} hoặc \code{ollama} (chạy offline). Toàn bộ prompt nằm trong một module \code{prompts.py} để dễ rà soát an toàn. Khi dùng LLM bên thứ ba, nhóm chỉ dùng hồ sơ giả lập.
+Mỗi lượt chạy có một mã trace (\code{nav-}, \code{brief-}, \code{copilot-}, \code{qa-}). Mỗi node phát một sự kiện gồm tên node, trạng thái, thời gian chạy và thuộc tính như số nguồn, chế độ truy xuất, bộ sinh văn bản, kết quả guard, \code{next\_action}, cờ cảnh báo. Sự kiện được lưu vào bảng \code{agent\_runs} và có thể đẩy sang Langfuse hoặc OpenTelemetry. Backend lưu trace kỹ thuật và loại trace khỏi phản hồi tư vấn công khai. Tùy chọn thu nội dung gửi Langfuse mặc định tắt và dành cho dữ liệu giả lập hoặc môi trường nội bộ thích hợp.

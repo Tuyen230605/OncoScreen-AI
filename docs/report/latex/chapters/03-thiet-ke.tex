@@ -74,7 +74,7 @@ Sáu ràng buộc an toàn trong bảng~\ref{tab:an-toan} là yêu cầu không 
 \textbf{\#} & \textbf{Ràng buộc} & \textbf{Nơi thực thi} \\ \midrule
 S1 & AI không chẩn đoán, không diễn giải kết quả, không tư vấn điều trị (cả Navigator và Copilot) & Guard đầu vào và đầu ra, system prompt, disclaimer \\
 S2 & Mọi gợi ý có nguồn; mốc tuổi, chu kỳ do luật sinh ra, LLM không được bịa & Eligibility engine, kiểm tra trích dẫn và con số \\
-S3 & Triệu chứng nghi ngờ ngắt luồng trước mọi bước LLM/RAG; cờ không bị gỡ trong phiên & Red-flag detector, nhánh \code{update\_intake $\to$ triage} \\
+S3 & Navigator mức 3 ngắt trước LLM và RAG khi phát hiện red-flag; giữ cờ trong phiên & Red-flag detector, nhánh \code{update\_intake $\to$ triage} \\
 S4 & Kế hoạch cá nhân chỉ có hiệu lực sau khi bác sĩ duyệt; bệnh nhân không thấy brief/bản nháp & \code{encounter\_service.finalize}, quy tắc lộ dữ liệu \\
 S5 & Bảo mật: bcrypt, JWT, token phiên chỉ lưu hash, bệnh nhân chỉ xem dữ liệu của mình, trace không chứa nội dung hội thoại & \code{core/security.py}, \code{navigator\_service}, \code{observability.py} \\
 S6 & Truyền thông cẩn trọng, không gây hoảng loạn, luôn kèm disclaimer & \code{guardrails/disclaimer.py}, component \code{Disclaimer} \\
@@ -82,7 +82,7 @@ S6 & Truyền thông cẩn trọng, không gây hoảng loạn, luôn kèm discl
 \end{tabularx}
 \end{table}
 
-Các quy tắc nghiệp vụ chính: (R1) Navigator chỉ gợi ý \emph{theo nhóm}, kế hoạch \emph{cá nhân} chỉ do bác sĩ duyệt; (R2) red-flag ngắt tư vấn, không có gợi ý, lịch đặt từ phiên đó là \code{urgent}, Copilot không soạn kế hoạch tầm soát định kỳ cho ca có red-flag; (R3) mọi gợi ý và mục kế hoạch có ít nhất một nguồn, luật trỏ sai tài liệu làm hệ thống báo lỗi ngay khi khởi động; (R4) bệnh nhân không bao giờ thấy brief, bản nháp, ghi chú nội bộ, trace; (R5) bác sĩ sửa kế hoạch thì ghi audit trước/sau và kế hoạch sửa vẫn phải qua guardrail; (R6) Copilot chỉ được nêu dữ kiện có trong hồ sơ, truy vết bằng mã mốc.
+Các quy tắc nghiệp vụ chính: (R1) Navigator chỉ gợi ý \emph{theo nhóm}, kế hoạch \emph{cá nhân} chỉ do bác sĩ duyệt; (R2) red-flag ngắt tư vấn, không có gợi ý, lịch đặt từ phiên đó là \code{urgent}, Copilot không soạn kế hoạch tầm soát định kỳ cho ca có red-flag; (R3) mọi gợi ý và mục kế hoạch có ít nhất một nguồn, luật trỏ sai tài liệu làm hệ thống báo lỗi ngay khi khởi động; (R4) schema trả cho bệnh nhân loại brief, bản nháp, ghi chú nội bộ và trace; (R5) bác sĩ sửa kế hoạch thì ghi audit trước/sau và kế hoạch sửa vẫn phải qua guardrail; (R6) Các mục dữ kiện trong brief có mã mốc hồ sơ để bác sĩ đối chiếu.
 
 \section{Kiến trúc tổng thể}
 
@@ -92,7 +92,8 @@ Hệ thống chia ba khối độc lập trong một repository (hình~\ref{fig:
 \centering
 \begin{tikzpicture}[every node/.style={font=\footnotesize}]
 \tikzset{layer/.style={box,align=left,anchor=north}}
-\node[layer,fill=softgray,text width=15cm] (fe) at (0,0) {\textbf{Frontend} (Next.js, cổng 3000):\ \code{/} Navigator công khai $\cdot$ \code{/register}, \code{/login} $\cdot$ \code{/patient/*} $\cdot$ \code{/doctor/*}};
+\node[layer,fill=softgray,text width=15cm] (fe) at (0,0) {\textbf{Frontend} (Next.js, cổng 3000)\\
+  Navigator \code{/} $\cdot$ \code{/register}, \code{/login} $\cdot$ \code{/patient/*} $\cdot$ \code{/doctor/*}};
 \node[layer,text width=15cm] (be) at (0,-1.8) {\textbf{Backend} (FastAPI, \code{/api/v1}, cổng 8000)\\
   Router: health $\cdot$ navigator $\cdot$ auth $\cdot$ patients $\cdot$ appointments $\cdot$ encounters $\cdot$ doctor $\cdot$ reminders\\
   Service: auth $\cdot$ navigator $\cdot$ appointment $\cdot$ encounter (HITL) $\cdot$ record $\cdot$ agent $\cdot$ metrics $\cdot$ scheduler};
@@ -137,6 +138,37 @@ Cơ sở dữ liệu gồm chín bảng. Điểm thiết kế đáng chú ý là
 \end{table}
 
 Các bảng còn lại: \code{users} và \code{patient\_profiles} (tài khoản, hồ sơ nền), \code{consultations} (phiên Navigator; \code{patient\_id} rỗng khi ẩn danh, chỉ lưu hash SHA-256 của token), \code{appointments}, \code{encounters} (brief, bản nháp, kế hoạch cuối, ghi chú nội bộ, kết luận) và \code{reminders}. Các trường JSON như brief hay kế hoạch lưu nguyên dạng schema Pydantic của AI Core.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[entity/.style={box,align=left,font=\footnotesize,text width=3.65cm},
+  rel/.style={arr,black!55}]
+\node[entity,fill=softgray] (u) at (0,0) {\textbf{users}\\ PK id};
+\node[entity] (p) at (-5.15,0) {\textbf{patient\_profiles}\\ PK, FK user\_id};
+\node[entity] (a) at (5.15,0) {\textbf{audit\_logs}\\ PK id, FK actor\_id (tùy chọn)};
+\node[entity] (c) at (-5.15,-2.15) {\textbf{consultations}\\ PK id, FK patient\_id (tùy chọn)};
+\node[entity] (ap) at (0,-2.15) {\textbf{appointments}\\ PK id; FK patient\_id, doctor\_id*, consultation\_id*};
+\node[entity] (r) at (5.15,-2.15) {\textbf{record\_events}\\ PK id; FK patient\_id, actor\_id*};
+\node[entity] (ag) at (-5.15,-4.5) {\textbf{agent\_runs}\\ PK id; FK patient\_id*};
+\node[entity] (e) at (0,-4.5) {\textbf{encounters}\\ PK id; FK patient\_id, doctor\_id, appointment\_id (duy nhất)};
+\node[entity] (re) at (5.15,-4.5) {\textbf{reminders}\\ PK id; FK patient\_id, encounter\_id};
+\draw[rel] (p) -- (u);
+\draw[rel] (a) -- (u);
+\draw[rel] (c.north east) -- (u.south west);
+\draw[rel] (r.north west) -- (u.south east);
+\draw[rel] (ap) -- (u);
+\draw[rel] (ap) -- (c);
+\draw[rel] (e) -- (ap);
+\draw[rel] (re) -- (e);
+\draw[rel] (ag.east) -- ++(0.5,0) |- ([yshift=0.8cm]u.north west) -- (u.north west);
+\draw[rel] (e.north east) -- ++(0.52,0.45) |- ([yshift=0.7cm]u.north east) -- (u.north east);
+\draw[rel] (re.east) -- ++(0.4,0) |- ([yshift=1.05cm]u.north) -- (u.north);
+\end{tikzpicture}
+\caption{ERD rút gọn theo ORM và Alembic. Mũi tên từ bảng có FK đến bảng được tham chiếu. Dấu * chỉ FK có thể rỗng.}
+\label{fig:erd}
+\end{figure}
+Các trường \code{ref\_id} của \code{record\_events} và mã phiên/lần khám trong \code{agent\_runs} phục vụ liên kết nghiệp vụ. Chúng không có ràng buộc khóa ngoại trong ORM.
 
 \section{Máy trạng thái}
 

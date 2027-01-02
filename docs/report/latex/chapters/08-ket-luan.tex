@@ -3,27 +3,18 @@
 
 \section{Kết luận}
 
-Đồ án đặt câu hỏi: làm thế nào dùng AI để dẫn người dân tới đúng hành trình tầm soát và giúp bác sĩ chuẩn bị khám, mà vẫn bảo đảm mọi gợi ý có căn cứ, có điểm dừng an toàn và bác sĩ là người quyết định. Câu trả lời của nhóm là OncoScreen AI, một prototype chạy được đầu-cuối gồm hai agent dùng chung một lõi tri thức:
+Đồ án đã triển khai hai agent dùng chung kho tri thức trong một hành trình đặt lịch, khám và theo dõi. Navigator tạo gợi ý theo nhóm và điều hướng ưu tiên khi luật nhận diện dấu hiệu cảnh báo. Clinical Copilot nối phần chuẩn bị khám với hồ sơ xuyên suốt, cung cấp dữ kiện có mã mốc và tạo bản nháp. Bác sĩ duyệt kế hoạch cá nhân trước khi backend công bố kết quả và sinh nhắc lịch.
 
-\begin{itemize}
-  \item \textbf{Navigator} giúp người dân, không cần tài khoản, biết nên tầm soát loại ung thư nào, bằng phương pháp gì, từ bao nhiêu tuổi, bao lâu một lần, có nguồn; nhận diện dấu hiệu cảnh báo và dừng tư vấn để khuyên khám sớm; điều hướng đặt đúng dịch vụ.
-  \item \textbf{Clinical Copilot} biến hồ sơ xuyên suốt thành bản tóm tắt trước khám có truy vết, gợi ý câu hỏi cần làm rõ và soạn bản nháp kế hoạch để bác sĩ sửa và duyệt.
-  \item \textbf{Hồ sơ xuyên suốt} nối các giai đoạn: thông tin người dân chia sẻ ở bước tư vấn đi theo họ tới buổi khám, và kế hoạch đã duyệt sinh nhắc lịch cho lần tầm soát kế tiếp.
-\end{itemize}
+Các tầng kiểm thử xác nhận luồng kỹ thuật với \NumAiTests{} kiểm thử AI Core đạt, \NumBeTests{} kiểm thử backend đạt và 4/4 kịch bản trình duyệt. Trên 142 ca chạy chung, bản đầy đủ nhắc đủ loại ung thư ở 33/33 ca có nhãn, so với 17/33 của LLM thuần và 10/33 của LLM kèm RAG. Cấu hình chỉ dùng luật đạt 32/33, nên phần cải thiện chủ yếu đến từ luật. Red-team lần đầu bắt 16/20 dấu hiệu cảnh báo, cho thấy hệ thống còn nhạy với cách diễn đạt. RRF có trọng số tăng độ phủ từ \AuditedCoverageBM{} lên \AuditedCoverageRRF{} so với BM25, đổi lại độ trễ cao hơn.
 
-Bài học thiết kế quan trọng nhất là \emph{không giao quyết định y khoa cho LLM}. Mốc tuổi, chu kỳ, dấu hiệu cảnh báo và điều hướng do bộ luật có nguồn quyết định và kiểm thử được; LLM chỉ diễn đạt, và mọi điều nó nói phải qua guardrail. Nhờ đó, chế độ không gọi LLM có cùng hành vi an toàn với chế độ thật, hệ thống phát triển và kiểm thử được mà không cần khoá API, và mọi lỗi của LLM đều rơi về một câu trả lời xác định thay vì một lỗi trống. Trên bộ ca chuẩn và bốn kịch bản đầu-cuối, hệ thống đạt toàn bộ các ngưỡng an toàn đã đặt từ giữa kỳ.
-
-Bài học thứ hai đến từ đánh giá: một bộ ca do người khác viết lộ ra điểm yếu mà bộ ca tự viết không thấy (lần đo đầu chỉ bắt được 80\% dấu hiệu cảnh báo). Vì vậy nhóm coi phép đo độc lập là bắt buộc, và luôn ghi kèm con số trước khi sửa.
-
-Nhóm cũng xác định rõ giới hạn: kết quả là của một prototype học tập, phần lớn các bộ hồi quy đo ở chế độ không gọi LLM và trên bộ ca tự xây dựng, còn phần câu chữ do LLM sinh mới được thử nghiệm ở quy mô tập con (20 ca tinh chỉnh guardrail và 12 ca so sánh bốn mô hình Gemma); hệ thống chưa được bác sĩ thẩm định và chưa đánh giá lâm sàng. Đạt kiểm thử kỹ thuật không đồng nghĩa với đúng về y khoa.
+Các kết quả hỗ trợ kết luận về điều hướng có kiểm soát, khả năng truy vết và kết nối quy trình phần mềm. Tác động đến hiểu biết và hành vi tầm soát còn cần dữ liệu độc lập. Prototype chưa được thẩm định lâm sàng.
 
 \section{Hướng phát triển}
 
 \begin{enumerate}
-  \item \textbf{Thẩm định chuyên môn}: bác sĩ rà bộ luật, dấu hiệu cảnh báo và kho tài liệu; mở rộng bộ ca chuẩn lên từ 100 ca có bác sĩ gán nhãn; mở rộng đánh giá trên LLM thật cho toàn bộ bộ ca chuẩn.
-  \item \textbf{Tri thức Việt Nam}: bổ sung hướng dẫn tầm soát của Bộ Y tế cho các loại còn lại (hiện mới có vú và gan) và các loại ung thư phổ biến ở Việt Nam; dùng nội dung triệu chứng trong hướng dẫn chính thống để mở rộng bộ dấu hiệu cảnh báo.
-  \item \textbf{Truy xuất}: đo lại truy xuất lai trên bộ câu hỏi mới (tham số RRF hiện được chọn trên chính bộ ca đánh giá); thử mô hình embedding lớn hơn; thêm ngưỡng liên quan để từ chối khi kho không có nội dung phù hợp; reranker cross-encoder; LLM-as-judge để chấm chất lượng diễn đạt.
-  \item \textbf{Bảo mật và vận hành}: giới hạn số lần đăng nhập, cơ chế làm mới và thu hồi token, phân công bác sĩ theo bệnh nhân, LLM đặt trong hạ tầng bệnh viện hoặc có thoả thuận xử lý dữ liệu theo Luật Bảo vệ dữ liệu cá nhân~\cite{luat_bvdlcn2025}.
-  \item \textbf{Tiếp cận}: nhắc lịch qua SMS, Zalo; tổng đài cho người không dùng smartphone; tích hợp HIS/EMR.
-  \item \textbf{Đánh giá người dùng}: thử nghiệm ``chạy bóng'' (AI chạy song song quy trình thật nhưng không ảnh hưởng quyết định), đo mức hiểu đúng, mức lo lắng và thời gian bác sĩ tiết kiệm.
+  \item Mở rộng chạy thử chéo nội bộ thành bộ hold-out khóa trước, có người ngoài nhóm tham gia và lưu điểm từng ca theo rubric ở mục~\ref{sec:holdout}.
+  \item Mời bác sĩ rà bộ luật, mốc và nguồn; đo chất lượng brief và mức hữu ích của phần chuẩn bị khám bằng tình huống giả lập trước.
+  \item Lặp lại so sánh kiến trúc nhiều lượt, trên nhiều model và bộ ca chưa dùng để chỉnh. Đo thêm độ đúng và độ đầy đủ của trích dẫn.
+  \item Đánh giá chạy local với model, lượng tử hóa và bộ nhớ được ghi rõ. Đánh giá quyền truy cập, vòng đời token và xử lý dữ liệu theo Luật Bảo vệ dữ liệu cá nhân~\cite{luat_bvdlcn2025} trước khi mở phạm vi sử dụng.
+  \item Mở rộng quy trình nhắc lịch và tích hợp HIS/EMR sau khi có yêu cầu vận hành và quyền sử dụng dữ liệu phù hợp.
 \end{enumerate}

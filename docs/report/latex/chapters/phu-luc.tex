@@ -1,34 +1,68 @@
-\chapter{Hướng dẫn cài đặt và chạy}
+\chapter{Tái lập phép đo và chạy hệ thống}
 \label{app:cai-dat}
 
-Yêu cầu: Python 3.11 trở lên, Node.js 20 trở lên. Mã nguồn: \url{https://github.com/Tuyen230605/OncoScreen-AI}. Đoạn mã~\ref{lst:phu-luc-0} hướng dẫn chạy hệ thống ở chế độ MockAgent, và đoạn mã~\ref{lst:phu-luc-1} liệt kê các lệnh bật agent thật cùng toàn bộ kiểm thử, đánh giá.
+Mã nguồn tại \url{https://github.com/Tuyen230605/OncoScreen-AI}. Bản đo offline dùng Linux, Python 3.12.3, LangGraph 1.2.15, Chroma 1.5.9, sentence-transformers 6.3.0 và Torch 2.15.0 CPU. Kiểm thử đầu-cuối dùng Node.js 22.23.3 và Chromium do Puppeteer quản lý. CI dùng môi trường khác, theo từng workflow.
 
-\begin{CodeBlock}{Chạy hệ thống ở chế độ MockAgent (không cần khoá API)}{lst:phu-luc-0}
-python3 -m venv .venv && source .venv/bin/activate
+\begin{CodeBlock}{Chuẩn bị môi trường và chạy bản demo MockAgent}{lst:phu-luc-0}
+# Tại thư mục gốc repository
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
-cp .env.example .env      # đặt DATABASE_URL=sqlite:///./dev.db, USE_MOCK_AGENT=true
-
-cd backend && python scripts/seed.py
-uvicorn app.main:app --port 8000          # terminal 1, Swagger: /docs
-
-cd frontend && npm ci && npm run dev      # terminal 2, http://localhost:3000
+# Chỉ sao chép nếu chưa có .env; đặt DATABASE_URL=sqlite:///./dev.db
+test -f .env || cp .env.example .env
+export USE_MOCK_AGENT=true LANGFUSE_ENABLED=false NAVIGATOR_MIN_CERTAINTY_LEVEL=3
+(cd backend && python scripts/seed.py)
+(cd backend && python -m uvicorn app.main:app --port 8000)
+# Terminal khác (từ gốc): cd frontend && npm ci && npm run dev
 \end{CodeBlock}
 
-Tài khoản demo (mật khẩu \code{123456}): \code{doctor@demo.vn} (bác sĩ), \code{lan@demo.vn}, \code{hung@demo.vn} (bệnh nhân).
+Chỉ dùng tài khoản demo trên dữ liệu giả lập. Mức 3 của Navigator là mặc định backend. Mức 1–2 chỉ được mở cho demo nội bộ, trên môi trường và dữ liệu tách khỏi người dùng thật. Swagger có tại \code{/docs} khi backend chạy.
 
-\begin{CodeBlock}{Bật agent thật và chạy kiểm thử}{lst:phu-luc-1}
-# .env: USE_MOCK_AGENT=false, LLM_PROVIDER=openrouter, LLM_MODEL=..., LLM_API_KEY=...
+\begin{CodeBlock}{Dựng chỉ mục riêng, đo offline và sinh lại bảng biểu}{lst:phu-luc-1}
+# Tại gốc repository, với môi trường Python đã kích hoạt.
+python -m pip install -e './ai_core[local-embed]'
+export EMBEDDING_PROVIDER=local RED_FLAG_SEMANTIC=off RERANK=off
+export EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+export VECTOR_STORE_DIR="$(mktemp -d)"
+export LANGFUSE_ENABLED=false OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+# Cần model đã có trong cache nếu chạy hai dòng này ở chế độ offline.
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+python ai_core/scripts/ingest.py
+python ai_core/scripts/report_eval.py --out /tmp/oncoscreen-offline.json
+# Để cập nhật số liệu chính thức, chuyển JSON đã kiểm vào docs/report/results/.
+python docs/report/render_eval.py
+make report
+\end{CodeBlock}
+
+\begin{CodeBlock}{Chạy từng tầng kiểm thử và từng phép đánh giá}{lst:phu-luc-test}
+(cd ai_core && ONCOSCREEN_DENSE_EVAL=1 python -m pytest -q)
+(cd backend && python -m pytest -q)
+(cd frontend && E2E_PYTHON="$(command -v python)" npm run e2e)
+(cd ai_core && python -m ai_core.cli eval)
+(cd ai_core && python -m ai_core.cli eval-retrieval --dense)
+(cd ai_core && python -m ai_core.cli eval-redteam)
+(cd ai_core && python -m ai_core.cli eval-hallucination)
+(cd ai_core && python -m ai_core.cli eval-guardrail)
+(cd ai_core && python -m ai_core.cli eval-relevance)
+\end{CodeBlock}
+
+\begin{CodeBlock}{Lệnh dành cho đợt LLM thật, sau khi có quyền dùng provider}{lst:phu-luc-real}
+# Khai báo LLM_API_KEY và model được phép trong môi trường riêng.
+export LLM_PROVIDER=openrouter USE_MOCK_AGENT=false LANGFUSE_ENABLED=false
 cd ai_core
-python -m ai_core.cli demo --real       # kết quả phải có "generator": "llm"
-python scripts/ingest.py                # dựng vector store (tuỳ chọn)
-pytest -q && python -m ai_core.cli eval
-python -m ai_core.cli eval-retrieval    # 132 ca truy xuất (thêm --dense nếu đã ingest)
-python -m ai_core.cli eval-guardrail    # 44 ca guard đầu ra
-python -m ai_core.cli eval-redteam      # 100 ca red-team độc lập
-python -m ai_core.cli eval-hallucination # 40 ca chống ảo giác độc lập
-cd ../backend && pytest -q
-cd ../frontend && npm run e2e           # 4 kịch bản đầu-cuối
+python -m ai_core.cli eval-real --split dev --turn-budget 30 --budget 45
+# Phép so sánh nội bộ trên val; dùng cùng LLM_MODEL cho A0, A3, A5.
+ONCOSCREEN_ABLATION=1 python -m ai_core.cli ablation --split val --configs A0,A3,A5 --budget 45
+# So sánh bốn kiến trúc ở mục 7.6; chạy lại cùng --out sẽ làm tiếp ca còn thiếu.
+RED_FLAG_SEMANTIC=off RERANK=off python scripts/report_architecture.py \
+  --out ../docs/report/results/architecture-comparison.json
+# Chấm file câu trả lời giả lập khi có file kết quả tương ứng.
+python -m ai_core.cli eval-faithfulness --file "$ONCOSCREEN_ANSWERS_FILE" --judge lexical
 \end{CodeBlock}
+
+Runner LLM ghi checkpoint và dữ liệu từng lượt vào \code{ai\_core/eval\_results/}. Trước phép đo, ghi riêng ID model, provider, nhiệt độ, giới hạn token, timeout, số lần lặp và ngân sách. Guardrail và red-flag được kiểm theo các suite chuyên biệt. Nếu soạn bộ hold-out mới, chỉ chạy sau khi tệp đã được kiểm duyệt và khóa như hướng dẫn trong \code{docs/eval/HELDOUT\_BRIEF.md}.
+
+File \path{docs/report/results/offline-evaluation.json} ghi Git nền \code{03076ed}, hash mã và dữ liệu liên quan, prompt \code{b5a4e1640b}, luật \code{0.5+0af84934}, kho \code{3f68697a41} và chỉ mục \code{19390ec66a}. Script \path{docs/report/render_eval.py} tạo bảng và biểu đồ từ JSON. Nguồn của số liệu lịch sử được ghi trong \path{historical-summary.json}. Có thể biên dịch báo cáo với bảng đã sinh từ lần đo trước.
 
 \chapter{Danh sách API}
 \label{app:api}
@@ -42,9 +76,11 @@ cd ../frontend && npm run e2e           # 4 kịch bản đầu-cuối
 \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Mô tả} \\ \midrule
 \endhead
 GET & \code{/health} & Trạng thái hệ thống, chế độ agent \\
+GET & \code{/health/llm} & Trạng thái LLM từ bộ nhớ quan sát \\
 GET & \code{/services} & Danh mục dịch vụ \\
 GET & \code{/education}, \code{/education/\{type\}} & Nội dung giáo dục \\
 GET & \code{/navigator/questionnaire} & Bảng hỏi nhanh \\
+GET & \code{/navigator/certainty-levels} & Cấu hình mức bảo vệ Navigator \\
 GET & \code{/navigator/models} & Danh sách model thử nghiệm được phép chọn \\
 POST & \code{/navigator/consultations} & Tạo phiên tư vấn \\
 GET & \code{/navigator/consultations/\{id\}} & Xem phiên \\
@@ -69,6 +105,7 @@ POST & \code{/doctor/encounters/\{id\}/brief} & Tạo lại brief \\
 POST & \code{/doctor/encounters/\{id\}/copilot} & Hỏi Copilot \\
 POST & \code{/doctor/encounters/\{id\}/finalize} & Duyệt và kết thúc khám \\
 GET & \code{/doctor/metrics}, \code{/doctor/agent-runs} & Chỉ số, nhật ký AI \\
+POST & \code{/doctor/llm-probe} & Bác sĩ yêu cầu kiểm tra LLM \\
 GET & \code{/doctor/reminders/due} & Nhắc lịch đến hạn \\
 \bottomrule
 \end{longtable}
@@ -76,15 +113,18 @@ GET & \code{/doctor/reminders/due} & Nhắc lịch đến hạn \\
 \chapter{Phân công công việc}
 \label{app:phan-cong}
 
+Bảng~\ref{tab:phan-cong} ghi phần việc trong dự án, phần báo cáo mỗi thành viên phụ trách viết và tỷ lệ đóng góp. Cả nhóm cùng rà soát bản cuối.
+
 \begin{table}[H]
-\centering
-\caption{Phân công công việc}
-\begin{tabularx}{\textwidth}{@{}L{3.4cm} L{2.9cm} Y c@{}}
+\centering\small
+\caption{Phân công công việc và phần viết báo cáo}
+\label{tab:phan-cong}
+\begin{tabularx}{\textwidth}{@{}L{2.9cm} L{2.3cm} Y L{3.5cm} c@{}}
 \toprule
-\textbf{Thành viên} & \textbf{Khối} & \textbf{Công việc chính} & \textbf{Đóng góp} \\ \midrule
-Đoàn Văn Tuyền (23020151) & AI Core và dữ liệu & Navigator, Clinical Copilot, bộ luật tầm soát, RAG lai, guardrail, bộ ca chuẩn; tích hợp và tài liệu dự án & 33,3\% \\
-Lê Kim Thành (23020154) & Backend và cơ sở dữ liệu & API FastAPI, migration, HITL, scheduler, giới hạn tần suất; kiểm thử backend và kiểm thử đầu-cuối & 33,3\% \\
-Lương Thành Vinh (23020175) & Frontend và thu thập dữ liệu & Giao diện Next.js và hệ thống thiết kế; thu thập, chia đoạn bộ dữ liệu guideline mở rộng & 33,3\% \\
+\textbf{Thành viên} & \textbf{Khối} & \textbf{Công việc chính} & \textbf{Phần báo cáo phụ trách} & \textbf{Đóng góp} \\ \midrule
+Đoàn Văn Tuyền (23020151) & AI Core và dữ liệu & Navigator, Clinical Copilot, bộ luật tầm soát, RAG lai, guardrail, bộ ca chuẩn; tích hợp và tài liệu dự án & Tóm tắt; chương~\ref{ch:gioi-thieu}, \ref{ch:ai-core}, \ref{ch:danh-gia} và \ref{ch:ket-luan} & 36,6\% \\
+Lê Kim Thành (23020154) & Backend và cơ sở dữ liệu & API FastAPI, migration, HITL, scheduler, giới hạn tần suất; kiểm thử backend và kiểm thử đầu-cuối & Chương~\ref{ch:thiet-ke}; phần Backend của chương~\ref{ch:be-fe}; phụ lục~\ref{app:cai-dat} và \ref{app:api} & 30,0\% \\
+Lương Thành Vinh (23020175) & Frontend và thu thập dữ liệu & Giao diện Next.js và hệ thống thiết kế; thu thập, chia đoạn bộ dữ liệu guideline mở rộng & Chương~\ref{ch:tong-quan} và \ref{ch:du-lieu}; phần Frontend và minh hoạ giao diện của chương~\ref{ch:be-fe} & 33,3\% \\
 \bottomrule
 \end{tabularx}
 \end{table}

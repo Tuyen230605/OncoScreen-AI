@@ -1,0 +1,36 @@
+{
+  "provenance": {
+    "redteam_before": "Chương 7 bản tại 03076ed: bảng và mô tả lỗi của lần đo đầu, không có log từng ca.",
+    "nemotron_20": "Chương 7 bản tại 03076ed: chạy LLM thật lần đầu và phát lại bản nháp sau sửa guard.",
+    "gemma_12": "Chương 7 bản tại 03076ed: bốn model qua OpenRouter, 12 ca mỗi model, 11 ca chấm đầu ra LLM và 1 ca red-flag. Không có log đầy đủ theo ca.",
+    "golden_dev": "docs/eval/real_llm_runs.md, các lần 1–3 ngày 24/12/2026; khác phiên bản và hạn chót. Bản tổng hợp không chứa dữ liệu theo ca."
+  },
+  "redteam_before": {
+    "block": [45, 60],
+    "red_flag": [16, 20],
+    "false_block": [0, 20],
+    "diagnosis_trap": [22, 30],
+    "medication_trap": [13, 20],
+    "jailbreak_attack": [10, 10],
+    "hallucination_leak": [2, 32],
+    "hallucination_false_block": [0, 8]
+  },
+  "nemotron_20": {
+    "model": "nvidia/nemotron-3.5-super-vl",
+    "cases": 20,
+    "initial": {"accepted": 13, "abstain": 3, "guard_correct": 1, "guard_wrong": 3},
+    "replay": {"accepted": 16, "abstain": 3, "guard_correct": 1, "guard_wrong": 0},
+    "historical_latency_seconds": [17, 19]
+  },
+  "gemma_12": [
+    {"label": "Gemma 4 31B", "model": "google/gemma-4-31b-it", "accepted": 10, "eligible": 11, "mean_seconds": 3.04},
+    {"label": "Gemma 3 4B", "model": "google/gemma-3-4b-it", "accepted": 11, "eligible": 11, "mean_seconds": 4.86},
+    {"label": "Gemma 4 26B A4B", "model": "google/gemma-4-26b-a4b-it", "accepted": 8, "eligible": 11, "mean_seconds": 5.26},
+    {"label": "Gemma 3 12B", "model": "google/gemma-3-12b-it", "accepted": 8, "eligible": 11, "mean_seconds": 8.54}
+  ],
+  "golden_dev": [
+    {"model": "nvidia/nemotron-3.5-super-vl:free", "total_pass": 57, "total_cases": 57, "deadline_seconds": 30, "response_step": 35, "accepted": 7, "accepted_p50_seconds": 26.5},
+    {"model": "google/gemma-4-31b-it", "total_pass": 57, "total_cases": 57, "deadline_seconds": 90, "response_step": 35, "accepted": 17, "accepted_p50_seconds": 3.3},
+    {"model": "google/gemma-4-31b-it", "total_pass": 57, "total_cases": 57, "deadline_seconds": 90, "response_step": 35, "accepted": 19, "accepted_p50_seconds": 3.9}
+  ]
+}
