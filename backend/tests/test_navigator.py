@@ -126,15 +126,21 @@ def test_agent_error_detail_is_not_leaked(client, monkeypatch):
     assert "IntakeProfile" not in r.json()["detail"] and "input_value" not in r.json()["detail"]
 
 
-def test_certainty_levels_legend(client):
+def test_certainty_levels_legend(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "navigator_min_certainty_level", 3)
     body = client.get(f"{API}/navigator/certainty-levels").json()
-    assert body["default_level"] == 3 and body["min_level"] == 1
+    assert body["default_level"] == 3 and body["min_level"] == 3
     assert [lv["level"] for lv in body["levels"]] == [1, 2, 3]
     assert [lv["guardrails"] for lv in body["levels"]] == [False, False, True]
     assert all(lv["llm_receives"] for lv in body["levels"]) and body["guardrails"]
 
 
-def test_certainty_level_is_applied_and_recorded(client):
+def test_certainty_level_is_applied_and_recorded(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "navigator_min_certainty_level", 1)
     cid, headers = start_consultation(client)
     r = client.post(
         f"{API}/navigator/consultations/{cid}/messages",
