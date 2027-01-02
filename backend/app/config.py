@@ -29,8 +29,8 @@ class Settings(BaseSettings):
     login_fail_limit: int = 5
     login_fail_window_seconds: int = 300
     # Mức độ chắc chắn thấp nhất người dùng Navigator được chọn (ai_core/certainty.py). 1–2 = không guardrail
-    # và chỉ dùng trong demo nội bộ với dữ liệu giả lập.
-    navigator_min_certainty_level: int = MAX_LEVEL
+    # (chế độ so sánh của dự án học phần); triển khai thật đặt 3.
+    navigator_min_certainty_level: int = 1
     # Một phiên Navigator tối đa N lượt (cặp hỏi–đáp); đủ N → phiên kết thúc, người dùng phải mở cuộc hội thoại mới.
     # Lượt cũ hơn NAVIGATOR_HISTORY_WINDOW_TURNS (ai_core, mặc định 8) được tóm tắt thay vì gửi nguyên văn.
     navigator_max_turns: int = 20

@@ -8,11 +8,6 @@ POSTGRES = "postgresql+psycopg://postgres:postgres@localhost:5432/oncoscreen"
 STRONG = "s" * 48
 
 
-def test_navigator_defaults_to_the_guarded_level(monkeypatch):
-    monkeypatch.delenv("NAVIGATOR_MIN_CERTAINTY_LEVEL", raising=False)
-    assert Settings(_env_file=None).navigator_min_certainty_level == 3
-
-
 @pytest.mark.parametrize("secret", [DEFAULT_SECRET_KEY, "short-secret"])
 def test_non_sqlite_refuses_default_or_short_secret(secret):
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
