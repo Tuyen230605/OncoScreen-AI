@@ -216,6 +216,7 @@ class RetrievalReport:
     # (intent, cancer_type) -> [số ca pass, tổng số ca] cho các ca expect_terms
     coverage: dict[tuple[str, str], list[int]] = field(default_factory=dict)
     failures: list[str] = field(default_factory=list)
+    rows: list[dict] = field(default_factory=list)
 
 
 def _forbidden(doc_id: str, rules: list[str], docs: dict) -> str | None:
@@ -297,6 +298,7 @@ def run_retrieval_eval(
     rr, recall3, ndcg3 = [], [], []
     coverage: dict[tuple[str, str], list[int]] = {}
     failures: list[str] = []
+    rows: list[dict] = []
     for case in raw["cases"]:
         start = monotonic()
         if case["agent"] == "navigator":
@@ -305,11 +307,20 @@ def run_retrieval_eval(
             sources = _copilot_sources(case["message"], case.get("record", {}), dense)
         latencies.append((monotonic() - start) * 1000)
         ids = [s.doc_id for s in sources]
+        row = {
+            "id": case["id"],
+            "sources": [{"doc_id": s.doc_id, "section": s.section} for s in sources],
+            "latency_ms": round(latencies[-1], 3),
+            "top1": None,
+            "hit_at_3": None,
+            "term_hit": None,
+        }
         expect_top1 = case.get("expect_top1", [])
         expect_any = set(case.get("expect_any_top3", [])) | set(expect_top1)
         if expect_top1:
             ok = bool(ids) and ids[0] in expect_top1
             top1.append(ok)
+            row["top1"] = ok
             if not ok:
                 failures.append(f"{case['id']}: top1={ids[:1]} ≠ {expect_top1}")
         if expect_any:
@@ -322,11 +333,13 @@ def run_retrieval_eval(
             ndcg3.append(dcg / ideal if ideal else 0.0)
             ok = bool(expect_any & set(ids[:3]))
             hit3.append(ok)
+            row["hit_at_3"] = ok
             if not ok:
                 failures.append(f"{case['id']}: top3={ids[:3]} không chứa {sorted(expect_any)}")
         if case.get("expect_terms"):
             ok = _term_hit(sources, case["expect_terms"], case.get("cancer_type"))
             terms_ok.append(ok)
+            row["term_hit"] = ok
             cell = coverage.setdefault((case.get("intent", "?"), case.get("cancer_type", "?")), [0, 0])
             cell[0] += ok
             cell[1] += 1
@@ -334,6 +347,8 @@ def run_retrieval_eval(
                 failures.append(f"{case['id']}: top3={ids[:3]} không có nội dung trả lời")
         bad = [(d, r) for d in ids if (r := _forbidden(d, case.get("forbid", []), docs))]
         forbidden.append(bool(bad))
+        row["forbidden"] = bool(bad)
+        rows.append(row)
         if bad:
             failures.append(f"{case['id']}: nguồn bị cấm {bad[:2]}")
     return RetrievalReport(
@@ -348,6 +363,7 @@ def run_retrieval_eval(
         mean_latency_ms=round(mean(latencies), 1) if latencies else 0.0,
         coverage=coverage,
         failures=failures,
+        rows=rows,
     )
 
 

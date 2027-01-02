@@ -553,6 +553,7 @@ class NavigatorAgent:
             and self.use_llm
             and not red_flag.detected
             and not state.get("injection")
+            and not state.get("out_of_scope")
             and intake_tool.missing_info(intake)
         ):
             extracted, extract_error = self._llm_extract(message, state["trace_id"], state.get("deadline"))
